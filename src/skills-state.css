@@ -1,0 +1,22 @@
+/* Keep the action, live eligibility and full character explanation together. */
+#game .m-skill-tools {
+  margin-left:auto;max-width:min(56%,230px);
+  display:grid;align-items:center;justify-items:end;justify-content:end;
+  grid-template-columns:minmax(0,auto) auto;gap:2px 5px;
+}
+#game .m-skill-tools .m-skill {min-height:34px;margin:0;}
+#game .m-skill-info {
+  display:grid;place-items:center;min-width:30px;min-height:34px;padding:0 6px;
+  color:#e4e8fc;background:#354157;border:1px solid #8295ad;border-radius:4px;
+  font-size:14px;font-weight:750;
+}
+#game .m-skill-why {grid-column:1/-1;font-size:12px;line-height:1.35;text-align:right;color:#d6deed;}
+#game .m-skill-tools:has(.m-skill:enabled) .m-skill-why {color:#b3f3de;}
+#game .m-ability-head small {text-align:right;line-height:1.4;}
+#game .m-skill-desc {font-size:15px;line-height:1.65;margin:.55rem 0 .9rem;}
+#game .m-skill-state {display:flex;align-items:center;gap:.4rem;border-left:2px solid #eeaac7;background:#35394f;padding:.6rem .7rem;margin:0;color:#f6e1ed;font-size:14px;line-height:1.45;}
+#game .m-rack .m-skill-drawn .m-draw-mark {background:#f8cfeb;color:#522b50;border-color:#fff1fb;}
+@media (pointer:coarse) {
+  #game .m-skill-tools .m-skill,#game .m-skill-info {min-height:42px;}
+  #game .m-skill-info {min-width:37px;}
+}

@@ -1,0 +1,32 @@
+/* A group stays together when several open melds wrap on a narrow table. */
+.m-melds,.m-meld {align-items:flex-end}
+.m-melds {--meld-width:15px}
+.m-table .m-meldcompact {--meld-width:clamp(8px,1.65cqw,14px)}
+.m-result-hand .m-melds {--meld-width:clamp(17px,4.35vw,25px)}
+.m-check-meld {--meld-width:23px}
+.m-meld {flex:none}
+#game .m-meld .m-small {
+  flex:none;
+  width:var(--meld-width);
+  height:calc(var(--meld-width) * 1.35);
+}
+.m-meld-called {
+  display:inline-flex;
+  flex:none;
+  flex-direction:column;
+  gap:1px;
+  width:calc(var(--meld-width) * 1.35);
+}
+.m-meld-layer {
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  height:var(--meld-width);
+}
+#game .m-meld-layer .m-small {
+  position:absolute;
+  transform:rotate(90deg);
+  box-shadow:1px 0 0 #a59c9f;
+}

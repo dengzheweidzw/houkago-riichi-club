@@ -1,0 +1,23 @@
+.m-rack .m-waits-panel {
+  color:#dce9f1;
+  margin-top:6px;
+  border-top:1px solid #51637b;
+}
+#game .m-waits-toggle {
+  display:flex; align-items:center; gap:8px; width:100%; min-height:34px;
+  padding:5px 4px; text-align:left;
+  color:#d0dfed; font-size:12px; background:transparent; border:0;
+}
+#game .m-waits-toggle strong {color:#adebdc;font-size:13px}
+#game .m-waits-toggle i {
+  width:7px; height:7px; margin-left:auto; margin-right:3px;
+  border:solid #afc6d8; border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+#game .m-waits-toggle[aria-expanded=true] i {transform:rotate(225deg)}
+#m-waits-detail {padding:6px 9px 7px;background:#1b293d;border-left:2px solid #94cfc8}
+.m-rack .m-wait-reason,.m-rack .m-wait-note {font-size:12px;line-height:1.5;margin:4px 0 0;overflow-wrap:anywhere}
+.m-rack .m-wait-reason {color:#ffd6e2}
+.m-rack .m-wait-note {color:#c4d2e0}
+.m-wait-method {color:#c3e2de;font-weight:550;font-size:11px}
+#m-waits-detail .m-wait-list li {border:1px solid #42556d;border-radius:3px;padding:2px 5px}
+@media (pointer:coarse) {#game .m-waits-toggle {min-height:44px}}

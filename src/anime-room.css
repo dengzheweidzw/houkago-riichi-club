@@ -1,0 +1,171 @@
+/* The painted clubroom sits behind the play area and opens onto the title strip. */
+#game {
+  --room-paper: #fff6f4;
+  --room-muted: #c4cbe1;
+  background-color: #101729;
+  background-image: linear-gradient(180deg,rgba(17,25,47,.34),rgba(17,24,41,.56) 56%,#121828 99%),var(--clubroom,none);
+  background-position: center top, center top;
+  background-repeat: no-repeat;
+  background-size: cover, cover;
+}
+#game .m-header {
+  position:relative;
+  padding: 0 0 8px;
+  border-color:#93a8cc82;
+  isolation:isolate;
+}
+#game .m-header::before {
+  content:"";position:absolute;z-index:-1;inset:0;
+  border-block:1px solid #a0adc484;
+  background:linear-gradient(98deg,#10182be8 3%,#18203dd1 21%,#21234319 53%,#121a309b 95%),
+    var(--clubroom,none) center 49% / cover, #1c2741;
+}
+#game .m-header:after {
+  content:"";position:absolute;bottom:-1px;left:0;width:clamp(63px,18%,166px);height:2px;
+  background:linear-gradient(90deg,#ffaec7 0 54%,transparent 54% 58%,#b6ede6 58%);
+}
+#game .m-header .m-heading {padding-inline-start:clamp(6px,1.4vw,18px)}
+#game .m-header .m-heading strong {
+  color:#fff8f2;font-family:"Source Han Sans CN","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;
+  font-weight:950;font-style:italic;line-height:1.16;letter-spacing:.045em;
+  text-shadow:1px 2px #1b213e,2px 3px #875b83;
+}
+#game .m-header .m-heading small {color:#ebebf7;text-shadow:0 1px 2px #101527}
+#game .m-header .m-heading small i {background:#caafca}
+#game .m-header .m-turn-now {color:#b9ffe8}
+#game .m-header .m-logo {
+  border-color:#fff5e7;border-radius:3px;
+  background:linear-gradient(138deg,#fffcf2 28%,#f3dfdc);
+  box-shadow:0 2px 0 #7b687f,2px 4px 0 #1b213b,-3px 3px 0 #de86a6;
+}
+#game .m-header .m-tools {margin-inline-end:clamp(4px,1.2vw,14px)}
+#game .m-header .m-tools button {
+  border:1px solid #9da7c080;border-radius:4px 2px 6px 2px;
+  background:#18223bea;color:#f6eeff;
+  box-shadow:0 2px #0b13268c;
+}
+#game button.m-spot {
+  border:1px solid #7381a2;border-inline-start:3px solid var(--spot-color,#f0acc5);
+  border-radius:2px 7px 2px 7px;background:#202b44;color:#fbf4fc;
+}
+.m-spot-label {color:#ffcfdf}
+.m-spot-main strong {color:#fff5f2}
+.m-spot-main>span:last-child>span {color:#d9dfed}
+@media(min-width:960px) and (min-height:501px) {
+  #game {background-attachment:fixed;}
+  #game .m-header {
+    min-height:clamp(71px,8.6vh,91px);
+    padding-block:7px;
+    border-bottom-width:2px;
+  }
+  #game button.m-spot {
+    min-height:clamp(157px,20vh,197px);
+    border-radius:2px 12px 2px 12px;
+    background:linear-gradient(125deg,#273650,#162137);
+    box-shadow:0 3px 0 #0b1325a3;
+  }
+  #game .m-spot-portrait {width:84%;object-position:52% 30%}
+  #game .m-spot:before {
+    background:linear-gradient(103deg,#182137 6%,#19223ae3 24%,#17203612 60%),
+      linear-gradient(0deg,#0e172ce8,#121b2e3b 55%,transparent 80%);
+  }
+  #game .m-spot:after {
+    content:"";position:absolute;z-index:-1;inset:0;
+    background:radial-gradient(circle,#abbada46 0 .8px,transparent 1px) left top/5px 5px;
+    clip-path:polygon(0 0,26% 0,0 82%);
+  }
+  #game .m-spot-label {
+    width:fit-content;padding:3px 15px 3px 8px;clip-path:polygon(0 0,100% 0,93% 100%,0 100%);
+    color:#16213b;background:#f6e7ee;font-size:11px;line-height:1.5;
+  }
+  #game .m-spot-main strong {
+    font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;
+    font-weight:900;font-style:italic;text-shadow:1px 2px #18213b;
+  }
+  #game .m-spot-main>span:last-child>span {color:#f1edf5;}
+  #game .m-spot-main .m-small {border-color:#ffedce;box-shadow:0 2px 0 #51466a,2px 4px 0 #11192a}
+  .m-live .m-feed, .m-live .m-ability-note {
+    position:relative;border:1px solid #5a6684;border-radius:2px 9px 2px 9px;
+    background:#1b243bfa;color:#f5effb;box-shadow:0 3px #10162a92;
+  }
+  .m-live .m-feed {border-top:2px solid #91c8cf}
+  .m-live .m-feed h2,.m-live .m-ability-note h2 {color:#fff3f8;letter-spacing:.05em}
+  .m-live .m-feed li {color:#c5cede}
+  .m-live .m-feed li:first-child {color:#f6f2ff}
+  .m-live .m-feed li:not(:last-child):after {background:#525f7a}
+  .m-live .m-feed li:before {background:#818dad}
+  .m-live .m-feed li:first-child:before {background:#9fe8d9;box-shadow:0 0 0 3px #79d8d21c}
+  #game .m-feed-open {color:#b6e9ee;}
+  .m-live .m-ability-note {
+    overflow:hidden;border-top:2px solid var(--spot-color,#ffb4d3);
+    background:#23283f;
+  }
+  .m-live .m-ability-note:before {
+    content:"";position:absolute;right:-1px;top:-1px;width:78px;height:59px;
+    background:radial-gradient(circle,#bac6df2b 0 .85px,transparent 1px) 0 0 / 5px 5px;
+    clip-path:polygon(0 0,100% 0,100% 100%);pointer-events:none;
+  }
+  .m-live .m-ability-head {border-color:#5a617c}
+  .m-live .m-ability-head>span,.m-live .m-ability-note p {color:#dce1ed}
+  .m-live .m-ability-head small {color:#f5dbe8}
+  .m-live .m-ability-head svg {color:var(--spot-color,#ffd0df)}
+}
+@media(hover:hover) {
+  #game .m-header .m-tools button:hover {border-color:#a8e0db;background:#293b56}
+  #game button.m-spot:hover {border-color:var(--spot-color,#ffb4cf)}
+  #game .m-feed-open:hover {text-decoration:underline;text-underline-offset:3px}
+}
+@media(max-width:959px), (max-height:500px) {
+  #game {background-position:center,25% top;}
+  #game .m-header {padding-block:4px;}
+  #game .m-header::before {background-position:center,36% 48%;}
+}
+@media(max-width:600px) and (orientation:portrait) {
+  #game {
+    --window-height:max(41vw,min(31svh,300px));
+    background-color:#141c30;
+    background-image:linear-gradient(180deg,#141c30 0%,#141c307d 28%,#141c301a 70%,#141c303d),var(--clubroom,none);
+    background-size:100% var(--window-height),auto var(--window-height);
+    background-position:center bottom,25% bottom;
+  }
+}
+@media(max-width:400px) {
+  #game .m-header .m-heading {padding-inline-start:5px}
+  #game .m-header .m-tools {margin-inline-end:3px}
+}
+@media(max-height:500px) and (orientation:landscape) {
+  #game .m-header {padding-block:2px}
+}
+
+/* Tournament score sheets and controls share the same ink and paper. */
+#game .m-curtain {background:#0b1124bd;}
+#game .m-dialog {
+  --dialog-ink:#fff4f7;--dialog-muted:#c3cbdc;--dialog-line:#4c5974;--dialog-gold:#ffc9d9;--dialog-jade:#a5ead8;
+  border-color:#72809b;border-top:3px solid #f1a9c4;border-radius:3px 13px 3px 13px;
+  background:linear-gradient(137deg,#2c314e,#1d253d 46%,#182137);box-shadow:0 4px 0 #0a1226,0 22px 80px #050819ae;
+  scrollbar-color:#65718e #202940;
+}
+#game .m-dialog h2 {font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;font-weight:900}
+#game .m-dialog .m-btn,#game .m-dialog .m-modalhead .m-iconbtn {
+  color:#f9f2f7!important;background:#2d3854;border-color:#596985;border-radius:3px 7px 3px 7px;
+}
+#game .m-dialog .m-btn.m-quiet {background:#222d45;}
+#game .m-dialog .m-btn.m-play {background:#b7eadb;border-color:#dbfff1;color:#172737!important;box-shadow:0 2px #6b9b99}
+#game .m-result-heading {
+  position:relative;isolation:isolate;min-height:68px;padding:9px 12px;border-left:3px solid #f1adc8;
+  background:linear-gradient(104deg,#333b59,#2a3451 60%,#3f3c53);
+}
+#game .m-result-heading:has(.m-result-portrait) {padding-right:35%}
+#game .m-result-heading>div {width:100%;}
+#game .m-result-portrait {
+  position:absolute;inset:0 0 0 auto;width:34%;height:100%;border:0;border-radius:0;
+  clip-path:polygon(20% 0,100% 0,100% 100%,0 100%);
+}
+#game .m-result-portrait .m-face {object-position:50% 30%;}
+#game .m-result .m-scores,#game .m-dialog .m-empty,#game .m-dialog .m-check-grid {background:#172037}
+#game .m-result .m-scores>div {border-bottom-color:#425069}
+#game .m-result .m-scores .m-you {background:linear-gradient(90deg,#3b3550,#2b3049);}
+#game .m-result .m-scores .m-wind,#game .m-result .m-indicator-pair,#game .m-result .m-yaku>span,#game .m-dialog .m-check-meld,#game .m-dialog .m-insp-tab {background:#26314b;border-color:#4e5b75;color:#eceaf6}
+#game .m-dialog .m-insp-tab[aria-pressed=true] {background:#3b3a59;border-color:#e4a6c1;}
+#game .m-log .m-history li {color:#d7dfeb}
+#game .m-log .m-history li:first-child {color:var(--dialog-gold)}

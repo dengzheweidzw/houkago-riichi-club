@@ -1,0 +1,199 @@
+/* Present public table events once, after the engine resolves them. */
+const TableFX = (() => {
+  const titles = {chi:'吃',pon:'碰',ankan:'暗杠',minkan:'明杠',kakan:'加杠',
+    riichi:'立直',ron:'荣和',tsumo:'自摸',nagashi:'流局满贯'};
+  const families = {awai:'stars',touka:'stars',yuu:'wind',hatsumi:'wind',jun:'wind',
+    shizuno:'seal',komaki:'seal',kasumi:'seal'};
+  const wins = new Set(['ron','tsumo','nagashi']);
+  const inbox = [];
+  let active = null, timeout = 0;
+  const announce = document.createElement('div');
+  announce.className = 'fx-sr';
+  announce.setAttribute('role','status');
+  announce.setAttribute('aria-atomic','true');
+  document.body.appendChild(announce);
+
+  function snapshot(state){
+    return {result:!!state.result,players:state.players.map(p=>({
+      used:!!p.skillUsed,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
+    }))};
+  }
+
+  function changes(before,state){
+    const result=state.result;
+    if(before.result)return [];
+    if(result && wins.has(result.type))
+      return [{kind:result.type,seat:result.winner,human:(result.winners||[result.winner]).includes(0)}];
+    const events=[];
+    state.players.forEach((p,seat)=>{
+      const prev=before.players[seat];
+      if(!prev.used && p.skillUsed){
+        const blocked=before.players.some((other,i)=>i!==seat && other.ward && !state.players[i].ward);
+        events.push({kind:'skill',seat,blocked});
+      }
+      if(!prev.riichi && p.riichi)events.push({kind:'riichi',seat});
+      // A promoted kan replaces a pon at the same index.
+      p.calls.forEach((meld,index)=>{
+        if(meld.type!==prev.calls[index])events.push({kind:meld.type,seat});
+      });
+    });
+    return events;
+  }
+
+  function element(tag,cls,text){
+    const el=document.createElement(tag);
+    el.className=cls;
+    if(text)el.textContent=text;
+    return el;
+  }
+
+  function particles(family){
+    const scene=element('span','fx-particles fx-'+family);
+    scene.appendChild(element('i','fx-emblem'));
+    for(let i=0;i<6;i++)scene.appendChild(element('i','fx-bit'));
+    return scene;
+  }
+
+  function illustration(character){
+    const frame=element('span','fx-portrait');
+    const img=element('img','');
+    img.src=character.img;
+    img.alt='';
+    frame.appendChild(img);
+    return frame;
+  }
+
+  function layOut(){
+    if(!active)return;
+    const {node,victory}=active;
+    const target=document.querySelector(victory?'#game .m-result-heading':'#game .m-table');
+    if(!target){node.hidden=true;return;}
+    const rect=target.getBoundingClientRect();
+    if(!rect.width || !rect.height){node.hidden=true;return;}
+    if(victory){
+      node.hidden=false;
+      node.style.width=rect.width+'px';
+      node.style.height=rect.height+'px';
+      node.style.left=rect.left+rect.width/2+'px';
+      node.style.top=rect.top+rect.height/2+'px';
+      return;
+    }
+    const view=window.visualViewport;
+    const top=Math.max(rect.top+5,view?.offsetTop||0);
+    const bottom=Math.min(rect.bottom-5,(view?.offsetTop||0)+(view?.height||window.innerHeight));
+    node.style.setProperty('--fx-width',Math.min(rect.width*.88,545)+'px');
+    node.style.left=rect.left+rect.width/2+'px';
+    node.hidden=false;
+    node.hidden=bottom-top<node.offsetHeight;
+    if(node.hidden)return;
+    const half=node.offsetHeight/2;
+    node.style.top=(bottom-top<2*half?(top+bottom)/2:
+      Math.max(top+half,Math.min(bottom-half,rect.top+rect.height*.49)))+'px';
+  }
+
+  function clear(){
+    clearTimeout(timeout);
+    timeout=0;
+    if(active){
+      active.impact?.cancel();
+      active.node.remove();
+    }
+    active=null;
+  }
+  function reset(){
+    inbox.length=0;
+    clear();
+    announce.textContent='';
+  }
+  function impact(kind,victory){
+    if(!victory && !['riichi','minkan','ankan','kakan'].includes(kind))return null;
+    const target=document.querySelector(victory?'#game .m-result-portrait':'#game .m-compass');
+    if(!target?.animate)return null;
+    const distance=kind==='riichi'?2:3;
+    return target.animate([
+      {transform:'translate(0,0)'},
+      {transform:'translate('+distance+'px,-1px)',offset:.22},
+      {transform:'translate(-2px,1px)',offset:.52},
+      {transform:'translate(1px,0)',offset:.75},
+      {transform:'translate(0,0)'}
+    ],{duration:145,easing:'ease-out'});
+  }
+  function showNext(){
+    clear();
+    if(document.hidden){reset();return;}
+    // At double speed, retain cues that are still relevant to the current turn.
+    while(inbox.length && performance.now()-inbox[0].time>2300)inbox.shift();
+    const cue=inbox.shift();
+    if(!cue)return;
+    const {kind,seat,character,blocked}=cue;
+    const victory=wins.has(kind), skill=kind==='skill', motion=app.motionEnabled;
+    const node=element('div','fx-host');
+    node.setAttribute('aria-hidden','true');
+    node.dataset.tableFx='';
+    node.dataset.kind=kind;
+    node.dataset.seat=String(seat);
+    node.dataset.motion=motion?'full':'reduced';
+    node.dataset.form=victory?'victory':skill?'skill':'call';
+    if(blocked)node.dataset.blocked='true';
+    node.style.setProperty('--fx-color',character.color);
+    const family=families[character.id]||character.icon;
+    node.dataset.family=family;
+    if(victory){
+      // The current result heading already contains the name, type and winning tile.
+      if(motion)node.appendChild(particles('victory'));
+    }else if(motion && skill){
+      const ribbon=element('div','fx-ribbon');
+      const copy=element('div','fx-title');
+      const speaker=element('span','fx-byline');
+      speaker.append(element('span','',character.name),element('small','',blocked?'被结界抵消':'技能发动'));
+      copy.append(speaker,element('strong','',character.skill));
+      ribbon.append(illustration(character),particles(family),copy);
+      node.appendChild(ribbon);
+    }else{
+      const label=element('div','fx-tag');
+      if(motion)label.appendChild(illustration(character));
+      const copy=element('span','fx-tag-copy');
+      copy.append(element('small','',character.name+(blocked?' · 被结界抵消':'')),element('strong','',skill?character.skill:titles[kind]));
+      label.appendChild(copy);
+      node.appendChild(label);
+    }
+    active={node,victory,cue,impact:motion?impact(kind,victory):null};
+    document.body.appendChild(node);
+    layOut();
+    timeout=setTimeout(showNext,victory?1020:skill?1280:770);
+  }
+
+  function present(before,state){
+    const events=changes(before,state);
+    if(!events.length || document.hidden)return;
+    const spoken=[];
+    for(const event of events){
+      const character=CHARS.find(c=>c.id===state.players[event.seat].character)||CHARS[0];
+      const {kind}=event;
+      if(wins.has(kind))reset();
+      if(event.human??(event.seat===0))app.feedback(kind==='nagashi'?'win':
+        ['ankan','minkan','kakan'].includes(kind)?'kan':kind);
+      // An accepted fourth riichi can end the hand immediately in an abortive draw.
+      if(state.result && !wins.has(kind))continue;
+      if(!wins.has(kind))spoken.push(character.name+(kind==='skill'?'发动'+character.skill:titles[kind])+(event.blocked?'，被结界抵消':''));
+      inbox.push({...event,character,time:performance.now()});
+    }
+    if(spoken.length)announce.textContent=spoken.join('。');
+    if(!active)showNext();
+  }
+
+  function refresh(modal,phase){
+    if(modal || phase==='over' || (phase==='result' && !active?.victory))reset();
+    else layOut();
+  }
+  window.addEventListener('resize',layOut,{passive:true});
+  document.addEventListener('scroll',layOut,{capture:true,passive:true});
+  window.visualViewport?.addEventListener('resize',layOut,{passive:true});
+  new MutationObserver(()=>{
+    if(active?.node.dataset.motion==='full' && !app.motionEnabled){
+      inbox.unshift({...active.cue,time:performance.now()});
+      showNext();
+    }
+  }).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
+  return {snapshot,present,reset,refresh};
+})();
