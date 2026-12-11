@@ -551,6 +551,13 @@ const Game = (() => {
     settle(s,{type,winner:i,from:tsumo?null:from,tile:t,scoring:score,delta,breakdown,tenpai:[],
       title:names[s.players[i].character]+' · '+(tsumo?'自摸':'荣和'),detail:(tsumo?'自摸':names[s.players[from].character]+'放铳')+' · '+nameTile(t)},i===s.dealer);
   }
+  function restoreWinScoring(s){
+    const r=s.result;
+    if(r?.scoring?.limit!=='累计役满'||(r.type!=='ron'&&r.type!=='tsumo'))return;
+    // Older settlements may have kept a counted interpretation of the same hand.
+    const score=winScore(s,r.winner,r.tile,r.type==='tsumo');
+    if(score?.limit==='役满'&&score.base===r.scoring.base)r.scoring=score;
+  }
   function finishNagashi(s){
     const eligible=s.players.map((p,i)=>i).filter(i=>{
       const p=s.players[i];
@@ -778,5 +785,5 @@ const Game = (() => {
     }
     execute(s,i,op);return true;
   }
-  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown};
+  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown,restoreWinScoring};
 })();

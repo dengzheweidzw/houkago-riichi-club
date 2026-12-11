@@ -242,7 +242,7 @@ const Rules = (() => {
     const suits = new Set(tiles.filter(t => t < 27).map(t => Math.floor(t / 9))).size;
     const honors = tiles.some(t => t >= 27);
     const allEnds = tiles.every(isEnd);
-    let best = null;
+    let best = null, bestYakuman = null;
     function evaluate(pair, hidden, target, special) {
       const groups = hidden.concat(fixed), trips = groups.filter(g => !g.seq), seqs = groups.filter(g => g.seq);
       const trip = t => trips.some(g => g.t === t);
@@ -274,8 +274,8 @@ const Rules = (() => {
       }
       if (yakuman.length) {
         const n = yakuman.length, base = 8000*n;
-        if (!best || base > best.base || (base === best.base && best.limit === '累计役满'))
-          best = {han: 13*n, fu: 0, base, limit: n === 1 ? '役满' : n+'倍役满', yaku: yakuman};
+        if (!bestYakuman || base > bestYakuman.base)
+          bestYakuman = {han: 13*n, fu: 0, base, limit: n === 1 ? '役满' : n+'倍役满', yaku: yakuman};
         return;
       }
       if (closed && (ctx.riichi || ctx.doubleRiichi)) {
@@ -345,7 +345,8 @@ const Rules = (() => {
         evaluate(pair, melds, g, '');
       return false;
     });
-    return best;
+    // A counted yakuman is capped at one yakuman, regardless of han or fu.
+    return bestYakuman ?? best;
   }
   return {shanten, waits, complete, score, hint, nextDora, riichiKan};
 })();

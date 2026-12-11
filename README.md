@@ -207,5 +207,6 @@ node tests/distributions.cjs
 node tests/himematsu.cjs
 node tests/roster-expansion.cjs
 node tests/score-breakdown.cjs
+node tests/yakuman-priority.cjs
 node tests/match-recap.cjs
 ```

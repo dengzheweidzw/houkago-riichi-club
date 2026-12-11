@@ -42,7 +42,12 @@ const Table = (() => {
     const roster=Array.isArray(lineup)?{characters:lineup}:{character:lineup};
     enter(Game.start({...roster,mode,skills,randomStart}));
   }
-  function resume(s){ if(s && s.players && s.players.length===4) enter(s); }
+  function resume(s){
+    if(s?.players?.length===4){
+      Game.restoreWinScoring(s);
+      enter(s);
+    }
+  }
   function leave(){
     stopClock(); TableFX.reset(); if(state?.phase==='over') app.clearSave(); else save();
     document.getElementById('table-announce').textContent='';

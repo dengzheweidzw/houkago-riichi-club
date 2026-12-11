@@ -7,6 +7,7 @@ on:
       - 'assets/**'
       - 'build.py'
       - 'tests/distributions.cjs'
+      - 'tests/yakuman-priority.cjs'
       - '.github/workflows/build-game.yml'
   workflow_dispatch:
 
@@ -31,6 +32,8 @@ jobs:
         run: python3 build.py
       - name: Check online and offline distributions
         run: node tests/distributions.cjs
+      - name: Check yakuman scoring and settlements
+        run: node tests/yakuman-priority.cjs
       - name: Commit updated game
         run: |
           git add -- index.html offline.html web/game.css web/game.js

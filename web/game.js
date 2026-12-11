@@ -296,7 +296,7 @@ const Rules = (() => {
     const suits = new Set(tiles.filter(t => t < 27).map(t => Math.floor(t / 9))).size;
     const honors = tiles.some(t => t >= 27);
     const allEnds = tiles.every(isEnd);
-    let best = null;
+    let best = null, bestYakuman = null;
     function evaluate(pair, hidden, target, special) {
       const groups = hidden.concat(fixed), trips = groups.filter(g => !g.seq), seqs = groups.filter(g => g.seq);
       const trip = t => trips.some(g => g.t === t);
@@ -328,8 +328,8 @@ const Rules = (() => {
       }
       if (yakuman.length) {
         const n = yakuman.length, base = 8000*n;
-        if (!best || base > best.base || (base === best.base && best.limit === '累计役满'))
-          best = {han: 13*n, fu: 0, base, limit: n === 1 ? '役满' : n+'倍役满', yaku: yakuman};
+        if (!bestYakuman || base > bestYakuman.base)
+          bestYakuman = {han: 13*n, fu: 0, base, limit: n === 1 ? '役满' : n+'倍役满', yaku: yakuman};
         return;
       }
       if (closed && (ctx.riichi || ctx.doubleRiichi)) {
@@ -399,7 +399,8 @@ const Rules = (() => {
         evaluate(pair, melds, g, '');
       return false;
     });
-    return best;
+    // A counted yakuman is capped at one yakuman, regardless of han or fu.
+    return bestYakuman ?? best;
   }
   return {shanten, waits, complete, score, hint, nextDora, riichiKan};
 })();
@@ -1321,6 +1322,13 @@ const Game = (() => {
     settle(s,{type,winner:i,from:tsumo?null:from,tile:t,scoring:score,delta,breakdown,tenpai:[],
       title:names[s.players[i].character]+' · '+(tsumo?'自摸':'荣和'),detail:(tsumo?'自摸':names[s.players[from].character]+'放铳')+' · '+nameTile(t)},i===s.dealer);
   }
+  function restoreWinScoring(s){
+    const r=s.result;
+    if(r?.scoring?.limit!=='累计役满'||(r.type!=='ron'&&r.type!=='tsumo'))return;
+    // Older settlements may have kept a counted interpretation of the same hand.
+    const score=winScore(s,r.winner,r.tile,r.type==='tsumo');
+    if(score?.limit==='役满'&&score.base===r.scoring.base)r.scoring=score;
+  }
   function finishNagashi(s){
     const eligible=s.players.map((p,i)=>i).filter(i=>{
       const p=s.players[i];
@@ -1548,7 +1556,7 @@ const Game = (() => {
     }
     execute(s,i,op);return true;
   }
-  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown};
+  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown,restoreWinScoring};
 })();
 
 /* Animate the actual river tile. A redraw reattaches the hand at its elapsed time. */
@@ -1866,7 +1874,12 @@ const Table = (() => {
     const roster=Array.isArray(lineup)?{characters:lineup}:{character:lineup};
     enter(Game.start({...roster,mode,skills,randomStart}));
   }
-  function resume(s){ if(s && s.players && s.players.length===4) enter(s); }
+  function resume(s){
+    if(s?.players?.length===4){
+      Game.restoreWinScoring(s);
+      enter(s);
+    }
+  }
   function leave(){
     stopClock(); TableFX.reset(); if(state?.phase==='over') app.clearSave(); else save();
     document.getElementById('table-announce').textContent='';
