@@ -56,7 +56,7 @@
 <details open>
 <summary><strong>清澄高校</strong>　宫永咲、原村和、片冈优希、竹井久、染谷真子</summary>
 
-| 雀士 | 技能 | 发动条件与效果 |
+| &emsp;&#8288;雀&#8288;士&#8288;&emsp; | &emsp;&#8288;技&#8288;能&#8288;&emsp; | 发动条件与效果 |
 | --- | --- | --- |
 | [<img src="assets/saki-mini.webp" width="48" height="48" alt="查看宫永咲立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/saki.avif)<br>宫永咲 | 岭上之花 | 发动后留到自己下次开杠。补牌时从剩余岭上牌中优先摸可和的一张，其次选有助于自己手牌的一张。 |
 | [<img src="assets/nodoka-mini.webp" width="48" height="48" alt="查看原村和立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/nodoka.avif)<br>原村和 | 数字演算 | 根据自己的手牌和桌上明牌推荐舍牌，显示打出后的向听数和有效牌总枚数。 |
@@ -69,7 +69,7 @@
 <details>
 <summary><strong>阿知贺女子学院</strong>　高鸭稳乃、新子憧、松实玄、松实宥、鹭森灼</summary>
 
-| 雀士 | 技能 | 发动条件与效果 |
+| &emsp;&#8288;雀&#8288;士&#8288;&emsp; | &emsp;&#8288;技&#8288;能&#8288;&emsp; | 发动条件与效果 |
 | --- | --- | --- |
 | [<img src="assets/shizuno-mini.webp" width="48" height="48" alt="查看高鸭稳乃立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/shizuno.avif)<br>高鸭稳乃 | 深山结界 | 余牌 56 张以内，且对手还有技能可发动或待生效时可用。抵消随后最先发动的对手技能，或最先要生效的对手摸牌技能。 |
 | [<img src="assets/ako-mini.webp" width="48" height="48" alt="查看新子憧立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/ako.avif)<br>新子憧 | 鸣牌连携 | 已吃、碰或明杠时，推荐舍牌和断幺九、役牌、染手等做役路线。能打入有役听牌时列出待牌，刚吃碰后也能用。 |
@@ -82,7 +82,7 @@
 <details>
 <summary><strong>永水女子高校</strong>　神代小莳、狩宿巴、泷见春、薄墨初美、石户霞</summary>
 
-| 雀士 | 技能 | 发动条件与效果 |
+| &emsp;&#8288;雀&#8288;士&#8288;&emsp; | &emsp;&#8288;技&#8288;能&#8288;&emsp; | 发动条件与效果 |
 | --- | --- | --- |
 | [<img src="assets/komaki-mini.webp" width="48" height="48" alt="查看神代小莳立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/komaki.avif)<br>神代小莳 | 梦中神降 | 门前清且有至少 5 种幺九牌时可用。下次普通摸牌从山顶 5 张中寻找手里缺少的幺九牌。 |
 | [<img src="assets/tomoe-mini.webp" width="48" height="48" alt="查看狩宿巴立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/tomoe.avif)<br>狩宿巴 | 祓禊观河 | 有对手吃、碰或明杠后，观察明副露组数最多的一家。优先打她的现物，向听数相同时避开其副露的主要花色。 |
@@ -95,7 +95,7 @@
 <details>
 <summary><strong>姬松高校</strong>　上重漫、真濑由子、爱宕洋榎、爱宕绢惠、末原恭子</summary>
 
-| 雀士 | 技能 | 发动条件与效果 |
+| &emsp;&#8288;雀&#8288;士&#8288;&emsp; | &emsp;&#8288;技&#8288;能&#8288;&emsp; | 发动条件与效果 |
 | --- | --- | --- |
 | [<img src="assets/suzu-mini.webp" width="48" height="48" alt="查看上重漫立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/suzu.avif)<br>上重漫 | 热浪爆发 | 自己已打出至少 4 张牌时可用。下次普通摸牌从山顶 4 张中寻找能降低向听数的牌。 |
 | [<img src="assets/yuuko-mini.webp" width="48" height="48" alt="查看真濑由子立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/yuuko.avif)<br>真濑由子 | 役牌策应 | 有役牌对子且同种牌还有未见张数时，推荐保留役牌对子的舍牌，列出还能碰哪些役牌、各有几枚未见。刚吃碰后也能用。 |
@@ -108,7 +108,7 @@
 <details>
 <summary><strong>宫守女子高校</strong>　小濑川白望、爱丝琳·威夏尔特、鹿仓胡桃、臼泽塞、姊带丰音</summary>
 
-| 雀士 | 技能 | 发动条件与效果 |
+| &emsp;&#8288;雀&#8288;士&#8288;&emsp; | &emsp;&#8288;技&#8288;能&#8288;&emsp; | 发动条件与效果 |
 | --- | --- | --- |
 | [<img src="assets/shiromi-mini.webp" width="48" height="48" alt="查看小濑川白望立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/shiromi.avif)<br>小濑川白望 | 迷手择路 | 有至少两种合法舍牌时，把牌效最好的两种打法列在一起，分别显示舍牌、向听数和未见进张枚数。 |
 | [<img src="assets/aislinn-mini.webp" width="48" height="48" alt="查看爱丝琳·威夏尔特立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/aislinn.avif)<br>爱丝琳·威夏尔特 | 白板绘局 | 门前清时可用。下次普通摸牌从山顶 4 张中寻找能与手里两张数牌凑成顺子的一张。 |
@@ -121,7 +121,7 @@
 <details>
 <summary><strong>龙门渕高校</strong>　天江衣、龙门渕透华、井上纯、国广一、泽村智纪</summary>
 
-| 雀士 | 技能 | 发动条件与效果 |
+| &emsp;&#8288;雀&#8288;士&#8288;&emsp; | &emsp;&#8288;技&#8288;能&#8288;&emsp; | 发动条件与效果 |
 | --- | --- | --- |
 | [<img src="assets/koromo-mini.webp" width="48" height="48" alt="查看天江衣立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/koromo.avif)<br>天江衣 | 海底月影 | 余牌 24 张以内时可用。下次普通摸牌从山顶 4 张中优先摸有利于自己手牌的一张。 |
 | [<img src="assets/touka-mini.webp" width="48" height="48" alt="查看龙门渕透华立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/touka.avif)<br>龙门渕透华 | 聚光舞台 | 门前清时提前看第一张里宝牌指示牌。在向听数相同的打法中，优先推荐能留下潜在里宝牌的舍牌。 |
@@ -134,7 +134,7 @@
 <details>
 <summary><strong>白糸台高校</strong>　宫永照、弘世堇、大星淡、涩谷尧深、亦野诚子</summary>
 
-| 雀士 | 技能 | 发动条件与效果 |
+| &emsp;&#8288;雀&#8288;士&#8288;&emsp; | &emsp;&#8288;技&#8288;能&#8288;&emsp; | 发动条件与效果 |
 | --- | --- | --- |
 | [<img src="assets/teru-mini.webp" width="48" height="48" alt="查看宫永照立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/teru.avif)<br>宫永照 | 照魔镜 | 读出三名对手此刻各自的向听数。在向听数相同的舍牌中，优先打最接近和牌者的现物。 |
 | [<img src="assets/sumire-mini.webp" width="48" height="48" alt="查看弘世堇立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/sumire.avif)<br>弘世堇 | 精准瞄准 | 锁定分数比自己高且分差最小的对手，无人领先时选得分最高的对手。有该家的现物即可列出候选，并推荐牌效最好的一张。 |
@@ -147,7 +147,7 @@
 <details>
 <summary><strong>千里山女子高校</strong>　园城寺怜、清水谷龙华、江口夕、二条泉、船久保浩子</summary>
 
-| 雀士 | 技能 | 发动条件与效果 |
+| &emsp;&#8288;雀&#8288;士&#8288;&emsp; | &emsp;&#8288;技&#8288;能&#8288;&emsp; | 发动条件与效果 |
 | --- | --- | --- |
 | [<img src="assets/toki-mini.webp" width="48" height="48" alt="查看园城寺怜立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/toki.avif)<br>园城寺怜 | 一巡先见 | 余牌至少 4 张时，预看自己下一巡预计摸到的一张，并据此安排本巡舍牌。鸣牌或其他改变牌山的技能可能改变结果。 |
 | [<img src="assets/ryuuka-mini.webp" width="48" height="48" alt="查看清水谷龙华立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/ryuuka.avif)<br>清水谷龙华 | 双巡读势 | 余牌至少 2 张时，预看下家、对家按当前顺序会摸到的两张牌。在向听数相同的打法中，优先切与这两张牌关联较少的一张。 |
@@ -160,7 +160,7 @@
 <details>
 <summary><strong>风越女子高校</strong>　福路美穗子、池田华菜、吉留未春、深堀纯代、文堂星夏</summary>
 
-| 雀士 | 技能 | 发动条件与效果 |
+| &emsp;&#8288;雀&#8288;士&#8288;&emsp; | &emsp;&#8288;技&#8288;能&#8288;&emsp; | 发动条件与效果 |
 | --- | --- | --- |
 | [<img src="assets/mihoko-mini.webp" width="48" height="48" alt="查看福路美穗子立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/mihoko.avif)<br>福路美穗子 | 开眼观局 | 看得分最高对手的暗手中哪门数牌最多、共有几张。在向听数相同的打法中，优先避开该花色。 |
 | [<img src="assets/kana-mini.webp" width="48" height="48" alt="查看池田华菜立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/kana.avif)<br>池田华菜 | 逆境反击 | 自己处于末位或并列末位时，下次普通摸牌从山顶 5 张中优先摸能和出最高打点的一张，否则选有利于自己手牌的一张。 |
@@ -173,7 +173,7 @@
 <details>
 <summary><strong>鹤贺学园</strong>　东横桃子、加治木由美、蒲原智美、妹尾佳织、津山睦月</summary>
 
-| 雀士 | 技能 | 发动条件与效果 |
+| &emsp;&#8288;雀&#8288;士&#8288;&emsp; | &emsp;&#8288;技&#8288;能&#8288;&emsp; | 发动条件与效果 |
 | --- | --- | --- |
 | [<img src="assets/momoko-mini.webp" width="48" height="48" alt="查看东横桃子立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/momoko.avif)<br>东横桃子 | 隐形步 | 接下来自己打出的一张牌不能被吃、碰或明杠。对手仍可荣和。 |
 | [<img src="assets/yumi-mini.webp" width="48" height="48" alt="查看加治木由美立绘">](https://dengzheweidzw.github.io/houkago-riichi-club/assets/yumi.avif)<br>加治木由美 | 破局读听 | 对手立直后，按下家、对家、上家的顺序选第一位立直者，读出她的全部待牌，并尽量推荐能避开这些牌的一张。 |
