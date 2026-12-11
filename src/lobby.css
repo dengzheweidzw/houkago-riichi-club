@@ -82,11 +82,6 @@
 .app-sheet .switch[aria-checked=true] span{transform:translateX(18px)}
 .app-sheet .switch:disabled{cursor:default;opacity:.52}
 .app-sheet .switch:focus-visible{outline:2px solid #f6c88e;outline-offset:1px}
-#game .m-tile-landing{animation:m-tile-landing .20s ease-out}
-@keyframes m-tile-landing{
- from{transform:translateY(-4px);box-shadow:0 0 0 2px #fff1c5,0 3px 9px #13172a88}
- to{transform:translateY(0);box-shadow:0 0 0 0 transparent}
-}
 html[data-motion=reduced] #game *,
 html[data-motion=reduced] #game *::before,
 html[data-motion=reduced] #game *::after,

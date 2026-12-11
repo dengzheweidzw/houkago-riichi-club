@@ -70,7 +70,7 @@ const Table = (() => {
         const latest=!d.called && last && last.seat===i && j+k===pile.length-1;
         const origin=d.tsumogiri===true?'摸切':d.tsumogiri===false?'手切':'';
         const cut=[name(d.tile),origin,d.riichi?'立直':'',d.called?'被鸣':''].filter(Boolean).join(' · ');
-        return '<span class="m-discard '+(d.riichi?'m-sideways ':'')+(d.called?'m-taken ':'')+(latest?'m-last-cut':'')+'" title="'+cut+'">'+small(d.tile)+'</span>';
+        return '<span class="m-discard '+(d.riichi?'m-sideways ':'')+(d.called?'m-taken ':'')+(latest?'m-last-cut':'')+'" data-river-index="'+(j+k)+'" title="'+cut+'">'+small(d.tile)+'</span>';
       }).join('');
       rows.push('<span class="m-river-row">'+faces+'</span>');
     }
@@ -478,24 +478,23 @@ const Table = (() => {
     const wait=state.phase==='draw'?225:state.phase==='react'?340:550;
     timer=setTimeout(()=>{
       if(!active||modal||document.hidden)return;
-      const previous=state.log[state.log.length-1], before=TableFX.snapshot(state);
+      const before=TableFX.snapshot(state,autoRiichi && root().querySelector('.m-handtile.m-drawn'));
       const ok=autoRiichi? Game.act(state,actions[0]) : Game.step(state);
       if(ok===false)return;
-      if(state.log[state.log.length-1]!==previous && state.phase==='react')sound('discard');
       resetChoice();save();render();
-      TableFX.present(before,state);
+      TableFX.present(before,state,speed);
     },Math.round(wait/speed));
   }
   function resetChoice(){selected=-1; declaring=false;}
   function act(action){
     if(!action)return;
-    const before=TableFX.snapshot(state);
+    const discarding=action.type==='discard'||action.type==='riichi';
+    const source=discarding&&Number.isInteger(action.handIndex)&&root().querySelector('[data-hand="'+action.handIndex+'"]');
+    const before=TableFX.snapshot(state,source);
     if(Game.act(state,action)===false){render();return;}
-    if(action.type==='discard')app.feedback('discard');
-    sound(action.type==='skill'?'skill':state.result?.winner===0?'win':action.type==='discard'?'discard':'tap');
+    if(!discarding)sound(action.type==='skill'?'skill':state.result?.winner===0?'win':'tap');
     resetChoice(); save(); render();
-    TableFX.present(before,state);
-    if(action.type==='discard'&&app.motionEnabled)root().querySelector('.m-river[data-inspect="0"] .m-last-cut .m-small')?.classList.add('m-tile-landing');
+    TableFX.present(before,state,speed);
   }
   function discardSelected(){
     const tile=state.players[0].hand[selected];

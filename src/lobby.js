@@ -203,7 +203,7 @@ const app=(()=>{
    randomStart:cfg.randomStart?'每次开新的一局战，随机决定由谁坐庄。':'每次开新的一局战，都由你坐庄。',
    skills:'每位雀士每局可主动发动一次。',
    sfx:'触牌、舍牌和技能提示音。',
-   motion:reducedMotion?.matches?'系统已启用减弱动态效果，牌桌显示静态提示。':'开启技能演出与鸣牌动效。关闭后显示静态提示。',
+   motion:reducedMotion?.matches?'系统已启用减弱动态效果，直接显示出牌结果和静态提示。':'显示四家出牌的手部动作、鸣牌动效和技能演出。关闭后直接显示结果。',
    haptics:canVibrate()?'选牌轻振，出牌、鸣牌与和牌各有节奏。':'当前浏览器未提供震动，牌桌保留视觉提示。'
   };
   for(const button of $('sheet-body').querySelectorAll('[data-switch]')){

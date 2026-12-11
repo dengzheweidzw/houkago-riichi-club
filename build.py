@@ -46,6 +46,9 @@ def pack_images():
 
 def build():
     css = '\n'.join(read_source(name) for name in STYLES)
+    for filename in ('discard-hand.webp', 'discard-release.webp'):
+        hand_image = base64.b64encode((ASSETS / filename).read_bytes()).decode('ascii')
+        css = css.replace('../assets/' + filename, 'data:image/webp;base64,' + hand_image)
     js = '\n'.join(read_source(name) for name in SCRIPTS)
     js = js.replace('/*__ART__*/', 'window.gameArt')
     js = js.replace("type:'image/webp'", 'type:window.gameImageType')

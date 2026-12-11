@@ -1,3 +1,71 @@
+/* Animate the actual river tile. A redraw reattaches the hand at its elapsed time. */
+const DiscardFX = (() => {
+  let cue=null, contactTimer=0, endTimer=0;
+
+  function clear(){
+    clearTimeout(contactTimer);
+    clearTimeout(endTimer);
+    if(cue?.target){
+      cue.target.classList.remove('discard-moving');
+      cue.hand.remove();
+    }
+    cue=null;
+  }
+  function refresh(){
+    if(!cue)return;
+    const elapsed=performance.now()-cue.start;
+    const target=document.querySelector(cue.selector);
+    if(!target || elapsed>=cue.duration || !app.motionEnabled || document.hidden){clear();return;}
+    if(target===cue.target)return;
+    const rect=target.getBoundingClientRect();
+    if(!rect.width||!rect.height){clear();return;}
+    const unit=Math.min(rect.width,rect.height);
+    const reach=unit*(cue.tsumogiri?2.2:3.5);
+    const [x,y]=[[.26,1],[1,.06],[-.18,-1],[-1,.08]][cue.seat];
+    const dx=cue.seat===0 && Number.isFinite(cue.originX)
+      ? Math.max(-reach*.75,Math.min(reach*.75,(cue.originX-rect.left-rect.width/2)*.42)) : x*reach;
+    target.style.setProperty('--discard-x',dx+'px');
+    target.style.setProperty('--discard-y',(y*reach)+'px');
+    target.style.setProperty('--discard-ms',cue.duration+'ms');
+    target.style.setProperty('--discard-delay',-elapsed+'ms');
+    const hand=document.createElement('span');
+    hand.className='discard-fx';
+    hand.dataset.seat=String(cue.seat);
+    hand.dataset.riverIndex=String(cue.index);
+    hand.setAttribute('aria-hidden','true');
+    target.classList.add('discard-moving');
+    target.appendChild(hand);
+    cue.target=target;
+    cue.hand=hand;
+  }
+  function present(before,state,speed){
+    const last=state.lastDiscard;
+    if(!last || state.result)return;
+    const {seat}=last, river=state.players[seat].river;
+    if(river.length!==before.players[seat].discards+1)return;
+    const index=river.length-1, entry=river[index];
+    if(entry.called || entry.tile!==last.tile)return;
+    clear();
+    const contact=()=>{
+      app.sound('discard');
+      if(seat===0)app.feedback('discard');
+    };
+    if(app.motionEnabled){
+      const duration=Math.round((entry.tsumogiri ? 365 : 440) * (speed===2 ? .60 : 1));
+      cue={seat,index,tsumogiri:entry.tsumogiri,originX:before.originX,duration,start:performance.now(),
+        selector:'.m-river[data-inspect="'+seat+'"] .m-last-cut[data-river-index="'+index+'"]'};
+      refresh();
+      if(cue){
+        contactTimer=setTimeout(contact,duration*.43);
+        endTimer=setTimeout(clear,duration);
+        return;
+      }
+    }
+    contact();
+  }
+  return {present,refresh,clear};
+})();
+
 /* Present public table events once, after the engine resolves them. */
 const TableFX = (() => {
   const titles = {chi:'吃',pon:'碰',ankan:'暗杠',minkan:'明杠',kakan:'加杠',
@@ -14,9 +82,10 @@ const TableFX = (() => {
   announce.setAttribute('aria-atomic','true');
   document.body.appendChild(announce);
 
-  function snapshot(state){
-    return {result:!!state.result,players:state.players.map(p=>({
-      used:!!p.skillUsed,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
+  function snapshot(state,sourceTile){
+    const source=sourceTile && app.motionEnabled ? sourceTile.getBoundingClientRect() : null;
+    return {originX:source?source.left+source.width/2:null,result:!!state.result,players:state.players.map(p=>({
+      discards:p.river.length,used:!!p.skillUsed,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
     }))};
   }
 
@@ -105,6 +174,7 @@ const TableFX = (() => {
   function reset(){
     inbox.length=0;
     clear();
+    DiscardFX.clear();
     announce.textContent='';
   }
   function impact(kind,victory){
@@ -165,7 +235,8 @@ const TableFX = (() => {
     timeout=setTimeout(showNext,victory?1020:skill?1280:770);
   }
 
-  function present(before,state){
+  function present(before,state,speed){
+    if(!document.hidden)DiscardFX.present(before,state,speed);
     const events=changes(before,state);
     if(!events.length || document.hidden)return;
     const spoken=[];
@@ -186,12 +257,13 @@ const TableFX = (() => {
 
   function refresh(modal,phase){
     if(modal || phase==='over' || (phase==='result' && !active?.victory))reset();
-    else layOut();
+    else {DiscardFX.refresh();layOut();}
   }
   window.addEventListener('resize',layOut,{passive:true});
   document.addEventListener('scroll',layOut,{capture:true,passive:true});
   window.visualViewport?.addEventListener('resize',layOut,{passive:true});
   new MutationObserver(()=>{
+    if(!app.motionEnabled)DiscardFX.clear();
     if(active?.node.dataset.motion==='full' && !app.motionEnabled){
       inbox.unshift({...active.cue,time:performance.now()});
       showNext();

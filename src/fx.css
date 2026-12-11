@@ -1,3 +1,63 @@
+/* The river keeps its own tile face, including the horizontal declaration tile. */
+.m-table .m-river[data-inspect="0"]{--wrist:-43deg}
+.m-table .m-river[data-inspect="1"]{--wrist:-112deg}
+.m-table .m-river[data-inspect="2"]{--wrist:155deg}
+.m-table .m-river[data-inspect="3"]{--wrist:67deg}
+.m-table .discard-moving{
+  z-index:3;pointer-events:none;
+  animation:discard-place var(--discard-ms) var(--discard-delay) both;
+}
+.m-table .discard-moving.m-last-cut:after{
+  animation:discard-outline var(--discard-ms) var(--discard-delay) both;
+}
+.m-table .discard-moving.m-sideways .m-small{
+  animation:discard-turn var(--discard-ms) var(--discard-delay) both;
+}
+.discard-fx{
+  position:absolute;z-index:2;left:50%;top:50%;width:0;height:0;pointer-events:none;
+  transform-origin:0 0;animation:discard-release var(--discard-ms) var(--discard-delay) both;
+}
+.discard-fx:before,.discard-fx:after{
+  content:"";position:absolute;left:0;top:calc(var(--river-width)*.29);
+  width:calc(var(--river-width)*2.75);aspect-ratio:171/360;
+  background-position:center;background-size:contain;background-repeat:no-repeat;
+  transform:translate(-52%,-2.8%);filter:drop-shadow(1px 2px 1px #10352e60);
+}
+.discard-fx:before{
+  background-image:url('../assets/discard-hand.webp');
+  animation:discard-grip var(--discard-ms) var(--discard-delay) both;
+}
+.discard-fx:after{
+  background-image:url('../assets/discard-release.webp');
+  animation:discard-open var(--discard-ms) var(--discard-delay) both;
+}
+@keyframes discard-grip{0%,51%{opacity:1}66%,100%{opacity:0}}
+@keyframes discard-open{0%,47%{opacity:0}61%,100%{opacity:1}}
+@keyframes discard-place{
+  0%{transform:translate(var(--discard-x),var(--discard-y)) scale(1.12);animation-timing-function:cubic-bezier(.22,.65,.35,1)}
+  43%{transform:translate(0,0) scale(1.025)}
+  53%,100%{transform:none}
+}
+@keyframes discard-release{
+  0%{opacity:0;transform:rotate(calc(var(--wrist) - 5deg))}
+  12%{opacity:1}
+  43%,54%{opacity:1;transform:rotate(var(--wrist))}
+  70%{opacity:.96;transform:rotate(calc(var(--wrist) + 4deg)) translateY(calc(var(--river-width)*.62))}
+  100%{opacity:0;transform:rotate(calc(var(--wrist) + 9deg)) translateY(calc(var(--river-width)*2.6))}
+}
+@keyframes discard-turn{
+  0%{transform:rotate(12deg)}
+  43%,100%{transform:rotate(90deg)}
+}
+@keyframes discard-outline{
+  0%,36%{opacity:0}48%{opacity:.95}100%{opacity:1}
+}
+html[data-motion=reduced] .discard-fx{display:none}
+@media(prefers-reduced-motion:reduce){
+  .discard-fx{display:none}
+  .m-table .discard-moving,.m-table .discard-moving:after,.m-table .discard-moving .m-small{animation:none}
+}
+
 /* The cue is anchored to the visible part of the board and never receives input. */
 .fx-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .fx-host{
