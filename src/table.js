@@ -49,7 +49,7 @@ const Table = (() => {
     setActive(false); modal=''; app.goLobby();
   }
   function imageOf(c){
-    return '<img class="m-face" draggable="false" src="'+c.img+'" alt=""/>';
+    return characterPortrait(c,'m-face');
   }
   function sealed(i){
     return !state.result && state.players.some(p=>p.ward && p.wardTarget===i);
@@ -498,7 +498,7 @@ const Table = (() => {
     const status=skillText();
     const entries=state.log.slice(-5).reverse().map(line=>'<li>'+esc(line)+'</li>').join('');
     return '<aside class="m-live" aria-label="牌桌动态">'+
-      '<button class="m-spot'+(play?'':' m-opening')+'" style="--spot-color:'+actor.color+'" type="button" data-inspect="'+seat+'" title="查看'+esc(actor.name)+'的牌河" aria-label="'+esc(title+'，'+subject+'，'+caption+'，查看牌河')+'"><img class="m-spot-portrait" alt="" src="'+actor.img+'">'+
+      '<button class="m-spot'+(play?'':' m-opening')+'" style="--spot-color:'+actor.color+'" type="button" data-inspect="'+seat+'" title="查看'+esc(actor.name)+'的牌河" aria-label="'+esc(title+'，'+subject+'，'+caption+'，查看牌河')+'">'+characterPortrait(actor,'m-spot-portrait')+
       '<span class="m-spot-caption"><span class="m-spot-label">'+title+'</span>'+
       '<span class="m-spot-main">'+(play?small(play.tile):'')+'<span><strong>'+esc(subject)+'</strong><span>'+esc(caption)+'</span></span></span></span></button>'+
       '<section class="m-feed"><div class="m-feed-head"><h2>本局记录</h2><button class="m-feed-open" data-ui="log" aria-label="查看完整对局记录">查看全部 <span aria-hidden="true">›</span></button></div>'+

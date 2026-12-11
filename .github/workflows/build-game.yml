@@ -1,4 +1,4 @@
-name: Build offline game
+name: Build web and offline game
 on:
   push:
     branches: [main]
@@ -6,6 +6,7 @@ on:
       - 'src/**'
       - 'assets/**'
       - 'build.py'
+      - 'tests/distributions.cjs'
       - '.github/workflows/build-game.yml'
   workflow_dispatch:
 
@@ -26,12 +27,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Build standalone HTML
+      - name: Build web assets and standalone HTML
         run: python3 build.py
+      - name: Check online and offline distributions
+        run: node tests/distributions.cjs
       - name: Commit updated game
         run: |
-          git add -- index.html
+          git add -- index.html offline.html web/game.css web/game.js
           if ! git diff --cached --quiet; then
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Build standalone mahjong game'
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Build web and offline mahjong game'
             git push origin HEAD:main
           fi

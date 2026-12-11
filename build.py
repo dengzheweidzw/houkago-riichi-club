@@ -1,6 +1,7 @@
-"""Build the standalone game using Python's standard library."""
+"""Build the GitHub Pages game and its self-contained offline edition."""
 
 import base64
+import hashlib
 import json
 import re
 import zlib
@@ -44,13 +45,36 @@ def pack_images():
     return json.dumps(formats, separators=(',', ':'))
 
 
-def build():
-    css = '\n'.join(read_source(name) for name in STYLES)
+def write_output(filename, content):
+    path = ROOT / filename
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = content.encode('utf-8')
+    path.write_bytes(data)
+    print(f'Built {filename} ({len(data):,} bytes)')
+
+
+def write_bundle(filename, content):
+    write_output(filename, content)
+    digest = hashlib.sha256(content.encode('utf-8')).hexdigest()[:16]
+    return f'{filename}?v={digest}'
+
+
+def build_online(shell, css, js):
+    stylesheet = write_bundle('web/game.css', css + '\n' + read_source('online.css'))
+    script = write_bundle('web/game.js', 'window.onlineArt=true;\n' + js)
+    head = (f'<link rel="stylesheet" href="{stylesheet}">\n'
+            f'<script defer src="{script}"></script>')
+    html = shell.replace('<style>/*__CSS__*/</style>', head)
+    html = html.replace('<script>/*__JS__*/</script>', '')
+    html = html.replace('<body>', '<body><noscript>请在浏览器中启用 JavaScript 以开始牌局。</noscript>')
+    html = html.replace('</footer>', '<a class="offline-download" href="./offline.html" download>下载离线版</a></footer>')
+    write_output('index.html', html)
+
+
+def build_offline(shell, css, js):
     for filename in ('discard-hand.webp', 'discard-release.webp'):
         hand_image = base64.b64encode((ASSETS / filename).read_bytes()).decode('ascii')
         css = css.replace('../assets/' + filename, 'data:image/webp;base64,' + hand_image)
-    js = '\n'.join(read_source(name) for name in SCRIPTS)
-    js = js.replace('/*__ART__*/', 'window.gameArt')
     js = js.replace("type:'image/webp'", 'type:window.gameImageType')
     js = js.replace("'data:image/webp;base64,'", "'data:'+window.gameImageType+';base64,'")
     raw = json.dumps([css, js], ensure_ascii=False, separators=(',', ':')).encode('utf-8')
@@ -62,12 +86,18 @@ def build():
     boot = boot.replace('DEFLATE_DATA', encode(payload)).replace('UNPACKED_SIZE', str(len(raw)))
     loader = '\n'.join((read_source('unpack.js'), read_source('compact-media.js'), boot))
     initial_style = '<style id="app-css">html{background:#191620;color:#fff7f2}body{margin:0}#lobby,#game,#overlay{display:none}</style>'
-    html = read_source('shell.html').replace('<style>/*__CSS__*/</style>', initial_style)
+    html = shell.replace('<style>/*__CSS__*/</style>', initial_style)
     html = html.replace('/*__JS__*/', loader)
     html = html.replace('<body>', '<body><noscript>请在浏览器中启用 JavaScript 以开始离线牌局。</noscript>')
-    output = ROOT / 'index.html'
-    output.write_bytes(html.encode('utf-8'))
-    print(f'Built {output.name} ({output.stat().st_size:,} bytes)')
+    write_output('offline.html', html)
+
+
+def build():
+    shell = read_source('shell.html')
+    css = '\n'.join(read_source(name) for name in STYLES)
+    js = '\n'.join(read_source(name) for name in SCRIPTS).replace('/*__ART__*/', 'window.gameArt')
+    build_online(shell, css, js)
+    build_offline(shell, css, js)
 
 
 if __name__ == '__main__':

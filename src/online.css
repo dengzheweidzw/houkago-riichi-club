@@ -1,0 +1,23 @@
+/* Scene variables are used only by the visible lobby or game board. */
+:root {
+  --hero: url('../assets/hero-mini.webp');
+  --clubroom: url('../assets/clubroom-mini.webp');
+}
+@supports (background-image: image-set(url('') type('image/avif'))) {
+  :root {
+    --hero: image-set(url('../assets/hero.avif') type('image/avif'), url('../assets/hero-mini.webp') type('image/webp'));
+    --clubroom: image-set(url('../assets/clubroom.avif') type('image/avif'), url('../assets/clubroom-mini.webp') type('image/webp'));
+  }
+}
+.foot .offline-download {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding-inline: 6px;
+  font-size: 12px;
+  color: #dbc9d8;
+  text-underline-offset: 3px;
+}
+.foot .offline-download:is(:hover, :focus-visible) {
+  color: #ffd778;
+}

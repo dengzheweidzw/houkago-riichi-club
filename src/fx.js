@@ -127,10 +127,7 @@ const TableFX = (() => {
 
   function illustration(character){
     const frame=element('span','fx-portrait');
-    const img=element('img','');
-    img.src=character.img;
-    img.alt='';
-    frame.appendChild(img);
+    frame.innerHTML=characterPortrait(character);
     return frame;
   }
 

@@ -4,9 +4,17 @@ function portraitURL(encoded){
  try {const raw=atob(encoded), bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));return URL.createObjectURL(new Blob([bytes],{type:'image/webp'}))}
  catch{return 'data:image/webp;base64,'+encoded}
 }
-CHARS.forEach(c=>{c.img=portraitURL(embeddedArt[c.id])});
-for(const scene of ['hero','clubroom']){
- if(embeddedArt[scene])document.documentElement.style.setProperty('--'+scene,'url("'+portraitURL(embeddedArt[scene])+'")');
+if(embeddedArt){
+ CHARS.forEach(c=>{c.img=portraitURL(embeddedArt[c.id])});
+ for(const scene of ['hero','clubroom']){
+  document.documentElement.style.setProperty('--'+scene,'url("'+portraitURL(embeddedArt[scene])+'")');
+ }
+}
+function characterPortrait(c, imageClass=''){
+ const attributes=' class="'+imageClass+'" alt="" draggable="false"';
+ if(!window.onlineArt)return '<img'+attributes+' src="'+c.img+'">';
+ const asset='assets/'+c.id;
+ return '<picture class="character-art"><source type="image/avif" srcset="'+asset+'.avif"><img'+attributes+' src="'+asset+'-mini.webp"></picture>';
 }
 const app=(()=>{
  const $=id=>document.getElementById(id);
@@ -100,7 +108,7 @@ const app=(()=>{
  function paintCards(){
   $('cards').innerHTML=cfg.lineup.map((id,i)=>{
    const c=lookup(id);
-   return '<button class="pick seat-preview" data-edit-seat="'+i+'" style="--accent:'+c.color+'" aria-label="配置'+seatNames[i]+'的角色，目前是'+c.name+'"><img draggable="false" alt="" src="'+c.img+'"><span class="pick-seat '+(!i?'is-me':'')+'">'+(i?'电脑 · '+seatNames[i]:'我的雀士')+'</span><span class="pick-copy"><span class="pick-name">'+c.name+'</span><span class="pick-skill">'+icon(c.icon)+c.skill+'</span></span></button>';
+   return '<button class="pick seat-preview" data-edit-seat="'+i+'" style="--accent:'+c.color+'" aria-label="配置'+seatNames[i]+'的角色，目前是'+c.name+'">'+characterPortrait(c)+'<span class="pick-seat '+(!i?'is-me':'')+'">'+(i?'电脑 · '+seatNames[i]:'我的雀士')+'</span><span class="pick-copy"><span class="pick-name">'+c.name+'</span><span class="pick-skill">'+icon(c.icon)+c.skill+'</span></span></button>';
   }).join('');
   const c=lookup(cfg.lineup[0]),brief=$('skillBrief');
   brief.style.setProperty('--accent',c.color);
@@ -127,12 +135,14 @@ const app=(()=>{
  window.visualViewport?.addEventListener('resize',fitDraftViewport);
  window.visualViewport?.addEventListener('scroll',fitDraftViewport);
  function showSheet(title,body,type,opener){
+  stopDraftObserver();
   if($('overlay').hidden)focusReturn=opener||document.activeElement;
   sheetType=type;document.querySelector('.app-sheet').classList.toggle('is-draft',type==='draft');$('sheet-title').textContent=title;$('sheet-body').innerHTML=body;
   if(!$('game').hidden&&!$('game').classList.contains('hidden'))$('game').inert=true;
   $('overlay').hidden=false;fitDraftViewport();document.querySelector('.app-sheet').focus({preventScroll:true});
  }
  function closeSheet(){
+  stopDraftObserver();
   $('overlay').hidden=true;sheetType='';fitDraftViewport();$('game').inert=false;
   let opener=focusReturn;
   if(opener && !opener.isConnected){
@@ -148,6 +158,35 @@ const app=(()=>{
   const query=normalizeQuery(draftQuery);
   return draftGroup.members.filter(c=>(!draftStyle||c.playstyle===draftStyle) &&
    (!query||[c.name,c.skill,c.jp,c.rom].some(value=>value&&normalizeQuery(value).includes(query))));
+ }
+ let draftObserver;
+ function stopDraftObserver(){draftObserver?.disconnect();draftObserver=null}
+ function loadDraftThumb(image){
+  if(!image?.dataset.thumb)return;
+  image.src=image.dataset.thumb;
+  delete image.dataset.thumb;
+  draftObserver?.unobserve(image);
+ }
+ function watchDraftThumbs(){
+  if(!window.onlineArt)return;
+  const pool=$('draftPool');
+  if('IntersectionObserver' in window){
+   stopDraftObserver();
+   draftObserver=new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting)loadDraftThumb(entry.target);
+   },{root:pool});
+   for(const image of pool.querySelectorAll('img[data-thumb]'))draftObserver.observe(image);
+  }else{
+   const showVisible=()=>{
+    const bounds=pool.getBoundingClientRect();
+    for(const image of pool.querySelectorAll('img[data-thumb]')){
+     const rect=image.getBoundingClientRect();
+     if(rect.bottom>bounds.top && rect.top<bounds.bottom)loadDraftThumb(image);
+    }
+   };
+   pool.onscroll=showVisible;
+   showVisible();
+  }
  }
  function mountDraft(){
   const schools=draftGroups.map(group=>'<button type="button" data-school="'+group.key+'" aria-pressed="false">'+
@@ -173,7 +212,7 @@ const app=(()=>{
   const occupied=cfg.lineup.indexOf(c.id);
   $('draftSeats').innerHTML=cfg.lineup.map((id,i)=>{
    const ch=lookup(id);
-   return '<button class="draft-seat" data-seat="'+i+'" data-id="'+id+'" aria-pressed="'+(editSeat===i)+'" aria-label="选择'+seatNames[i]+'席位，当前'+ch.name+'" style="--accent:'+ch.color+'"><img src="'+ch.img+'" alt=""><span><small>'+(i?'电脑 · '+seatNames[i]:'自己')+'</small><b>'+ch.name+'</b></span></button>';
+   return '<button class="draft-seat" data-seat="'+i+'" data-id="'+id+'" aria-pressed="'+(editSeat===i)+'" aria-label="选择'+seatNames[i]+'席位，当前'+ch.name+'" style="--accent:'+ch.color+'">'+characterPortrait(ch)+'<span><small>'+(i?'电脑 · '+seatNames[i]:'自己')+'</small><b>'+ch.name+'</b></span></button>';
   }).join('');
   $('draftPool').parentElement.classList.toggle('draft-one-school',draftGroup!==draftGroups[0]);
   const schoolLabel=draftGroup.key==='0'?'全部学校':draftGroup.label;
@@ -187,7 +226,8 @@ const app=(()=>{
   if($('draftCount').textContent!==count)$('draftCount').textContent=count;
   const pool=members.map(ch=>{
    const seat=cfg.lineup.indexOf(ch.id);
-   return '<button class="draft-pick" data-pick="'+ch.id+'" aria-pressed="'+(c.id===ch.id)+'" '+(c.id===ch.id?'aria-describedby="draftSkillName draftSkillDesc" ':'')+'aria-label="预览'+ch.name+'，'+ch.playstyle+(seat<0?'':'，已在'+seatNames[seat]+'席')+'" style="--accent:'+ch.color+'"><img src="'+ch.img+'" alt="" draggable="false"><span class="draft-pick-name">'+ch.name+'</span>'+(seat<0?'':'<small>'+seatNames[seat]+'</small>')+'</button>';
+   const image=window.onlineArt?'<img data-thumb="assets/'+ch.id+'-mini.webp" alt="" draggable="false">':characterPortrait(ch);
+   return '<button class="draft-pick" data-pick="'+ch.id+'" aria-pressed="'+(c.id===ch.id)+'" '+(c.id===ch.id?'aria-describedby="draftSkillName draftSkillDesc" ':'')+'aria-label="预览'+ch.name+'，'+ch.playstyle+(seat<0?'':'，已在'+seatNames[seat]+'席')+'" style="--accent:'+ch.color+'">'+image+'<span class="draft-pick-name">'+ch.name+'</span>'+(seat<0?'':'<small>'+seatNames[seat]+'</small>')+'</button>';
   }).join('');
   $('draftPool').innerHTML=pool?'<div class="draft-grid">'+pool+'</div>':'<p class="draft-empty">没有匹配的雀士。<button type="button" id="clearDraftFilters">重置筛选</button></p>';
   const confirmLabel=occupied<0?'确认入座':'确认换位';
@@ -198,6 +238,7 @@ const app=(()=>{
    (pending?'<button id="keepPick">保留原人选</button><button id="assignPick">'+confirmLabel+'</button>':'')+
    '<button id="deal" class="btn-gold"'+(pending?' disabled':'')+'>'+icon('play')+(saved?'开始新对局':'开始对局')+'</button></div></div>';
   $('draftPool').scrollTop=top;
+  watchDraftThumbs();
   if(focusSelector)$('sheet-body').querySelector(focusSelector)?.focus({preventScroll:true});
  }
  function openDraft(seat=0,opener){
@@ -295,6 +336,7 @@ const app=(()=>{
  $('sheet-body').addEventListener('input',filterSearch);
  $('sheet-body').addEventListener('compositionend',filterSearch);
  $('sheet-body').addEventListener('focusin',e=>{
+  loadDraftThumb(e.target.closest('[data-pick]')?.querySelector('img[data-thumb]'));
   if(sheetType==='draft'&&!$('draftSchools').hidden&&!e.target.closest('#draftSchools,#draftSchoolToggle'))setSchoolMenu(false);
  });
  $('sheet-body').addEventListener('change',e=>{

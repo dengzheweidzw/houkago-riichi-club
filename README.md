@@ -2,7 +2,7 @@
 
 《天才麻将少女》同人单机游戏。从 **10 所学校的 50 位雀士**中选出自己和三位电脑对手，在手机或电脑上打一桌日麻。你可以试着用宫永咲的「岭上之花」在开杠时摸进和牌张，也可以关闭全桌技能，专心打一场东风战。
 
-**[在线游玩](https://dengzheweidzw.github.io/houkago-riichi-club/)** · **[下载离线版 HTML](https://github.com/dengzheweidzw/houkago-riichi-club/raw/refs/heads/main/index.html)** · [角色图鉴](#角色图鉴) · [本桌规则](#本桌规则) · [从源码运行](#从源码运行)
+**[在线游玩](https://dengzheweidzw.github.io/houkago-riichi-club/)** · **[下载离线版 HTML](https://github.com/dengzheweidzw/houkago-riichi-club/raw/refs/heads/main/offline.html)** · [角色图鉴](#角色图鉴) · [本桌规则](#本桌规则) · [从源码运行](#从源码运行)
 
 ![东一局实机截图。神代小莳打出九索立直。小濑川白望选中一索，左侧神代小莳牌河里的一索也随之高亮。](docs/images/table.webp)
 
@@ -14,7 +14,11 @@
 
 第一次打日麻，可以先选**原村和**。轮到自己摸牌后发动「数字演算」，会看到推荐舍牌、向听数和有效牌张数。向听数为 0 表示已经听牌；想知道具体等什么，展开手牌下方的「我的听口」。
 
-离线游玩只需保存一个文件。在上方「下载离线版 HTML」链接上选择「链接另存为」，将文件保存为 `index.html`，再用浏览器打开。页面、立绘、牌面和技能动效都在这一个文件里。对局进度和选人偏好会保存在当前浏览器中；下次从原来的网址或文件打开，点「继续对局」即可接着打。
+**在线游玩**　打开网页版，先载入大厅和本桌四位雀士的立绘。在选人页浏览其他雀士时，再加载她们的立绘。
+
+**离线游玩**　点击大厅底部的「下载离线版」，或从上方「下载离线版 HTML」保存 `offline.html`，用浏览器直接打开。50 位雀士的立绘、牌面和技能动效都在这一个文件里，断网也能开局。
+
+对局进度和选人偏好保存在当前浏览器中。回到原来的网址或本地文件，点「继续对局」即可接着打。如果以前把离线版保存为 `index.html`，更新时请沿用原文件名和位置，以便浏览器找到旧存档。
 
 ## 牌桌上能做什么
 
@@ -186,17 +190,20 @@
 
 ## 从源码运行
 
-仓库根目录的 [index.html](index.html) 是已经打包的游戏，也是 GitHub Pages 首页。修改源代码或图片后，在仓库根目录运行以下命令，再用浏览器打开生成的 HTML。构建只使用 Python 3 的标准库。
+修改源码或图片后，在仓库根目录运行以下命令，同时生成网页版与离线版。构建只使用 Python 3 的标准库。
 
 ```sh
 python3 build.py
 ```
 
-角色资料在 [src/cast.js](src/cast.js)，打牌流程与技能在 [src/game.js](src/game.js) 和 [src/tactical.js](src/tactical.js)，牌型与计分在 [src/rules.js](src/rules.js)。[assets](assets) 中的 AVIF 立绘和 WebP 备用图会随游戏一起打包。
+要在本地预览网页版，在同一目录运行 `python3 -m http.server 8000`，然后打开 [http://localhost:8000/](http://localhost:8000/)。GitHub Pages 使用相同的 [index.html](index.html) 入口，从 [web](web) 读取脚本与样式，从 [assets](assets) 按需读取图片。要测试离线版，把 [offline.html](offline.html) 单独放到另一个目录，断网后用浏览器打开即可。
 
-使用 Node.js 运行以下回归测试，可检查角色技能、结算点数、逐局回顾和存档恢复。
+角色资料在 [src/cast.js](src/cast.js)，打牌流程与技能在 [src/game.js](src/game.js) 和 [src/tactical.js](src/tactical.js)，牌型与计分在 [src/rules.js](src/rules.js)。
+
+使用 Node.js 运行以下回归测试，可检查两种发行包、角色技能、结算点数、逐局回顾和存档恢复。
 
 ```sh
+node tests/distributions.cjs
 node tests/himematsu.cjs
 node tests/roster-expansion.cjs
 node tests/score-breakdown.cjs
