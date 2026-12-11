@@ -30,3 +30,16 @@
   transform:rotate(90deg);
   box-shadow:1px 0 0 #a59c9f;
 }
+
+.m-result .m-payment-breakdown {
+  margin:-4px 0 12px; font-size:12px; color:var(--dialog-muted);
+  font-variant-numeric:tabular-nums;
+}
+.m-result .m-payment-summary {display:flex; flex-wrap:wrap; gap:2px 5px; margin:0; color:var(--dialog-ink)}
+.m-result .m-payment-summary span {white-space:nowrap}
+.m-result .m-payment-detail summary {width:fit-content; padding:5px 0; cursor:pointer; color:var(--dialog-gold)}
+.m-result .m-payment-detail summary:focus-visible {outline:2px solid var(--dialog-gold); outline-offset:2px}
+.m-result .m-payment-detail h3 {font-size:13px; margin:8px 0 3px; color:var(--dialog-ink)}
+.m-result .m-payment-detail ul {list-style:none; margin:0; padding:1px 0 5px}
+.m-result .m-payment-detail li {display:flex; flex-wrap:wrap; justify-content:space-between; column-gap:12px; padding:3px 0}
+.m-result .m-payment-detail li b {color:var(--dialog-ink); white-space:nowrap}

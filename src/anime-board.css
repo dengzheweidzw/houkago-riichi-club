@@ -274,3 +274,11 @@
     max-height: 44px; max-width: 44px;
   }
 }
+
+/* The matching tile's inner frame leaves the latest discard's outer ring visible. */
+.m-table .m-hand-match::before {
+  content: ''; position: absolute; z-index: 1; inset: 0; pointer-events: none;
+  border: 1px solid #966627; border-top: 3px solid #ffcb62; border-radius: 2px;
+}
+.m-table .m-hand-match.m-taken { opacity: 1; }
+.m-table .m-hand-match.m-taken .m-small { opacity: .45; }

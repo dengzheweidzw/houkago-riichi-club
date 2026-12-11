@@ -679,3 +679,21 @@
   #game .m-north .m-river { grid-area: river; }
   #game .m-felt:has(.m-river-row + .m-river-row + .m-river-row) .m-selfriver { flex-direction: row; justify-content: center; }
 }
+.m-recap { margin-top:18px; }
+.m-recap h3 { margin:0; font-size:15px; color:var(--dialog-ink); }
+.m-recap p { margin:5px 0 8px; font-size:12px; color:var(--dialog-muted); }
+.m-recap-hand { border-block-start:1px solid var(--dialog-line); }
+.m-recap-hand:last-child { border-block-end:1px solid var(--dialog-line); }
+.m-recap-hand summary { position:relative; padding:9px 5px 9px 18px; list-style:none; cursor:pointer; }
+.m-recap-hand summary::-webkit-details-marker { display:none; }
+.m-recap-hand summary::before { content:'›'; position:absolute; left:3px; top:8px; color:var(--dialog-gold); }
+.m-recap-hand[open] summary::before { transform:rotate(90deg); }
+.m-recap-hand summary:focus-visible { outline:2px solid var(--dialog-gold); outline-offset:-2px; }
+.m-recap-hand summary span { display:block; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.m-recap-hand summary span:first-child { display:flex; align-items:baseline; justify-content:space-between; gap:6px; font-size:14px; }
+.m-recap-hand summary b { color:var(--dialog-gold); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.m-recap-hand table { width:100%; margin-bottom:8px; border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; }
+.m-recap-hand th,.m-recap-hand td { padding:4px 5px; text-align:right; }
+.m-recap-hand th:first-child { text-align:left; overflow-wrap:anywhere; }
+.m-recap-hand thead { color:var(--dialog-muted); border-block-end:1px solid var(--dialog-line); }
+.m-recap-hand tbody th { font-weight:500; }

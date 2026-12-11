@@ -64,18 +64,23 @@ const Table = (() => {
   }
   function river(i){
     const player=state.players[i], pile=player.river, last=state.lastDiscard;
+    const selectedTile=state.players[0].hand[selected];
+    let matches=0;
     const rows=[];
     for(let j=0;j<pile.length;j+=6){
       const faces=pile.slice(j,j+6).map((d,k)=>{
         const latest=!d.called && last && last.seat===i && j+k===pile.length-1;
+        const sameTile=d.tile===selectedTile;
+        if(sameTile)matches++;
         const origin=d.tsumogiri===true?'摸切':d.tsumogiri===false?'手切':'';
         const cut=[name(d.tile),origin,d.riichi?'立直':'',d.called?'被鸣':''].filter(Boolean).join(' · ');
-        return '<span class="m-discard '+(d.riichi?'m-sideways ':'')+(d.called?'m-taken ':'')+(latest?'m-last-cut':'')+'" data-river-index="'+(j+k)+'" title="'+cut+'">'+small(d.tile)+'</span>';
+        return '<span class="m-discard '+(d.riichi?'m-sideways ':'')+(d.called?'m-taken ':'')+(sameTile?'m-hand-match ':'')+(latest?'m-last-cut':'')+'" data-river-index="'+(j+k)+'" title="'+cut+'">'+small(d.tile)+'</span>';
       }).join('');
       rows.push('<span class="m-river-row">'+faces+'</span>');
     }
     const marker=player.riichi?'<span class="m-riichi-mark" aria-hidden="true">立直</span>':'';
-    return '<button type="button" class="m-river" data-inspect="'+i+'" aria-label="放大'+esc(char(player.character).name)+'的牌河'+(player.riichi?'，已立直':'')+'，共 '+pile.length+' 张" title="放大牌河">'+marker+rows.join('')+'</button>';
+    const matchSummary=selectedTile==null?'':'，其中'+name(selectedTile)+' '+matches+' 张';
+    return '<button type="button" class="m-river" data-inspect="'+i+'" aria-label="放大'+esc(char(player.character).name)+'的牌河'+(player.riichi?'，已立直':'')+'，共 '+pile.length+' 张'+matchSummary+'" title="放大牌河">'+marker+rows.join('')+'</button>';
   }
   function renderMeld(seat,meld,detail=false){
     const type=meld.type, tiles=meld.tiles.slice();
@@ -133,7 +138,7 @@ const Table = (() => {
     if(['ankan','kakan'].includes(a.type)) return labels[a.type]+' '+name(a.tile);
     return labels[a.type]||a.type;
   }
-  function actionButton(i,a){
+  function actionButton(i,a,warnPass){
     const label=actionLabel(a);
     if(a.type==='chi'){
       const sequence=a.tiles.map(t=>small(t,t===a.tile?'m-chi-called':'')).join('');
@@ -142,7 +147,8 @@ const Table = (() => {
         '<span class="m-chi-tiles" aria-hidden="true">'+sequence+'</span></button>';
     }
     const style=['ron','tsumo'].includes(a.type)?'m-hot':a.type==='pass'?'m-quiet':'m-call';
-    return '<button type="button" class="m-btn '+style+'" data-act="'+i+'">'+esc(label)+'</button>';
+    const description=a.type==='pass'&&warnPass?' aria-describedby="m-pass-note"':'';
+    return '<button type="button" class="m-btn '+style+'" data-act="'+i+'"'+description+'>'+esc(label)+'</button>';
   }
   function skillText(){
     const reason=Game.skillReason(state,0);
@@ -238,12 +244,24 @@ const Table = (() => {
     const preview=declaring && chosen ? riichiPreview(p,shownWaits) : '';
     const skillDisabled = sk<0;
     const reacting=state.phase==='react' && actions.length>0 && !!state.pending;
+    const warnPass=reacting && actions.some(a=>a.type==='ron');
+    const restricted=hasDiscard ? (p.forbid||[]).filter(t=>p.hand.includes(t)) : [];
+    let passNote='';
+    if(warnPass){
+      const effect=p.riichi?'立直后跳过荣和，本局余下只能自摸。':'跳过荣和将临时振听，到自己下次摸牌或鸣牌时解除。';
+      passNote='<p id="m-pass-note" class="m-choice-note">'+effect+'</p>';
+    }
     let guide='';
     if(declaring)guide=chosen?'确认宣言牌':'点选宣言牌查看听口';
     else if(reacting){
       const q=state.pending;
       guide='<span aria-hidden="true">'+small(q.tile)+'</span><span>'+
         esc(char(state.players[q.seat].character).name)+(q.kan?' 杠 ':' 打出 ')+'<strong>'+name(q.tile)+'</strong></span>';
+    }
+    else if(restricted.length){
+      const call=p.calls.at(-1);
+      const source=call&&Number.isInteger(call.called)?labels[call.type]+name(call.called)+'后，':'';
+      guide='<span id="m-kuikae-note">'+source+'受食替限制，本巡不能打'+restricted.map(name).join('、')+'。</span>';
     }
     else if(actions.some(a=>a.type==='tsumo'))guide='可以自摸和牌';
     else if(hasDiscard && chosen)guide=(p.drawn!==null && selected===p.hand.length-1?'摸切':'手切')+' · 再点一次可打出';
@@ -257,7 +275,7 @@ const Table = (() => {
       const h=p.hint;
       hint='<div class="m-hint">'+icon('skill',13)+' 建议打 '+name(h.tile)+' · '+(h.shanten===0?'听牌':h.shanten+' 向听')+' · 有效牌 '+h.ukeire+' 枚</div>';
     }
-    const decisionButtons=declaring?'':actions.map((a,i)=>['riichi','discard','skill','next'].includes(a.type)?'':actionButton(i,a)).join('');
+    const decisionButtons=declaring?'':actions.map((a,i)=>['riichi','discard','skill','next'].includes(a.type)?'':actionButton(i,a,warnPass)).join('');
     const riichiButton=riichi?'<button type="button" class="m-btn m-riichi '+(declaring?'m-choosing':'')+'" data-ui="riichi" aria-pressed="'+declaring+'">'+(declaring?'取消立直':'立直')+'</button>':'';
     const discardButton=hasDiscard?'<button type="button" class="m-btn m-play" data-ui="discard" '+(preview?'aria-describedby="m-riichi-preview" ':'')+(!chosen?'disabled':'')+'>'+(declaring?'宣言立直':chosen?'打出 '+name(p.hand[selected]):'出牌')+'</button>':'';
     return '<section class="m-rack'+(reacting?' m-rack-reacting':'')+'" aria-label="我的手牌与操作"><div class="m-rackhead"><button type="button" class="m-human" data-inspect="0" aria-label="查看我的牌河与副露" title="查看我的牌河" style="--mc:'+c.color+'">'+
@@ -269,13 +287,15 @@ const Table = (() => {
       '<div class="m-hand" role="group" aria-label="手牌">'+p.hand.map((t,j)=>{
         const legal=legalAt(j), drawn=p.drawn!==null && j===p.hand.length-1;
         const skillDraw=drawn && p.drawEffect==='applied';
+        const kuikae=restricted.includes(t);
         return '<button type="button" class="m-tile m-handtile '+(j===selected?'m-selected ':'')+(drawn?'m-drawn ':'')+
-          (skillDraw?'m-skill-drawn ':'')+(declaring&&!legal?'m-dim ':'')+(p.hint && p.hint.tile===t && hasDiscard?'m-suggest':'')+'" data-hand="'+j+'" aria-label="'+name(t)+(skillDraw?'，'+esc(c.skill)+'摸牌':drawn?'，摸牌':'')+'" aria-pressed="'+(j===selected)+'" '+(legal?'':'disabled')+'>'+face(t)+
+          (skillDraw?'m-skill-drawn ':'')+(declaring&&!legal?'m-dim ':'')+(kuikae?'m-kuikae ':'')+(p.hint && p.hint.tile===t && hasDiscard?'m-suggest':'')+'" data-hand="'+j+'" aria-label="'+name(t)+(kuikae?'，食替，本巡禁打':'')+(skillDraw?'，'+esc(c.skill)+'摸牌':drawn?'，摸牌':'')+'" aria-pressed="'+(j===selected)+'" '+(kuikae?'aria-describedby="m-kuikae-note" ':'')+(legal?'':'disabled')+'>'+face(t)+
+          (kuikae?'<span class="m-forbid-mark" aria-hidden="true">禁</span>':'')+
           (drawn?'<span class="m-draw-mark" aria-hidden="true">'+(skillDraw?'技摸':'摸')+'</span>':'')+'</button>';
       }).join('')+calls(0,false)+'</div>'+
       '<div class="m-decision'+(preview?' m-decision-preview':'')+'">'+preview+'<div class="m-command">'+
       (preview?'':'<span class="m-guide '+(actions.length?'m-yourturn':'')+'" role="status"><i></i><span>'+guide+'</span></span>')+
-      '<div class="m-buttons">'+decisionButtons+(preview?discardButton+riichiButton:riichiButton+discardButton)+'</div></div></div>'+hint+waitsPanel(p,shownWaits,currentWaits)+'</section>';
+      '<div class="m-buttons">'+decisionButtons+(preview?discardButton+riichiButton:riichiButton+discardButton)+'</div></div>'+passNote+'</div>'+hint+waitsPanel(p,shownWaits,currentWaits)+'</section>';
   }
   function scores(delta,ranked){
     const seats=ranked?Game.rankOrder(state):[0,1,2,3];
@@ -296,6 +316,33 @@ const Table = (() => {
       return '<span class="m-indicator-pair" role="img" aria-label="'+label+'：'+name(t)+'，对应宝牌：'+target+'">'+
         small(t)+'<i aria-hidden="true">→</i><b>'+target+'</b></span>';
     }).join('')+'</div></div>';
+  }
+  function paymentDetail(r){
+    const breakdown=Game.paymentBreakdown(state,r);
+    if(!breakdown)return '';
+    const winners=r.winners||[r.winner],multiple=winners.length>1;
+    const label={ron:'荣和',tsumo:'自摸',nagashi:'流局满贯'}[r.type];
+    let summary='';
+    const groups=winners.map(winner=>{
+      const received=breakdown.payments.filter(row=>row.to===winner);
+      const hand=received.reduce((sum,row)=>sum+row.hand,0);
+      const honba=received.reduce((sum,row)=>sum+row.honba,0);
+      const deposit=breakdown.recipient===winner?breakdown.deposit:0;
+      const formula='<p class="m-payment-summary"><span>'+label+' '+points(hand)+'</span>'+
+        '<span>＋ 本场 '+points(honba)+'</span><span>＋ 供托 '+points(deposit)+'</span></p>';
+      if(!multiple)summary=formula;
+      const rows=received.map(({from,hand,honba})=>{
+        const payer=state.players[from];
+        const math=honba?points(hand)+' ＋ 本场 '+points(honba)+' ＝ ':'';
+        return '<li><span>'+winds[Game.seatWind(state,from)]+'家 · '+esc(char(payer.character).name)+'</span>'+
+          '<span>'+math+'<b>'+points(hand+honba)+' 点</b></span></li>';
+      }).join('');
+      const title=multiple?'<h3>'+esc(char(state.players[winner].character).name)+'收取</h3>'+formula:'';
+      return title+'<ul>'+rows+'</ul>';
+    }).join('');
+    return '<section class="m-payment-breakdown" aria-label="得点明细">'+summary+
+      '<details class="m-payment-detail"><summary>'+(multiple?'各家互付明细':'查看各家支付')+'</summary>'+
+      groups+'</details></section>';
   }
   function scoredHand(r){
     const p=state.players[r.winner], d=r.scoring;
@@ -319,7 +366,7 @@ const Table = (() => {
     const gain=(r.winners?.length||1)===1?'<div class="m-result-gain"><span>结算得点</span><b>'+signed(r.delta[r.winner])+'</b></div>':'';
     const indicators=nagashi?'':resultIndicators('宝牌指示',state.dora)+
       (p.riichi?resultIndicators('里宝指示',state.ura.slice(0,state.dora.length)):'');
-    return '<div class="m-result-stats">'+gain+'<p class="m-scoretotal">'+total+'</p></div>'+
+    return '<div class="m-result-stats">'+gain+'<p class="m-scoretotal">'+total+'</p></div>'+paymentDetail(r)+
       '<div class="m-result-hand" aria-label="'+(nagashi?'流局满贯牌河':'和牌手牌')+'">'+tiles+'</div><div class="m-yaku">'+
       d.yaku.map(([n,h])=>'<span>'+esc(n)+' <b>'+(yakuman?'役满':h+'番')+'</b></span>').join('')+'</div>'+
       indicators;
@@ -329,12 +376,34 @@ const Table = (() => {
     return '<div class="m-result-heading">'+portrait+'<div><div class="m-kicker">'+kicker+'</div>'+
       '<h2>'+esc(title)+'</h2><p class="m-detail">'+esc(detail)+'</p></div></div>';
   }
+  function matchRecap(){
+    const history=state.roundHistory||[];
+    const hands=history.map(hand=>{
+      const round='东'+rounds[hand.roundIndex]+'局';
+      const own=hand.delta?'你 '+signed(hand.delta[0]):'';
+      const rows=hand.scores.map((score,i)=>{
+        const player=char(state.players[i].character);
+        const change=hand.delta?.[i];
+        return '<tr><th scope="row">'+winds[(i+4-hand.dealer)%4]+'家 · '+esc(player.name)+(i===0?'（你）':'')+'</th>'+
+          '<td>'+ (change==null?'—':signed(change))+'</td><td>'+points(score)+'</td></tr>';
+      }).join('');
+      const endPot=1000*hand.sticks;
+      const startPot=hand.delta?endPot+hand.delta.reduce((sum,n)=>sum+n,0):null;
+      const pot=startPot!==null && (startPot||endPot)?'<p>桌上供托　局首 '+points(startPot)+' 点 → 局末 '+points(endPot)+' 点</p>':'';
+      return '<details class="m-recap-hand"><summary><span><strong>'+round+' · '+hand.honba+' 本场</strong>'+
+        '<b>'+esc(own)+'</b></span><span>'+esc(hand.title)+' · '+esc(hand.detail)+'</span></summary>'+
+        '<table aria-label="'+round+' '+hand.honba+' 本场点数"><thead><tr><th scope="col">雀士</th><th scope="col">本局净变动</th><th scope="col">局末持点</th></tr></thead>'+
+        '<tbody>'+rows+'</tbody></table>'+pot+(hand.delta?'':'<p>这局旧存档仅能还原局末持点。</p>')+'</details>';
+    }).join('');
+    const legacy=state.historyIncomplete?'<p>旧存档中更早的对局未记录。</p>':'';
+    return '<section class="m-recap"><h3>逐局回顾</h3><p>展开查看四家得失。本局净变动包含本局投入的立直棒。</p>'+legacy+hands+'</section>';
+  }
   function results(){
     if(state.phase==='over'){
       const rank=Game.rankOrder(state).indexOf(0)+1;
       const me=state.players[0];
       return dialog(resultHeading(icon('crown',16)+' 终场顺位','第'+['一','二','三','四'][rank-1]+'位',
-        char(me.character).name+' · '+points(me.score)+' 点',me.character)+scores(null,true)+
+        char(me.character).name+' · '+points(me.score)+' 点',me.character)+scores(null,true)+matchRecap()+
         '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button><button class="m-btn m-play" data-ui="replay">再来一场</button></div>','m-result');
     }
     const r=state.result; if(!r)return '';
@@ -345,6 +414,7 @@ const Table = (() => {
   }
   function inspectSeat(i){
     const p=state.players[i],c=char(p.character);
+    const skillStatus=state.skills?(p.skillUsed?'本局已发动':'本局未发动'):'本桌关闭';
     const tabs=state.players.map((player,j)=>{
       const seat=char(player.character);
       return '<button class="m-insp-tab" data-inspect="'+j+'" aria-pressed="'+(i===j)+'"><span class="m-insp-portrait">'+imageOf(seat)+'</span>'+
@@ -363,6 +433,8 @@ const Table = (() => {
     const melds=p.calls.map(m=>renderMeld(i,m,true)).join('');
     return dialog('<div class="m-modalhead"><h2>牌河与副露</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
       '<div class="m-insp-tabs">'+tabs+'</div>'+
+      '<details class="m-seat-skill"><summary>'+icon('skill',15)+'<strong>'+esc(c.skill)+'</strong><small>'+skillStatus+'</small></summary>'+
+      '<p>'+esc(c.desc)+'</p></details>'+
       (sealed(i)?'<p class="m-skill-state">臼泽塞已锁定'+esc(c.name)+'。下次发动技能或摸牌技能生效时，将被抵消。</p>':'')+
       '<h3 class="m-insp-h">'+esc(c.name)+'的牌河 <small>'+p.river.length+' 张</small></h3>'+
       (grid?'<div class="m-check-grid">'+grid+'</div>':'<p class="m-empty">还没有舍牌</p>')+
@@ -536,7 +608,7 @@ const Table = (() => {
       case 'rules':app.showRules();return;
       case 'feedback':app.showFeedback(b);return;
       case 'lobby':leave();return;
-      case 'next':waitsOpen=false;TableFX.reset();Game.next(state);resetChoice(); if(state.phase==='over')app.clearSave();else save();break;
+      case 'next':waitsOpen=false;TableFX.reset();Game.next(state);resetChoice();save();break;
       case 'replay':start(state.players.map(p=>p.character),state.mode,state.skills,state.randomStart);return;
       default:return;
     }
@@ -547,7 +619,7 @@ const Table = (() => {
     if(!active||e.defaultPrevented||document.querySelector('#overlay:not([hidden])'))return;
     if(e.key==='Escape' && modal){e.preventDefault();modal='';render();}
     else if((e.key==='Tab'||e.code==='Tab') && (modal||state.phase==='result'||state.phase==='over')){
-      const items=[...root().querySelectorAll('.m-dialog button:not(:disabled)')];
+      const items=[...root().querySelectorAll('.m-dialog button:enabled, .m-dialog summary')].filter(el=>el.getClientRects().length);
       if(!items.length)return;
       const focused=document.activeElement;
       if(!items.includes(focused)||(!e.shiftKey&&focused===items[items.length-1])||(e.shiftKey&&focused===items[0])){

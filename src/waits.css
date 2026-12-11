@@ -21,3 +21,13 @@
 .m-wait-method {color:#c3e2de;font-weight:550;font-size:11px}
 #m-waits-detail .m-wait-list li {border:1px solid #42556d;border-radius:3px;padding:2px 5px}
 @media (pointer:coarse) {#game .m-waits-toggle {min-height:44px}}
+.m-rack .m-choice-note {
+  margin:3px 0 0; color:#ffd3dc; font-size:12px; line-height:1.35; text-align:end;
+}
+.m-rack .m-guide:has(#m-kuikae-note) {flex:1 1 12em;color:#ffd3dc}
+.m-rack .m-handtile.m-kuikae {border-color:#a67a87}
+.m-rack .m-handtile.m-kuikae .tile-face {opacity:.64}
+.m-forbid-mark {
+  position:absolute; inset:0 auto auto 0; padding:1px 3px; border-radius:3px 0;
+  background:#663b4a; color:#fff4f2; font-size:10px; font-weight:700; line-height:1.2;
+}

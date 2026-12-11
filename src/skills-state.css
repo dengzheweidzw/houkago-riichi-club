@@ -21,3 +21,21 @@
   #game .m-skill-tools .m-skill,#game .m-skill-info {min-height:42px;}
   #game .m-skill-info {min-width:37px;}
 }
+.m-seat-skill {
+  margin:0 0 8px; border:1px solid var(--dialog-line); border-radius:5px;
+  background:#242e45; color:var(--dialog-ink);
+}
+.m-seat-skill summary {
+  display:flex; align-items:center; gap:8px; min-height:40px; padding:0 10px;
+  cursor:pointer; font-size:14px; list-style:none;
+}
+.m-seat-skill summary::-webkit-details-marker {display:none}
+.m-seat-skill summary svg {color:var(--dialog-gold)}
+.m-seat-skill summary small {margin-left:auto; color:var(--dialog-muted); font-size:12px}
+.m-seat-skill summary::after {
+  content:''; width:7px; height:7px; margin:0 2px 3px;
+  border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}
+.m-seat-skill[open] summary::after {transform:rotate(225deg); margin-bottom:-3px}
+.m-seat-skill summary:focus-visible {outline:2px solid var(--dialog-gold); outline-offset:2px}
+.m-seat-skill p {margin:0; padding:0 10px 10px; color:var(--dialog-muted); font-size:13px; line-height:1.55}

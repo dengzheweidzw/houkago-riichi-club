@@ -50,11 +50,12 @@ const Game = (() => {
     const randomStart=mode==='single' && opts.randomStart===true;
     const initialDealer=randomStart?Math.floor(Math.random()*4):0;
     const s={version:1,mode,skills:opts.skills!==false,randomStart,initialDealer,
-      dealer:initialDealer,roundIndex:0,honba:0,sticks:0,players:roster.map(character=>({character,score:25000})),log:[]};
+      dealer:initialDealer,roundIndex:0,honba:0,sticks:0,players:roster.map(character=>({character,score:25000})),roundHistory:[],log:[]};
     setup(s);return s;
   }
   function setup(s){
     cache.delete(s);
+    s.handStartScores=s.players.map(p=>p.score);
     const deck=Array.from({length:136},(_,i)=>Math.floor(i/4));
     for(let i=135;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
     const dead=deck.splice(-14);
@@ -478,6 +479,25 @@ const Game = (() => {
     note(s,names[p.character]+(action.type==='chi'?' 吃 ':' 碰 ')+nameTile(q.tile));
   }
   function isFourKanAbort(s){return s.kans.length===4&&new Set(s.kans).size>1}
+  function recordRound(s){
+    const r=s.result, scores=s.players.map(p=>p.score);
+    if(!Array.isArray(s.roundHistory)){
+      s.roundHistory=[];
+      s.historyIncomplete=s.roundIndex>0||s.honba>0;
+    }
+    const last=s.roundHistory.at(-1);
+    if(last&&last.roundIndex===s.roundIndex&&last.honba===s.honba)return;
+    let delta=null;
+    if(s.handStartScores?.length===4){
+      delta=scores.map((score,i)=>score-s.handStartScores[i]);
+    }else if(r.delta?.length===4&&s.players.every(p=>typeof p.riichi==='boolean')){
+      // Older saves kept settlement transfers and the four accepted declarations.
+      delta=r.delta.map((value,i)=>value-(s.players[i].riichi?1000:0));
+    }
+    const detail=r.type==='tsumo'&&Number.isInteger(r.tile)?nameTile(r.tile):r.detail;
+    s.roundHistory.push({roundIndex:s.roundIndex,honba:s.honba,dealer:s.dealer,
+      title:r.title,detail,scores,delta,sticks:s.sticks});
+  }
   function settle(s,r,repeat){
     const p=s.players;
     r.repeat=repeat;r.final=s.mode==='single'||p.some(x=>x.score<0)||
@@ -488,25 +508,47 @@ const Game = (() => {
       const pot=1000*s.sticks;p[lead].score+=pot;r.delta[lead]+=pot;s.sticks=0;r.detail+=' · 供托 '+pot+' 点归首位';
     }
     s.phase='result';s.result=r;s.pending=null;cache.delete(s);
+    recordRound(s);
     note(s,r.title+' · '+r.detail);
   }
-  function winDelta(s,i,base,tsumo,from){
-    const delta=[0,0,0,0],dealer=i===s.dealer;
-    for(let j=0;j<4;j++)if(j!==i&&(tsumo||j===from)){
-      const factor=tsumo?(dealer||s.dealer===j?2:1):(dealer?6:4);
-      const amount=round100(base*factor)+s.honba*(tsumo?100:300);
-      delta[j]-=amount;delta[i]+=amount;
+  function winningPoints(s,winners,base,tsumo,from,deposit,payments){
+    const delta=[0,0,0,0],honba=s.honba*(tsumo?100:300);
+    for(const winner of winners){
+      const dealer=winner===s.dealer;
+      for(let payer=0;payer<4;payer++)if(payer!==winner&&(tsumo||payer===from)){
+        const factor=tsumo?(dealer||s.dealer===payer?2:1):(dealer?6:4);
+        const hand=round100(base*factor);
+        delta[payer]-=hand+honba;delta[winner]+=hand+honba;
+        if(payments)payments.push({from:payer,to:winner,hand,honba});
+      }
     }
-    delta[i]+=1000*s.sticks;
+    delta[winners[0]]+=deposit;
     return delta;
+  }
+  function winDelta(s,i,base,tsumo,from){
+    return winningPoints(s,[i],base,tsumo,from,s.sticks*1000);
+  }
+  function winSettlement(s,winners,base,tsumo,from,deposit){
+    const breakdown={payments:[],deposit,recipient:winners[0]};
+    const delta=winningPoints(s,winners,base,tsumo,from,deposit,breakdown.payments);
+    return {delta,breakdown};
+  }
+  function paymentBreakdown(s,r){
+    if(r.breakdown)return r.breakdown;
+    // Older result saves include the four deltas. Their sum is the table's awarded deposit.
+    if(r.winner==null||!r.scoring?.base||r.delta?.length!==4)return null;
+    const deposit=r.delta.reduce((sum,n)=>sum+n,0);
+    if(deposit<0||deposit%1000!==0)return null;
+    const previous=winSettlement(s,r.winners||[r.winner],r.scoring.base,r.type!=='ron',r.from,deposit);
+    return previous.delta.every((n,j)=>n===r.delta[j])?previous.breakdown:null;
   }
   function finishWin(s,i,t,tsumo,from,kan=null){
     const score=winScore(s,i,t,tsumo,kan);
     if(!score)throw Error('不成立的和牌');
-    const delta=winDelta(s,i,score.base,tsumo,from);
+    const {delta,breakdown}=winSettlement(s,[i],score.base,tsumo,from,s.sticks*1000);
     s.sticks=0;delta.forEach((d,j)=>s.players[j].score+=d);
     const type=tsumo?'tsumo':'ron';
-    settle(s,{type,winner:i,from:tsumo?null:from,tile:t,scoring:score,delta,tenpai:[],
+    settle(s,{type,winner:i,from:tsumo?null:from,tile:t,scoring:score,delta,breakdown,tenpai:[],
       title:names[s.players[i].character]+' · '+(tsumo?'自摸':'荣和'),detail:(tsumo?'自摸':names[s.players[from].character]+'放铳')+' · '+nameTile(t)},i===s.dealer);
   }
   function finishNagashi(s){
@@ -515,15 +557,11 @@ const Game = (() => {
       return closed(p)&&p.river.length&&p.river.every(d=>terminal(d.tile)&&!d.called);
     }).sort((a,b)=>seatWind(s,a)-seatWind(s,b));
     if(!eligible.length)return false;
-    const delta=[0,0,0,0];
-    for(const w of eligible)for(let i=0;i<4;i++)if(i!==w){
-      const pay=2000*(w===s.dealer||i===s.dealer?2:1)+100*s.honba;
-      delta[w]+=pay;delta[i]-=pay;
-    }
-    delta[eligible[0]]+=1000*s.sticks;s.sticks=0;
+    const {delta,breakdown}=winSettlement(s,eligible,2000,true,null,s.sticks*1000);
+    s.sticks=0;
     delta.forEach((d,i)=>s.players[i].score+=d);
     settle(s,{type:'nagashi',winner:eligible[0],winners:eligible,from:null,tile:null,
-      scoring:{han:5,fu:0,yaku:[['流局满贯',5]],base:2000,limit:'满贯'},delta,tenpai:[],
+      scoring:{han:5,fu:0,yaku:[['流局满贯',5]],base:2000,limit:'满贯'},delta,breakdown,tenpai:[],
       title:'流局满贯',detail:eligible.map(i=>names[s.players[i].character]).join('、')+' · 全部弃牌均为未被鸣走的幺九牌'},eligible.includes(s.dealer));
     return true;
   }
@@ -599,6 +637,7 @@ const Game = (() => {
   }
   function next(s){
     if(s.phase!=='result')return false;
+    if(!Array.isArray(s.roundHistory))recordRound(s);
     if(s.result.final){s.phase='over';cache.delete(s);return true}
     if(s.result.type==='draw'||s.result.type==='abort'||s.result.repeat)s.honba++;else s.honba=0;
     if(!s.result.repeat){s.dealer=nextSeat(s.dealer);s.roundIndex++}
@@ -739,5 +778,5 @@ const Game = (() => {
     }
     execute(s,i,op);return true;
   }
-  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason};
+  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown};
 })();
