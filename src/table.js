@@ -63,7 +63,7 @@ const Table = (() => {
       '<span class="m-board-position"><span class="m-wind '+(i===state.dealer?'m-dealer':'')+'">'+winds[Game.seatWind(state,i)]+'</span><small class="'+(marked?'m-sealed':p.riichi?'m-declared':'')+'">'+(marked?(p.riichi?'立直·封':'封印'):p.riichi?'立直':seat)+'</small></span></button>';
   }
   function river(i){
-    const pile=state.players[i].river, last=state.lastDiscard;
+    const player=state.players[i], pile=player.river, last=state.lastDiscard;
     const rows=[];
     for(let j=0;j<pile.length;j+=6){
       const faces=pile.slice(j,j+6).map((d,k)=>{
@@ -74,7 +74,8 @@ const Table = (() => {
       }).join('');
       rows.push('<span class="m-river-row">'+faces+'</span>');
     }
-    return '<button type="button" class="m-river" data-inspect="'+i+'" aria-label="放大'+esc(char(state.players[i].character).name)+'的牌河，共 '+pile.length+' 张" title="放大牌河">'+rows.join('')+'</button>';
+    const marker=player.riichi?'<span class="m-riichi-mark" aria-hidden="true">立直</span>':'';
+    return '<button type="button" class="m-river" data-inspect="'+i+'" aria-label="放大'+esc(char(player.character).name)+'的牌河'+(player.riichi?'，已立直':'')+'，共 '+pile.length+' 张" title="放大牌河">'+marker+rows.join('')+'</button>';
   }
   function renderMeld(seat,meld,detail=false){
     const type=meld.type, tiles=meld.tiles.slice();

@@ -639,3 +639,43 @@
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
+
+/* Short desktop windows reserve the player's decision row before sizing the felt. */
+@media (min-width:960px) and (min-height:501px) and (max-height:900px) {
+  #game {
+    --room-top: max(8px, env(safe-area-inset-top));
+    --room-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-block: var(--room-top) var(--room-bottom);
+  }
+  #game .m-shell {
+    height: calc(100svh - var(--room-top) - var(--room-bottom));
+    grid-template-rows: auto minmax(0,1fr) auto;
+    row-gap: 8px;
+  }
+  #game .m-shell .m-header { min-height: 51px; padding-block: 3px; }
+  #game .m-table {
+    display: grid;
+    grid-template-rows: minmax(min-content,1fr);
+    min-height: 0;
+    overflow-y: auto;
+    padding-block: 6px;
+  }
+  #game .m-table .m-felt { min-height: 0; padding-block: 9px; row-gap: 4px; }
+  #game .m-table .m-compass { height: clamp(82px,13svh,106px); }
+  #game .m-live { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  #game .m-rack { padding-block: 8px; }
+  #game .m-rack .m-hand { margin-block: 6px; padding-block: 7px 5px; }
+  /* Once a river reaches its third row, place the plaques beside the end
+     rivers so that later discards remain visible without shrinking the tiles. */
+  #game .m-felt:has(.m-river-row + .m-river-row + .m-river-row) .m-north {
+    display: grid;
+    grid-template: "seat river" auto "wall river" auto / max-content var(--rack-width);
+    align-content: center;
+    justify-content: center;
+    gap: 3px 8px;
+  }
+  #game .m-north .m-badge { grid-area: seat; }
+  #game .m-north .m-board-hand { grid-area: wall; }
+  #game .m-north .m-river { grid-area: river; }
+  #game .m-felt:has(.m-river-row + .m-river-row + .m-river-row) .m-selfriver { flex-direction: row; justify-content: center; }
+}

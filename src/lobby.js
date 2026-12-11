@@ -11,6 +11,7 @@ for(const scene of ['hero','clubroom']){
 const app=(()=>{
  const $=id=>document.getElementById(id);
  const icons={
+  search:'M16.5 16.5 21 21M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0',
   shuffle:'M3 7h3c4 0 8 10 12 10h3m-4-4 4 4-4 4M3 17h3c2 0 4-3 6-6m2-2c2-2 3-2 6-2m-3-4 4 4-4 4',
   book:'M3 5.5c3-1.2 6-.6 9 1.5 3-2.1 6-2.7 9-1.5V19c-3-1.2-6-.6-9 1.5-3-2.1-6-2.7-9-1.5ZM12 7v13',
   play:'M7 3.8 20 12 7 20.2Z',
@@ -36,7 +37,7 @@ const app=(()=>{
   ...schools.map((school,i)=>({key:String(i+1),label:school,members:CHARS.filter(c=>c.school===school)}))
  ];
  const playstyles=[...new Set(CHARS.map(c=>c.playstyle))];
- let editSeat=0, draftGroup=draftGroups[0], draftStyle='', previewId='';
+ let editSeat=0, draftGroup=draftGroups[0], draftStyle='', draftQuery='', previewId='';
  function normalizeSeats(list,lead){
   const ids=[], candidates=[...(Array.isArray(list)?list:[]),lead,'saki','nodoka','yuuki','koromo',...CHARS.map(c=>c.id)];
   for(const id of candidates)if(lookup(id)&&!ids.includes(id)){ids.push(id);if(ids.length===4)break}
@@ -114,14 +115,25 @@ const app=(()=>{
  function goLobby(){
   $('lobby').hidden=false;$('lobby').classList.remove('hidden');$('game').hidden=true;$('game').classList.add('hidden');summary();window.scrollTo(0,0);
  }
+ function fitDraftViewport(){
+  const view=window.visualViewport, overlay=$('overlay');
+  const keyboard=sheetType==='draft' && view && view.width<=600 && Math.abs(view.scale-1)<0.05 && window.innerHeight-view.height>100;
+  overlay.classList.toggle('draft-keyboard',!!keyboard);
+  if(keyboard){
+   overlay.style.setProperty('--draft-height',view.height+'px');
+   overlay.style.setProperty('--draft-top',view.offsetTop+'px');
+  }
+ }
+ window.visualViewport?.addEventListener('resize',fitDraftViewport);
+ window.visualViewport?.addEventListener('scroll',fitDraftViewport);
  function showSheet(title,body,type,opener){
   if($('overlay').hidden)focusReturn=opener||document.activeElement;
   sheetType=type;document.querySelector('.app-sheet').classList.toggle('is-draft',type==='draft');$('sheet-title').textContent=title;$('sheet-body').innerHTML=body;
   if(!$('game').hidden&&!$('game').classList.contains('hidden'))$('game').inert=true;
-  $('overlay').hidden=false;document.querySelector('.app-sheet').focus({preventScroll:true});
+  $('overlay').hidden=false;fitDraftViewport();document.querySelector('.app-sheet').focus({preventScroll:true});
  }
  function closeSheet(){
-  $('overlay').hidden=true;sheetType='';$('game').inert=false;
+  $('overlay').hidden=true;sheetType='';fitDraftViewport();$('game').inert=false;
   let opener=focusReturn;
   if(opener && !opener.isConnected){
    if(opener.dataset.ui)opener=$('game').querySelector('[data-ui="'+opener.dataset.ui+'"]');
@@ -131,41 +143,65 @@ const app=(()=>{
   if(opener&&opener.getClientRects().length)opener.focus({preventScroll:true});
   focusReturn=null;
  }
+ function normalizeQuery(text){return text.normalize('NFKC').replace(/\s+/g,'').toLowerCase()}
  function draftMembers(){
-  return draftGroup.members.filter(c=>!draftStyle || c.playstyle===draftStyle);
+  const query=normalizeQuery(draftQuery);
+  return draftGroup.members.filter(c=>(!draftStyle||c.playstyle===draftStyle) &&
+   (!query||[c.name,c.skill,c.jp,c.rom].some(value=>value&&normalizeQuery(value).includes(query))));
+ }
+ function mountDraft(){
+  const schools=draftGroups.map(group=>'<button type="button" data-school="'+group.key+'" aria-pressed="false">'+
+   (group.key==='0'?'全部学校':group.label)+'</button>').join('');
+  const styles=playstyles.map(style=>'<option>'+style+'</option>').join('');
+  $('sheet-body').innerHTML='<div class="draft-surface"><div class="draft-toolbar"><span>'+ (cfg.mode==='east'?'东风战':'一局战')+' · '+(cfg.skills?'技能开启':'通常规则')+'</span><button id="shuffleTeam">'+icon('shuffle')+' 随机三位对手</button></div>'+
+   '<div class="draft-seats" id="draftSeats" aria-label="四个席位"></div><p class="draft-instruction">先选席位，再点头像查看技能，确认后入座。</p>'+
+   '<div class="draft-filters"><label class="draft-search">'+icon('search')+'<input type="search" id="draftSearch" aria-label="搜索雀士姓名或技能" aria-controls="draftPool" placeholder="搜姓名或技能" autocomplete="off" spellcheck="false"></label>'+
+   '<button type="button" id="draftSchoolToggle" aria-expanded="false" aria-controls="draftSchools"><span></span><i aria-hidden="true"></i></button>'+
+   '<div class="draft-schools" id="draftSchools" role="group" aria-label="选择学校" hidden>'+schools+'</div>'+
+   '<select id="draftStyle" aria-label="按打法筛选"><option value="">全部打法</option>'+styles+'</select>'+
+   '<span id="draftCount" role="status"></span></div>'+
+   '<div class="draft-scroller" id="draftPool" aria-label="雀士选择"></div><div class="draft-footer" id="draftFooter"></div></div>';
+ }
+ function setSchoolMenu(open){
+  $('draftSchools').hidden=!open;
+  $('draftSchoolToggle').setAttribute('aria-expanded',String(open));
  }
  function renderDraft(message='',preserveScroll=false,focusSelector=''){
-  const top=preserveScroll && $('draftPool')?$('draftPool').scrollTop:0;
-  const filterLeft=$('draftSchools')?.scrollLeft || 0;
+  if(!$('draftPool'))mountDraft();
+  const top=preserveScroll?$('draftPool').scrollTop:0;
   const c=lookup(previewId), pending=c.id!==cfg.lineup[editSeat];
   const occupied=cfg.lineup.indexOf(c.id);
-  const seats=cfg.lineup.map((id,i)=>{
+  $('draftSeats').innerHTML=cfg.lineup.map((id,i)=>{
    const ch=lookup(id);
    return '<button class="draft-seat" data-seat="'+i+'" data-id="'+id+'" aria-pressed="'+(editSeat===i)+'" aria-label="选择'+seatNames[i]+'席位，当前'+ch.name+'" style="--accent:'+ch.color+'"><img src="'+ch.img+'" alt=""><span><small>'+(i?'电脑 · '+seatNames[i]:'自己')+'</small><b>'+ch.name+'</b></span></button>';
   }).join('');
-  const filters=draftGroups.map(group=>'<button data-school="'+group.key+'" aria-pressed="'+(draftGroup===group)+'">'+group.label+'</button>').join('');
-  const styles=playstyles.map(style=>'<option'+(style===draftStyle?' selected':'')+'>'+style+'</option>').join('');
-  const pool=draftMembers().map(ch=>{
+  $('draftPool').parentElement.classList.toggle('draft-one-school',draftGroup!==draftGroups[0]);
+  const schoolLabel=draftGroup.key==='0'?'全部学校':draftGroup.label;
+  $('draftSchoolToggle').firstElementChild.textContent=schoolLabel;
+  $('draftSchoolToggle').setAttribute('aria-label','按学校筛选，当前'+schoolLabel);
+  for(const button of $('draftSchools').querySelectorAll('[data-school]'))button.setAttribute('aria-pressed',String(button.dataset.school===draftGroup.key));
+  if($('draftSearch').value!==draftQuery)$('draftSearch').value=draftQuery;
+  $('draftStyle').value=draftStyle;
+  const members=draftMembers();
+  const count=members.length+' 位';
+  if($('draftCount').textContent!==count)$('draftCount').textContent=count;
+  const pool=members.map(ch=>{
    const seat=cfg.lineup.indexOf(ch.id);
    return '<button class="draft-pick" data-pick="'+ch.id+'" aria-pressed="'+(c.id===ch.id)+'" '+(c.id===ch.id?'aria-describedby="draftSkillName draftSkillDesc" ':'')+'aria-label="预览'+ch.name+'，'+ch.playstyle+(seat<0?'':'，已在'+seatNames[seat]+'席')+'" style="--accent:'+ch.color+'"><img src="'+ch.img+'" alt="" draggable="false"><span class="draft-pick-name">'+ch.name+'</span>'+(seat<0?'':'<small>'+seatNames[seat]+'</small>')+'</button>';
   }).join('');
+  $('draftPool').innerHTML=pool?'<div class="draft-grid">'+pool+'</div>':'<p class="draft-empty">没有匹配的雀士。<button type="button" id="clearDraftFilters">重置筛选</button></p>';
   const confirmLabel=occupied<0?'确认入座':'确认换位';
   const pendingNote=occupied<0?'将由'+c.name+'替换'+lookup(cfg.lineup[editSeat]).name:
    c.name+'在'+seatNames[occupied]+'席，确认后与'+lookup(cfg.lineup[editSeat]).name+'换位';
-  $('sheet-body').innerHTML='<div class="draft-surface"><div class="draft-toolbar"><span>'+ (cfg.mode==='east'?'东风战':'一局战')+' · '+(cfg.skills?'技能开启':'通常规则')+'</span><button id="shuffleTeam">'+icon('shuffle')+' 随机三位对手</button></div>'+
-   '<div class="draft-seats" aria-label="四个席位">'+seats+'</div><p class="draft-instruction">先选席位，再点头像查看技能，确认后入座。</p>'+
-   '<div class="draft-filters"><div class="draft-schools" id="draftSchools" role="group" aria-label="按学校筛选">'+filters+'</div>'+
-   '<select id="draftStyle" aria-label="按打法筛选"><option value="">全部打法</option>'+styles+'</select></div>'+
-   '<div class="draft-scroller" id="draftPool" aria-label="雀士选择">'+(pool?'<div class="draft-grid">'+pool+'</div>':'<p class="draft-empty">此分组暂无「'+draftStyle+'」雀士。<button id="clearDraftStyle">查看全部打法</button></p>')+'</div>'+
-   '<div class="draft-footer"><div class="draft-intel" aria-live="polite"><span class="draft-emblem" style="--accent:'+c.color+'">'+icon(c.icon)+'</span><div><small>'+(pending?'预览':'已入座')+' · '+c.school+' · '+c.playstyle+'</small><strong id="draftSkillName">'+c.name+' <i>/</i> '+c.skill+'</strong><p id="draftSkillDesc">'+c.desc+'</p></div></div>'+
+  $('draftFooter').innerHTML='<div class="draft-intel" aria-live="polite"><span class="draft-emblem" style="--accent:'+c.color+'">'+icon(c.icon)+'</span><div><small>'+(pending?'预览':'已入座')+' · '+c.school+' · '+c.playstyle+'</small><strong id="draftSkillName">'+c.name+' <i>/</i> '+c.skill+'</strong><p id="draftSkillDesc">'+c.desc+'</p></div></div>'+
    '<div class="draft-ready"><span role="status">'+(pending?pendingNote:message || (saved?'开新局会替换已保存的牌局。':'四席已就绪'))+'</span><div class="draft-actions">'+
    (pending?'<button id="keepPick">保留原人选</button><button id="assignPick">'+confirmLabel+'</button>':'')+
-   '<button id="deal" class="btn-gold"'+(pending?' disabled':'')+'>'+icon('play')+(saved?'开始新对局':'开始对局')+'</button></div></div></div></div>';
-  $('draftPool').scrollTop=top;$('draftSchools').scrollLeft=filterLeft;
-  if(focusSelector){const button=$('sheet-body').querySelector(focusSelector);if(button)button.focus({preventScroll:true})}
+   '<button id="deal" class="btn-gold"'+(pending?' disabled':'')+'>'+icon('play')+(saved?'开始新对局':'开始对局')+'</button></div></div>';
+  $('draftPool').scrollTop=top;
+  if(focusSelector)$('sheet-body').querySelector(focusSelector)?.focus({preventScroll:true});
  }
  function openDraft(seat=0,opener){
-  editSeat=seat;draftGroup=draftGroups[0];draftStyle='';previewId=cfg.lineup[seat];showSheet('赛前选人','', 'draft',opener);renderDraft();
+  editSeat=seat;draftGroup=draftGroups[0];draftStyle='';draftQuery='';previewId=cfg.lineup[seat];showSheet('赛前选人','', 'draft',opener);renderDraft();
  }
  function assignPreview(){
   const id=previewId;
@@ -249,17 +285,34 @@ const app=(()=>{
  document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));$('sheet-close').innerHTML=icon('close');$('sheet-close').onclick=closeSheet;
  function updateDraftFilter(focusSelector){
   if(!draftMembers().some(c=>c.id===previewId))previewId=cfg.lineup[editSeat];
-  sound();renderDraft('',false,focusSelector);
+  renderDraft('',false,focusSelector);
  }
+ function filterSearch(e){
+  if(sheetType!=='draft'||e.target.id!=='draftSearch'||e.isComposing||draftQuery===e.target.value)return;
+  draftQuery=e.target.value;
+  updateDraftFilter();
+ }
+ $('sheet-body').addEventListener('input',filterSearch);
+ $('sheet-body').addEventListener('compositionend',filterSearch);
+ $('sheet-body').addEventListener('focusin',e=>{
+  if(sheetType==='draft'&&!$('draftSchools').hidden&&!e.target.closest('#draftSchools,#draftSchoolToggle'))setSchoolMenu(false);
+ });
  $('sheet-body').addEventListener('change',e=>{
   if(sheetType==='draft' && e.target.id==='draftStyle'){
-   draftStyle=e.target.value;updateDraftFilter('#draftStyle');
+   draftStyle=e.target.value;sound();updateDraftFilter('#draftStyle');
   }
  });
  $('overlay').addEventListener('click',e=>{
   if(e.target===$('overlay')){closeSheet();return}
+  if(sheetType==='draft'&&!e.target.closest('#draftSchools,#draftSchoolToggle'))setSchoolMenu(false);
   const b=e.target.closest('button');if(!b)return;
   if(sheetType==='draft'){
+   if(b.id==='draftSchoolToggle'){
+    const open=$('draftSchools').hidden;
+    setSchoolMenu(open);
+    if(open)$('draftSchools').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    return;
+   }
    if(b.id==='deal'){if(previewId===cfg.lineup[editSeat])requestStart();return}
    if(b.id==='shuffleTeam'){shuffleTeam();return}
    if(b.id==='assignPick'){assignPreview();return}
@@ -275,9 +328,11 @@ const app=(()=>{
    }
    if(b.dataset.school!==undefined){
     draftGroup=draftGroups.find(group=>group.key===b.dataset.school);
-    updateDraftFilter('[data-school="'+draftGroup.key+'"]');return;
+    setSchoolMenu(false);sound();updateDraftFilter('#draftSchoolToggle');return;
    }
-   if(b.id==='clearDraftStyle'){draftStyle='';updateDraftFilter('#draftStyle');return}
+   if(b.id==='clearDraftFilters'){
+    draftGroup=draftGroups[0];draftStyle='';draftQuery='';sound();updateDraftFilter('#draftSearch');return;
+   }
   }
   if(b.dataset.rule!==undefined){sound();showRules(Number(b.dataset.rule))}
   if(b.dataset.mode){cfg.mode=b.dataset.mode;remember();summary();showSettings();$('sheet-body').querySelector('[data-mode="'+cfg.mode+'"]')?.focus({preventScroll:true});sound()}
@@ -291,8 +346,14 @@ const app=(()=>{
  });
  document.addEventListener('keydown',e=>{
   if($('overlay').hidden)return;
-  if(e.key==='Escape'){e.preventDefault();closeSheet()}
-  if(e.key==='Tab'){const focusables=[...$('overlay').querySelectorAll('button:enabled,select:enabled')],first=focusables[0],last=focusables.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===document.querySelector('.app-sheet'))){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}
+  if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='Escape'){
+   e.preventDefault();
+   if(sheetType==='draft'&&!$('draftSchools').hidden){setSchoolMenu(false);$('draftSchoolToggle').focus();return}
+   if(sheetType==='draft'&&e.target.id==='draftSearch'&&draftQuery){draftQuery='';updateDraftFilter('#draftSearch');return}
+   closeSheet();
+  }
+  if(e.key==='Tab'){const focusables=[...$('overlay').querySelectorAll('button:enabled,select:enabled,input:enabled')].filter(el=>el.getClientRects().length),first=focusables[0],last=focusables.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===document.querySelector('.app-sheet'))){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}
  });
  $('cards').onclick=e=>{const b=e.target.closest('[data-edit-seat]');if(b){sound();openDraft(Number(b.dataset.editSeat),b)}};
  $('play').onclick=e=>{if(saved){sound();Table.resume(saved)}else{sound();openDraft(0,e.currentTarget)}};
