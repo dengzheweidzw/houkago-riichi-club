@@ -30,8 +30,7 @@ const app=(()=>{
  const seatNames=['自己','下家','对家','上家'];
  const lookup=id=>CHARS.find(c=>c.id===id);
  let saved=read(saveKey), sheetType='', guidePage=0, focusReturn=null, audio=null, storageOK=true;
- const newIds=new Set(['suzu','yuuko','hiroe','kinue','kyouko']);
- const newcomers=CHARS.filter(c=>newIds.has(c.id));
+ const newcomers=CHARS.filter(c=>c.newcomer);
  const schools=[...new Set(CHARS.map(c=>c.school))];
  const draftGroups=[
   {key:'0',label:'全部 '+CHARS.length,members:CHARS},

@@ -3,7 +3,8 @@ const TableFX = (() => {
   const titles = {chi:'吃',pon:'碰',ankan:'暗杠',minkan:'明杠',kakan:'加杠',
     riichi:'立直',ron:'荣和',tsumo:'自摸',nagashi:'流局满贯'};
   const families = {awai:'stars',touka:'stars',yuu:'wind',hatsumi:'wind',jun:'wind',
-    shizuno:'seal',komaki:'seal',kasumi:'seal'};
+    shizuno:'seal',komaki:'seal',kasumi:'seal',
+    aislinn:'whiteboard',sae:'monocle',toyone:'stars'};
   const wins = new Set(['ron','tsumo','nagashi']);
   const inbox = [];
   let active = null, timeout = 0;
@@ -28,7 +29,8 @@ const TableFX = (() => {
     state.players.forEach((p,seat)=>{
       const prev=before.players[seat];
       if(!prev.used && p.skillUsed){
-        const blocked=before.players.some((other,i)=>i!==seat && other.ward && !state.players[i].ward);
+        const defender=before.players.findIndex((other,i)=>i!==seat && other.ward && !state.players[i].ward);
+        const blocked=defender<0?'':(CHARS.find(c=>c.id===state.players[defender].character)?.skill||'结界');
         events.push({kind:'skill',seat,blocked});
       }
       if(!prev.riichi && p.riichi)events.push({kind:'riichi',seat});
@@ -145,7 +147,7 @@ const TableFX = (() => {
       const ribbon=element('div','fx-ribbon');
       const copy=element('div','fx-title');
       const speaker=element('span','fx-byline');
-      speaker.append(element('span','',character.name),element('small','',blocked?'被结界抵消':'技能发动'));
+      speaker.append(element('span','',character.name),element('small','',blocked?'被'+blocked+'抵消':'技能发动'));
       copy.append(speaker,element('strong','',character.skill));
       ribbon.append(illustration(character),particles(family),copy);
       node.appendChild(ribbon);
@@ -153,7 +155,7 @@ const TableFX = (() => {
       const label=element('div','fx-tag');
       if(motion)label.appendChild(illustration(character));
       const copy=element('span','fx-tag-copy');
-      copy.append(element('small','',character.name+(blocked?' · 被结界抵消':'')),element('strong','',skill?character.skill:titles[kind]));
+      copy.append(element('small','',character.name+(blocked?' · 被'+blocked+'抵消':'')),element('strong','',skill?character.skill:titles[kind]));
       label.appendChild(copy);
       node.appendChild(label);
     }
@@ -175,7 +177,7 @@ const TableFX = (() => {
         ['ankan','minkan','kakan'].includes(kind)?'kan':kind);
       // An accepted fourth riichi can end the hand immediately in an abortive draw.
       if(state.result && !wins.has(kind))continue;
-      if(!wins.has(kind))spoken.push(character.name+(kind==='skill'?'发动'+character.skill:titles[kind])+(event.blocked?'，被结界抵消':''));
+      if(!wins.has(kind))spoken.push(character.name+(kind==='skill'?'发动'+character.skill:titles[kind])+(event.blocked?'，被'+event.blocked+'抵消':''));
       inbox.push({...event,character,time:performance.now()});
     }
     if(spoken.length)announce.textContent=spoken.join('。');

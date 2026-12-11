@@ -2,8 +2,11 @@ const Game = (() => {
   const cast = ROSTER.map(c=>c.id);
   const names = Object.fromEntries(ROSTER.map(c=>[c.id,c.name]));
   const titles = Object.fromEntries(ROSTER.map(c=>[c.id,c.skill]));
-  const tactical = new Set(['hisa','mako','mihoko','teru','sumire','toki','ryuuka','tomoe','haru','sera','hiroe','kyouko','yuuko']);
-  const drawPowers = {saki:4,yuuki:3,koromo:4,kana:5,kuro:6,yuu:5,komaki:5,hatsumi:3,kasumi:5,arata:5,kinue:4,suzu:4};
+  const tactical = new Set(['hisa','mako','mihoko','teru','sumire','toki','ryuuka','tomoe','haru','sera','hiroe','kyouko','yuuko',
+    'shiromi','kurumi','tomoki','hiroko','miharu']);
+  const drawPowers = {saki:4,yuuki:3,koromo:4,kana:5,kuro:6,yuu:5,komaki:5,hatsumi:3,kasumi:5,arata:5,kinue:4,suzu:4,
+    aislinn:4,toyone:4,takami:6,seiko:3,izumi:4,sumiyo:4,seika:5,kaori:3,mutsuki:4};
+  const postCallSkills = new Set(['ako','yuuko','kurumi','seiko']);
   const warm = t=>t<9||[9,11,13,14,15,17,18,22,24,26,33].includes(t);
   function lineup(opts){
     const chosen=Array.isArray(opts.characters)?opts.characters:[opts.character];
@@ -62,7 +65,7 @@ const Game = (() => {
     for(const p of s.players){
       Object.assign(p,{hand:sort(deck.splice(-13)),calls:[],river:[],riichi:false,doubleRiichi:false,
         ippatsu:false,furiten:false,riichiFuriten:false,missedWait:null,skillUsed:false,armed:false,drawn:null,
-        rinshanDraw:false,drawEffect:null,drawCount:0,hint:null,intel:null,veiled:false,ward:false,focusSuit:null,forbid:[]});
+        rinshanDraw:false,drawEffect:null,drawCount:0,hint:null,intel:null,veiled:false,ward:false,wardTarget:null,focusSuit:null,forbid:[]});
     }
     s.wall=deck;note(s,'东'+['一','二','三','四'][s.roundIndex]+'局开局 · '+names[s.players[s.dealer].character]+'坐庄');
   }
@@ -100,6 +103,19 @@ const Game = (() => {
     return n;
   }
   const fillsGap=(tile,counts)=>tile<27 && tile%9>0 && tile%9<8 && counts[tile-1]>0 && counts[tile+1]>0;
+  // Valid open-ended blocks start at ranks 2 to 7 (23 through 78).
+  function finishesRyanmen(tile,counts){
+    if(tile>=27)return false;
+    const rank=tile%9;
+    return (rank<=5 && counts[tile+1]>0 && counts[tile+2]>0) ||
+      (rank>=3 && counts[tile-1]>0 && counts[tile-2]>0);
+  }
+  function finishesSequence(tile,counts){
+    if(tile>=27)return false;
+    const rank=tile%9;
+    return fillsGap(tile,counts) || (rank>=2 && counts[tile-1]>0 && counts[tile-2]>0) ||
+      (rank<=6 && counts[tile+1]>0 && counts[tile+2]>0);
+  }
   function drawPreference(s,i){
     const p=s.players[i],counts=count(p.hand);
     switch(p.character){
@@ -111,9 +127,26 @@ const Game = (() => {
       case 'komaki':return t=>terminal(t)&&!counts[t]?0:-1;
       case 'kasumi':return t=>Math.floor(t/9)===p.focusSuit?0:-1;
       case 'kinue':return t=>fillsGap(t,counts)?0:-1;
-      case 'suzu':{
+      case 'aislinn':return t=>finishesSequence(t,counts)?0:-1;
+      case 'mutsuki':return t=>finishesRyanmen(t,counts)?0:-1;
+      case 'sumiyo':return t=>t>=27&&counts[t]===1?0:-1;
+      case 'takami':{
+        const sown=p.river.slice(0,3).map(d=>d.tile);
+        return t=>sown.includes(t)?0:-1;
+      }
+      case 'kaori':return t=>{
+        const hand=p.hand.concat(t);
+        if(Rules.shanten(hand,p.calls)<0 && Rules.score(hand,p.calls,t,{tsumo:true,seat:seatWind(s,i),round:0,
+          riichi:p.riichi,last:s.wall.length===1,dora:s.dora}))return 1;
+        return terminal(t)&&counts[t]===2?0:-1;
+      };
+      case 'suzu': case 'toyone': case 'izumi': case 'seika':{
         const before=Rules.shanten(p.hand,p.calls);
-        return t=>Rules.shanten([...p.hand,t],p.calls)<before?0:-1;
+        return t=>{
+          if(p.character==='izumi'&&terminal(t))return -1;
+          if(p.character==='seika'&&counts[t]!==1)return -1;
+          return Rules.shanten(p.hand.concat(t),p.calls)<before?0:-1;
+        };
       }
       case 'hatsumi':{
         const seat=27+seatWind(s,i);
@@ -122,20 +155,12 @@ const Game = (() => {
           return counts[t]===2?2:counts[t]===1?1:0;
         };
       }
-      case 'arata':return t=>{
-        if(t<9||t>17)return -1;
-        const rank=t%9;
-        const sequence=rank>=2&&counts[t-2]&&counts[t-1] ||
-          rank>=1&&rank<=7&&counts[t-1]&&counts[t+1] ||
-          rank<=6&&counts[t+1]&&counts[t+2];
-        return counts[t]>=2||sequence?0:-1;
-      };
+      case 'arata':return t=>t>=9&&t<=17&&(counts[t]>=2||finishesSequence(t,counts))?0:-1;
       default:return ()=>0;
     }
   }
-  function usefulDraw(s,i,candidates,rinshan){
+  function usefulDraw(s,i,candidates,rinshan,preference){
     const p=s.players[i];
-    const preference=drawPreference(s,i);
     let best=0,bestPriority=-1,bestVal=-Infinity;
     for(let k=0;k<candidates.length;k++){
       const t=candidates[k],priority=preference(t);
@@ -158,15 +183,18 @@ const Game = (() => {
       if(blocked(s,i))p.drawEffect='blocked';
       else{
         p.drawEffect='applied';
-        n=p.character==='hatsumi'&&seatWind(s,i)===3?6:drawPowers[p.character]||1;
+        n=drawPowers[p.character]||1;
+        if(p.character==='hatsumi'&&seatWind(s,i)===3)n=6;
+        if(p.character==='seiko')n=Math.min(5,2+p.calls.filter(m=>m.type!=='ankan').length);
         note(s,names[p.character]+'的「'+titles[p.character]+'」生效');
       }
     }
-    const offset=n===1?0:usefulDraw(s,i,pile.slice(-n).reverse(),rinshan);
+    const preference=p.drawEffect==='applied'?drawPreference(s,i):null;
+    const offset=n===1?0:usefulDraw(s,i,pile.slice(-n).reverse(),rinshan,preference);
     const end=pile.length-1;
     [pile[end],pile[end-offset]]=[pile[end-offset],pile[end]];
+    if(preference&&preference(pile[end])<0)p.drawEffect='ordinary';
     const tile=pile.pop();
-    if(p.drawEffect==='applied'&&drawPreference(s,i)(tile)<0)p.drawEffect='ordinary';
     if(rinshan)s.deadUsed.push(s.wall.shift());
     sort(p.hand);p.hand.push(tile);p.drawn=tile;p.drawCount++;p.rinshanDraw=rinshan;
     p.furiten=false;p.forbid=[];p.hint=null;
@@ -179,7 +207,7 @@ const Game = (() => {
       const p=s.players[i],id=p.character,n=s.wall.length;
       if(!s.skills)return '本场未启用技能';
       if(s.result||s.phase==='over')return '本局已结束';
-      if(p.ward)return '结界守护中';
+      if(p.ward)return p.wardTarget==null?'结界守护中':'封锁中 · '+names[s.players[p.wardTarget].character];
       if(p.veiled)return '已隐身 · 待舍牌';
       if(p.armed)return id==='saki'?'已发动 · 待开杠':'已发动 · 待摸牌';
       if(p.skillUsed){
@@ -190,12 +218,12 @@ const Game = (() => {
         return '本局已使用';
       }
       if(p.riichi)return '立直后无法发动';
-      if(!n && (id in drawPowers||id==='shizuno'||id==='momoko'))return '牌山已空';
+      if(!n && (id in drawPowers||id==='shizuno'||id==='momoko'||id==='sae'))return '牌山已空';
       if(id==='koromo'&&n>24)return '余 '+n+' 张，降至 24 张可用';
       if(id==='shizuno'&&n>56)return '余 '+n+' 张，降至 56 张可用';
-      if((id==='yuuki'||id==='awai')&&p.river.length>=3)return '已过前三次舍牌的发动时机';
+      if((id==='yuuki'||id==='awai'||id==='izumi')&&p.river.length>=3)return '已过前三次舍牌的发动时机';
       if(s.phase!=='discard'||s.turn!==i)return '等待自己的出牌回合';
-      if(p.drawn==null&&id!=='ako'&&id!=='yuuko')return '需在自己摸牌后发动';
+      if(p.drawn==null&&!postCallSkills.has(id))return '需在自己摸牌后发动';
       if(tactical.has(id))return Tactical.skillReason(s,i);
       switch(id){
         case 'saki':return s.kans.length<4?'':'场上已有四杠';
@@ -204,6 +232,23 @@ const Game = (() => {
           return counts.some((_,tile)=>fillsGap(tile,counts))?'':'需持有同花色、相隔两点的数牌';
         }
         case 'suzu':return p.river.length>=4?'':'已舍 '+p.river.length+' 张，至少需 4 张';
+        case 'aislinn':return closed(p)?'':'需保持门前清';
+        case 'toyone':return s.players.some((o,j)=>j!==i&&o.riichi)?'':'等待对手立直';
+        case 'sae':return sealTarget(s,i)!=null?'':'没有可封锁的对手技能';
+        case 'hajime':return n>=2?'':'活牌山至少需 2 张';
+        case 'satomi':return n>=3?'':'活牌山至少需 3 张';
+        case 'takami':return p.river.length>=3?'':'需先舍出三张牌';
+        case 'seiko':return closed(p)?'需先吃、碰或明杠':'';
+        case 'sumiyo':{
+          const counts=count(p.hand),seen=visible(s,i);
+          return counts.some((n,t)=>t>=27&&n===1&&seen[t]<4)?'':'需持有仍有未见张数的单张字牌';
+        }
+        case 'seika':return s.players.some(o=>o.score>p.score)?'':'需有对手点数领先';
+        case 'kaori':return p.calls.length?'需无副露、无暗杠':'';
+        case 'mutsuki':{
+          const counts=count(p.hand);
+          return counts.some((_,t)=>finishesRyanmen(t,counts))?'':'需有 23 至 78 的同花连续搭子';
+        }
         case 'kana':return s.players.every(o=>o.score>=p.score)?'':'需处于末位或并列末位';
         case 'shizuno':return s.players.some((o,j)=>j!==i&&(!o.skillUsed||o.armed))?'':'对手已无可抵消的技能';
         case 'ako':return closed(p)?'需先吃、碰或明杠':'';
@@ -220,13 +265,18 @@ const Game = (() => {
       }
     });
   }
+  function sealTarget(s,i){
+    const order=[1,2,3].map(k=>(i+k)%4);
+    return order.find(j=>s.players[j].armed) ?? order.find(j=>!s.players[j].skillUsed&&!s.players[j].riichi);
+  }
   function blocked(s,i){
-    const defender=s.players.find((p,j)=>j!==i&&p.ward);
-    if(!defender)return false;
-    defender.ward=false;
+    const defender=s.players.find(p=>p.ward&&p.wardTarget===i) ??
+      s.players.find((p,j)=>j!==i&&p.ward&&p.wardTarget==null);
+    if(!defender)return null;
+    defender.ward=false;defender.wardTarget=null;
     const name=names[s.players[i].character],title=titles[s.players[i].character];
-    defender.intel='结界抵消了'+name+'的「'+title+'」。';
-    note(s,defender.intel);return true;
+    defender.intel='「'+titles[defender.character]+'」抵消了'+name+'的「'+title+'」。';
+    note(s,defender.intel);return defender;
   }
   function prefer(s,i,choices){
     const p=s.players[i];
@@ -290,12 +340,28 @@ const Game = (() => {
     const p=s.players[i],id=p.character;
     p.skillUsed=true;
     note(s,names[id]+'发动「'+titles[id]+'」');
-    if(blocked(s,i))p.intel='本次技能被深山结界抵消。';
+    const defender=blocked(s,i);
+    if(defender)p.intel='本次技能被「'+titles[defender.character]+'」抵消。';
     else if(id==='nodoka')p.hint=Rules.hint(p.hand,p.calls,visible(s,i));
     else if(tactical.has(id)||id==='touka'||id==='yumi'||id==='ako')Object.assign(p,privateIntel(s,i));
     else if(id==='shizuno'){p.ward=true;p.intel='深山结界已布下，等待下一次对手技能。'}
+    else if(id==='sae'){
+      p.wardTarget=sealTarget(s,i);p.ward=true;
+      p.intel=names[id]+'锁定了'+names[s.players[p.wardTarget].character]+'，将抵消该对手下一次发动的技能或即将生效的摸牌技能。';
+      note(s,p.intel);
+    }
     else if(id==='momoko'){p.veiled=true;p.intel='隐形步已发动，下一张舍牌不会被吃、碰或明杠。'}
     else if(id==='jun'){s.wall.unshift(s.wall.pop());p.intel='原本位于山顶的牌已移到活牌山底。'}
+    else if(id==='hajime'){
+      const end=s.wall.length-1;
+      [s.wall[0],s.wall[end]]=[s.wall[end],s.wall[0]];
+      p.intel='交换了活牌山的首尾。现在山顶是'+nameTile(s.wall[end])+'，山底是'+nameTile(s.wall[0])+'。';
+    }
+    else if(id==='satomi'){
+      const tile=s.wall.pop();
+      s.wall.splice(s.wall.length-2,0,tile);
+      p.intel='原山顶移至第三张。现在从山顶起依次为'+s.wall.slice(-3).reverse().map(nameTile).join('、')+'。';
+    }
     else if(id==='awai'){
       const next=s.players[nextSeat(i)],end=s.wall.length-1;
       const distance=tile=>Rules.shanten(next.hand.concat(tile),next.calls);
@@ -514,7 +580,15 @@ const Game = (() => {
     const win=choices.find(([,op])=>op.type==='ron');
     if(win){finishWin(s,win[0],q.tile,false,i,q.kan);return}
     if(q.kan){applyKan(s,i,q.kan,q.tile);return}
-    if(q.declare){p.riichi=true;p.doubleRiichi=p.river.length===1&&!s.interrupted;p.ippatsu=true;p.score-=1000;s.sticks++}
+    if(q.declare){
+      p.riichi=true;p.doubleRiichi=p.river.length===1&&!s.interrupted;p.ippatsu=true;p.score-=1000;s.sticks++;
+      const sealer=s.players.find(o=>o.ward&&o.wardTarget===i);
+      if(sealer&&!p.armed){
+        sealer.ward=false;sealer.wardTarget=null;
+        sealer.intel=names[p.character]+'已立直，无法再发动技能，封印解除。';
+        note(s,sealer.intel);
+      }
+    }
     if(isFourKanAbort(s)){finishDraw(s,'四杠散了');return}
     const meld=choices.find(([,op])=>op.type==='pon'||op.type==='minkan')||choices.find(([,op])=>op.type==='chi');
     if(meld){applyMeld(s,meld[0],meld[1]);return}

@@ -31,10 +31,13 @@ const Tactical = (() => {
     return options(p).map(tile => {
       const h = handWithout(p.hand,tile), shanten=Rules.shanten(h,p.calls);
       let ukeire=0;
+      const improving=[];
       for (let t=0;t<34;t++) {
-        if(visible[t]<4 && Rules.shanten(h.concat(t),p.calls)<shanten) ukeire+=4-visible[t];
+        if(visible[t]<4 && Rules.shanten(h.concat(t),p.calls)<shanten){
+          ukeire+=4-visible[t];improving.push(t);
+        }
       }
-      return {tile,h,shanten,ukeire};
+      return {tile,h,shanten,ukeire,improving};
     });
   }
   function tenpaiChoices(s,i,tsumo=true) {
@@ -67,12 +70,40 @@ const Tactical = (() => {
     return unique([27,ownWind,31,32,33]).filter(t=>
       seen[t]<4 && p.hand.filter(tile=>tile===t).length===2);
   }
+  // A chi needs two other tiles of a single suit. Count the current player's
+  // concealed hand as known, along with every public discard, meld and indicator.
+  function impossibleChi(tile,seen){
+    if(tile>=27)return true;
+    const suit=tile-tile%9;
+    for(let low=Math.max(suit,tile-2);low<=Math.min(suit+6,tile);low++){
+      if([low,low+1,low+2].every(t=>t===tile||seen[t]<4))return false;
+    }
+    return true;
+  }
+  function cannotChiDiscards(s,i){
+    const p=s.players[i], next=s.players[(i+1)%4], legal=options(p);
+    if(next.riichi||next.calls.length===4||!s.wall.length)return legal;
+    const seen=seenCounts(s,i);
+    return legal.filter(t=>impossibleChi(t,seen));
+  }
   function skillReason(s,i) {
     const p=s.players[i];
     if(!p)return '席位不可用';
     if(p.riichi)return '立直后无法发动';
-    if(p.drawn==null&&p.character!=='yuuko')return '需在自己摸牌后发动';
+    if(p.drawn==null&&p.character!=='yuuko'&&p.character!=='kurumi')return '需在自己摸牌后发动';
     switch(p.character){
+      case 'shiromi':return options(p).length>=2?'':'需有两种不同的合法舍牌';
+      case 'tomoki':return '';
+      case 'kurumi':{
+        const next=s.players[(i+1)%4];
+        if(!next.river.length&&!next.calls.length)return '等待下家舍牌或鸣牌';
+        return cannotChiDiscards(s,i).length?'':'手中没有可确认下家无法吃的舍牌';
+      }
+      case 'hiroko':return opponents(s,i).some(j=>s.players[j].river.length>=3)?'':'等待一名对手舍满三张牌';
+      case 'miharu':{
+        const other=s.players[leader(s,i)];
+        return options(p).some(t=>handWithout(p.hand,t).some(k=>hasRiver(other,k)))?'':'需能留下一张领先对手的现物';
+      }
       case 'sera':
         if(!s.wall.length)return '牌山已空';
         // Both skills need a discard with at least one unseen winning draw.
@@ -123,6 +154,35 @@ const Tactical = (() => {
     }
     const rows=choices(s,i), others=opponents(s,i);
     const bestEfficiency=(a,b)=>a.shanten-b.shanten || b.ukeire-a.ukeire;
+    if(p.character==='shiromi'){
+      const [first,second]=rows.sort(bestEfficiency);
+      const describe=e=>'切'+tileName(e.tile)+'：'+(e.shanten===0?'听牌':e.shanten+'向听')+'，进张 '+e.ukeire+' 枚未见';
+      return encode(first,describe(first)+'。另一路可'+describe(second)+'。');
+    }
+    if(p.character==='tomoki'){
+      const e=rows.sort(bestEfficiency)[0], seen=seenCounts(s,i);
+      const list=e.improving.map(t=>tileName(t)+'×'+(4-seen[t])).join('、');
+      return encode(e,'推荐切'+tileName(e.tile)+'。'+(list?'有效牌有'+list+'，共 '+e.ukeire+' 枚未见。':'目前没有仍有未见张数的进张。'));
+    }
+    if(p.character==='kurumi'){
+      const unclaimable=cannotChiDiscards(s,i);
+      const e=rows.filter(row=>unclaimable.includes(row.tile)).sort(bestEfficiency)[0];
+      return encode(e,'下家无法吃的舍牌为'+unclaimable.map(tileName).join('、')+'。推荐切'+tileName(e.tile)+'；碰、杠和荣和另按通常规则判定。');
+    }
+    if(p.character==='hiroko'){
+      const j=others.sort((a,b)=>s.players[b].river.length-s.players[a].river.length)[0];
+      const other=s.players[j], total=other.river.length;
+      const tsumogiri=other.river.filter(d=>d.tsumogiri===true).length;
+      const handCuts=other.river.filter(d=>d.tsumogiri===false).length, unknown=total-tsumogiri-handCuts;
+      const safe=rows.filter(row=>hasRiver(other,row.tile)),e=(safe.length?safe:rows).sort(bestEfficiency)[0];
+      return encode(e,wind(s,j)+'已舍 '+total+' 张，其中手切 '+handCuts+' 张、摸切 '+tsumogiri+' 张'+(unknown?'、来源未知 '+unknown+' 张':'')+'。推荐切'+tileName(e.tile)+(safe.length?'，是该家的现物。':'，手中没有该家的现物。'));
+    }
+    if(p.character==='miharu'){
+      const j=leader(s,i),other=s.players[j];
+      const reserves=e=>unique(e.h.filter(t=>hasRiver(other,t)));
+      const e=rows.filter(row=>reserves(row).length).sort(bestEfficiency)[0];
+      return encode(e,'推荐切'+tileName(e.tile)+'，手中保留'+reserves(e).map(tileName).join('、')+'，以后可对'+wind(s,j)+'打出现物。');
+    }
     if(p.character==='kyouko'){
       const threats=others.filter(j=>s.players[j].riichi);
       for(const row of rows)row.safe=threats.filter(j=>hasRiver(s.players[j],row.tile));

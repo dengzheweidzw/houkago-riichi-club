@@ -13,6 +13,7 @@
 #game .m-skill-why {grid-column:1/-1;font-size:12px;line-height:1.35;text-align:right;color:#d6deed;}
 #game .m-skill-tools:has(.m-skill:enabled) .m-skill-why {color:#b3f3de;}
 #game .m-ability-head small {text-align:right;line-height:1.4;}
+#game .m-board-position small.m-sealed {display:block;color:#f5c8ff;font-weight:750;}
 #game .m-skill-desc {font-size:15px;line-height:1.65;margin:.55rem 0 .9rem;}
 #game .m-skill-state {display:flex;align-items:center;gap:.4rem;border-left:2px solid #eeaac7;background:#35394f;padding:.6rem .7rem;margin:0;color:#f6e1ed;font-size:14px;line-height:1.45;}
 #game .m-rack .m-skill-drawn .m-draw-mark {background:#f8cfeb;color:#522b50;border-color:#fff1fb;}

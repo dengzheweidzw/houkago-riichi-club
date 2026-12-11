@@ -88,6 +88,26 @@
 .fx-wind .fx-emblem{top:30%;width:23%;height:41%;border-width:3px}
 .fx-seal .fx-emblem{border-radius:3px;outline-style:solid;outline-offset:-7px;transform:translateY(-50%) rotate(45deg)}
 .fx-seal .fx-bit{background:transparent;border:1px solid currentColor;transform:rotate(45deg)}
+.fx-whiteboard .fx-emblem{
+  width:17%;aspect-ratio:1.45;border:3px double currentColor;border-radius:5px;
+  background:#f5f5e515;transform:translateY(-50%) rotate(-7deg);animation:fx-target 1160ms both;
+}
+.fx-whiteboard .fx-emblem:after{
+  content:"";position:absolute;inset:20% 12%;border-bottom:2px solid currentColor;
+  background:repeating-linear-gradient(90deg,transparent 0 23%,currentColor 23% 26%);
+  clip-path:inset(0 100% 0 0);animation:fx-sketch 790ms 100ms ease-out forwards;
+}
+.fx-whiteboard .fx-bit{height:2px;width:11px;transform:rotate(-32deg);animation-name:fx-speed}
+.fx-monocle .fx-emblem{
+  border:3px double currentColor;border-radius:50%;animation:fx-target 1120ms both;
+  background:linear-gradient(125deg,transparent 24%,#ffffff6b 26%,transparent 31% 36%,#ffffff35 37%,transparent 42%);
+}
+.fx-monocle .fx-emblem:after{
+  content:"";position:absolute;left:80%;top:91%;height:58%;width:34%;border-left:2px dotted currentColor;
+  border-radius:0 0 0 90%;transform:rotate(-18deg);transform-origin:top left;
+}
+.fx-monocle .fx-bit{height:2px;width:9px;animation-name:fx-speed}
+@keyframes fx-sketch{to{clip-path:inset(0)}}
 .fx-tag{
   position:relative;display:flex;align-items:stretch;isolation:isolate;max-width:var(--fx-width);
   min-height:49px;min-width:122px;overflow:hidden;padding:4px 20px 6px 8px;

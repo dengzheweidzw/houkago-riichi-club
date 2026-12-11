@@ -51,12 +51,16 @@ const Table = (() => {
   function imageOf(c){
     return '<img class="m-face" draggable="false" src="'+c.img+'" alt=""/>';
   }
+  function sealed(i){
+    return !state.result && state.players.some(p=>p.ward && p.wardTarget===i);
+  }
   function badge(i){
     const p=state.players[i], c=char(p.character), seat=['自己','下家','对家','上家'][i];
     const current=i===state.turn&&!state.result;
-    return '<button type="button" class="m-badge '+(current?'m-current':'')+'" data-inspect="'+i+'" title="查看'+esc(c.name)+'的牌河" aria-label="'+seat+'，'+esc(c.name)+'，'+points(p.score)+' 点'+(p.riichi?'，已立直':'')+(current?'，当前回合':'')+'。查看牌河与副露" style="--mc:'+c.color+'">'+
+    const marked=sealed(i);
+    return '<button type="button" class="m-badge '+(current?'m-current':'')+'" data-inspect="'+i+'" title="查看'+esc(c.name)+'的牌河" aria-label="'+seat+'，'+esc(c.name)+'，'+points(p.score)+' 点'+(marked?'，已被臼泽塞锁定':'')+(p.riichi?'，已立直':'')+(current?'，当前回合':'')+'。查看牌河与副露" style="--mc:'+c.color+'">'+
       '<span class="m-avatar">'+imageOf(c)+'</span><span class="m-btext"><b>'+esc(c.name)+'</b><span>'+points(p.score)+'</span></span>'+
-      '<span class="m-board-position"><span class="m-wind '+(i===state.dealer?'m-dealer':'')+'">'+winds[Game.seatWind(state,i)]+'</span><small class="'+(p.riichi?'m-declared':'')+'">'+(p.riichi?'立直':seat)+'</small></span></button>';
+      '<span class="m-board-position"><span class="m-wind '+(i===state.dealer?'m-dealer':'')+'">'+winds[Game.seatWind(state,i)]+'</span><small class="'+(marked?'m-sealed':p.riichi?'m-declared':'')+'">'+(marked?(p.riichi?'立直·封':'封印'):p.riichi?'立直':seat)+'</small></span></button>';
   }
   function river(i){
     const pile=state.players[i].river, last=state.lastDiscard;
@@ -140,7 +144,9 @@ const Table = (() => {
     return '<button type="button" class="m-btn '+style+'" data-act="'+i+'">'+esc(label)+'</button>';
   }
   function skillText(){
-    return Game.skillReason(state,0)||'可发动';
+    const reason=Game.skillReason(state,0);
+    if(sealed(0) && (!reason || state.players[0].armed))return '已被臼泽塞锁定 · 技能将被抵消';
+    return reason||'可发动';
   }
   function skillInfo(){
     const c=char(state.players[0].character);
@@ -355,7 +361,9 @@ const Table = (() => {
     const legacy=p.river.some(d=>typeof d.tsumogiri!=='boolean');
     const melds=p.calls.map(m=>renderMeld(i,m,true)).join('');
     return dialog('<div class="m-modalhead"><h2>牌河与副露</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
-      '<div class="m-insp-tabs">'+tabs+'</div><h3 class="m-insp-h">'+esc(c.name)+'的牌河 <small>'+p.river.length+' 张</small></h3>'+
+      '<div class="m-insp-tabs">'+tabs+'</div>'+
+      (sealed(i)?'<p class="m-skill-state">臼泽塞已锁定'+esc(c.name)+'。下次发动技能或摸牌技能生效时，将被抵消。</p>':'')+
+      '<h3 class="m-insp-h">'+esc(c.name)+'的牌河 <small>'+p.river.length+' 张</small></h3>'+
       (grid?'<div class="m-check-grid">'+grid+'</div>':'<p class="m-empty">还没有舍牌</p>')+
       (legacy?'<p class="m-cut-legacy">— 表示该张牌的出牌方式未记录。</p>':'')+
       '<h3 class="m-insp-h">副露与暗杠 <small>'+p.calls.length+' 组</small></h3>'+(melds||'<p class="m-empty">暂无鸣牌或暗杠</p>'),'m-inspect');
