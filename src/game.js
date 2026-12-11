@@ -79,10 +79,10 @@ const Game = (() => {
     for(const t of s.dora)v[t]++;
     return v;
   }
-  function winScore(s,i,t,tsumo,kanType=null){
+  function winScore(s,i,t,tsumo,{kanType=null,doubleYakuman=true}={}){
     const p=s.players[i];
     if(!tsumo&&(p.furiten||p.riichiFuriten))return null;
-    const ctx={tsumo,riichi:p.riichi,doubleRiichi:p.doubleRiichi,ippatsu:p.ippatsu,
+    const ctx={tsumo,doubleYakuman,riichi:p.riichi,doubleRiichi:p.doubleRiichi,ippatsu:p.ippatsu,
       seat:seatWind(s,i),round:0,rinshan:tsumo&&p.rinshanDraw,
       chankan:kanType==='kakan',last:!kanType&&!s.wall.length&&!(tsumo&&p.rinshanDraw),
       dora:s.dora,ura:p.riichi?s.ura.slice(0,s.dora.length):[],
@@ -425,7 +425,7 @@ const Game = (() => {
       const q=s.pending,p=s.players[i],a=[];
       if(!q||i===q.seat)return a;
       const t=q.tile;
-      if(winScore(s,i,t,false,q.kan))a.push({type:'ron',tile:t});
+      if(winScore(s,i,t,false,{kanType:q.kan}))a.push({type:'ron',tile:t});
       if(q.kan||q.veiled||p.riichi||!s.wall.length||isFourKanAbort(s))return a;
       const c=count(p.hand);
       function offer(type,tiles){
@@ -543,7 +543,7 @@ const Game = (() => {
     return previous.delta.every((n,j)=>n===r.delta[j])?previous.breakdown:null;
   }
   function finishWin(s,i,t,tsumo,from,kan=null){
-    const score=winScore(s,i,t,tsumo,kan);
+    const score=winScore(s,i,t,tsumo,{kanType:kan});
     if(!score)throw Error('不成立的和牌');
     const {delta,breakdown}=winSettlement(s,[i],score.base,tsumo,from,s.sticks*1000);
     s.sticks=0;delta.forEach((d,j)=>s.players[j].score+=d);
@@ -554,8 +554,8 @@ const Game = (() => {
   function restoreWinScoring(s){
     const r=s.result;
     if(r?.scoring?.limit!=='累计役满'||(r.type!=='ron'&&r.type!=='tsumo'))return;
-    // Older settlements may have kept a counted interpretation of the same hand.
-    const score=winScore(s,r.winner,r.tile,r.type==='tsumo');
+    // Repair the old label using the multipliers that determined the saved payments.
+    const score=winScore(s,r.winner,r.tile,r.type==='tsumo',{doubleYakuman:false});
     if(score?.limit==='役满'&&score.base===r.scoring.base)r.scoring=score;
   }
   function finishNagashi(s){

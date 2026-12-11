@@ -242,6 +242,8 @@ const Rules = (() => {
     const suits = new Set(tiles.filter(t => t < 27).map(t => Math.floor(t / 9))).size;
     const honors = tiles.some(t => t >= 27);
     const allEnds = tiles.every(isEnd);
+    // Already-settled hands may need their original one-yakuman rule to restore a label.
+    const doubleYakuman = ctx.doubleYakuman !== false;
     let best = null, bestYakuman = null;
     function evaluate(pair, hidden, target, special) {
       const groups = hidden.concat(fixed), trips = groups.filter(g => !g.seq), seqs = groups.filter(g => g.seq);
@@ -256,26 +258,37 @@ const Rules = (() => {
       const pinfu = !special && closed && seqs.length === 4 && value === 0 && side;
       const yaku = [], yakuman = [];
       const add = (name, han) => yaku.push([name, han]);
-      const big = name => yakuman.push([name,13]);
+      const big = (name, units = 1) => yakuman.push([name, 13 * units]);
       if (ctx.firstWin === 'tenhou' && tsumo && closed) big('天和');
       if (ctx.firstWin === 'chiihou' && tsumo && closed) big('地和');
-      if (special === 'kokushi') big('国士无双');
+      if (special === 'kokushi') {
+        if (doubleYakuman && all[winTile] === 2) big('国士无双十三面', 2);
+        else big('国士无双');
+      }
       if (tiles.every(t => t >= 27)) big('字一色');
       if (tiles.every(t => t < 27 && isEnd(t))) big('清老头');
       if (tiles.every(t => green.has(t))) big('绿一色');
       if (dragons === 3) big('大三元');
-      if (winds === 4) big('大四喜');
+      if (winds === 4) big('大四喜', doubleYakuman ? 2 : 1);
       if (winds === 3 && pair >= 27 && pair < 31) big('小四喜');
-      if (concealed === 4) big('四暗刻');
+      if (concealed === 4) {
+        if (doubleYakuman && target === null) big('四暗刻单骑', 2);
+        else big('四暗刻');
+      }
       if (quads === 4) big('四杠子');
       if (!calls.length && suits === 1 && !honors) {
         const start = Math.floor(tiles[0]/9)*9;
-        if (all[start] >= 3 && all[start+8] >= 3 && Array.from({length:7}, (_,i) => all[start+i+1]).every(Boolean)) big('九莲宝灯');
+        if (all[start] >= 3 && all[start+8] >= 3 && Array.from({length:7}, (_,i) => all[start+i+1]).every(Boolean)) {
+          // Nine-sided wait: removing the winning tile leaves exactly 1112345678999.
+          if (doubleYakuman && all[winTile] > (isEnd(winTile) ? 3 : 1)) big('纯正九莲宝灯', 2);
+          else big('九莲宝灯');
+        }
       }
       if (yakuman.length) {
-        const n = yakuman.length, base = 8000*n;
+        const han = yakuman.reduce((total, [, value]) => total + value, 0);
+        const n = han / 13, base = 8000*n;
         if (!bestYakuman || base > bestYakuman.base)
-          bestYakuman = {han: 13*n, fu: 0, base, limit: n === 1 ? '役满' : n+'倍役满', yaku: yakuman};
+          bestYakuman = {han, fu: 0, base, limit: n === 1 ? '役满' : n+'倍役满', yaku: yakuman};
         return;
       }
       if (closed && (ctx.riichi || ctx.doubleRiichi)) {

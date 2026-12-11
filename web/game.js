@@ -296,6 +296,8 @@ const Rules = (() => {
     const suits = new Set(tiles.filter(t => t < 27).map(t => Math.floor(t / 9))).size;
     const honors = tiles.some(t => t >= 27);
     const allEnds = tiles.every(isEnd);
+    // Already-settled hands may need their original one-yakuman rule to restore a label.
+    const doubleYakuman = ctx.doubleYakuman !== false;
     let best = null, bestYakuman = null;
     function evaluate(pair, hidden, target, special) {
       const groups = hidden.concat(fixed), trips = groups.filter(g => !g.seq), seqs = groups.filter(g => g.seq);
@@ -310,26 +312,37 @@ const Rules = (() => {
       const pinfu = !special && closed && seqs.length === 4 && value === 0 && side;
       const yaku = [], yakuman = [];
       const add = (name, han) => yaku.push([name, han]);
-      const big = name => yakuman.push([name,13]);
+      const big = (name, units = 1) => yakuman.push([name, 13 * units]);
       if (ctx.firstWin === 'tenhou' && tsumo && closed) big('天和');
       if (ctx.firstWin === 'chiihou' && tsumo && closed) big('地和');
-      if (special === 'kokushi') big('国士无双');
+      if (special === 'kokushi') {
+        if (doubleYakuman && all[winTile] === 2) big('国士无双十三面', 2);
+        else big('国士无双');
+      }
       if (tiles.every(t => t >= 27)) big('字一色');
       if (tiles.every(t => t < 27 && isEnd(t))) big('清老头');
       if (tiles.every(t => green.has(t))) big('绿一色');
       if (dragons === 3) big('大三元');
-      if (winds === 4) big('大四喜');
+      if (winds === 4) big('大四喜', doubleYakuman ? 2 : 1);
       if (winds === 3 && pair >= 27 && pair < 31) big('小四喜');
-      if (concealed === 4) big('四暗刻');
+      if (concealed === 4) {
+        if (doubleYakuman && target === null) big('四暗刻单骑', 2);
+        else big('四暗刻');
+      }
       if (quads === 4) big('四杠子');
       if (!calls.length && suits === 1 && !honors) {
         const start = Math.floor(tiles[0]/9)*9;
-        if (all[start] >= 3 && all[start+8] >= 3 && Array.from({length:7}, (_,i) => all[start+i+1]).every(Boolean)) big('九莲宝灯');
+        if (all[start] >= 3 && all[start+8] >= 3 && Array.from({length:7}, (_,i) => all[start+i+1]).every(Boolean)) {
+          // Nine-sided wait: removing the winning tile leaves exactly 1112345678999.
+          if (doubleYakuman && all[winTile] > (isEnd(winTile) ? 3 : 1)) big('纯正九莲宝灯', 2);
+          else big('九莲宝灯');
+        }
       }
       if (yakuman.length) {
-        const n = yakuman.length, base = 8000*n;
+        const han = yakuman.reduce((total, [, value]) => total + value, 0);
+        const n = han / 13, base = 8000*n;
         if (!bestYakuman || base > bestYakuman.base)
-          bestYakuman = {han: 13*n, fu: 0, base, limit: n === 1 ? '役满' : n+'倍役满', yaku: yakuman};
+          bestYakuman = {han, fu: 0, base, limit: n === 1 ? '役满' : n+'倍役满', yaku: yakuman};
         return;
       }
       if (closed && (ctx.riichi || ctx.doubleRiichi)) {
@@ -850,10 +863,10 @@ const Game = (() => {
     for(const t of s.dora)v[t]++;
     return v;
   }
-  function winScore(s,i,t,tsumo,kanType=null){
+  function winScore(s,i,t,tsumo,{kanType=null,doubleYakuman=true}={}){
     const p=s.players[i];
     if(!tsumo&&(p.furiten||p.riichiFuriten))return null;
-    const ctx={tsumo,riichi:p.riichi,doubleRiichi:p.doubleRiichi,ippatsu:p.ippatsu,
+    const ctx={tsumo,doubleYakuman,riichi:p.riichi,doubleRiichi:p.doubleRiichi,ippatsu:p.ippatsu,
       seat:seatWind(s,i),round:0,rinshan:tsumo&&p.rinshanDraw,
       chankan:kanType==='kakan',last:!kanType&&!s.wall.length&&!(tsumo&&p.rinshanDraw),
       dora:s.dora,ura:p.riichi?s.ura.slice(0,s.dora.length):[],
@@ -1196,7 +1209,7 @@ const Game = (() => {
       const q=s.pending,p=s.players[i],a=[];
       if(!q||i===q.seat)return a;
       const t=q.tile;
-      if(winScore(s,i,t,false,q.kan))a.push({type:'ron',tile:t});
+      if(winScore(s,i,t,false,{kanType:q.kan}))a.push({type:'ron',tile:t});
       if(q.kan||q.veiled||p.riichi||!s.wall.length||isFourKanAbort(s))return a;
       const c=count(p.hand);
       function offer(type,tiles){
@@ -1314,7 +1327,7 @@ const Game = (() => {
     return previous.delta.every((n,j)=>n===r.delta[j])?previous.breakdown:null;
   }
   function finishWin(s,i,t,tsumo,from,kan=null){
-    const score=winScore(s,i,t,tsumo,kan);
+    const score=winScore(s,i,t,tsumo,{kanType:kan});
     if(!score)throw Error('不成立的和牌');
     const {delta,breakdown}=winSettlement(s,[i],score.base,tsumo,from,s.sticks*1000);
     s.sticks=0;delta.forEach((d,j)=>s.players[j].score+=d);
@@ -1325,8 +1338,8 @@ const Game = (() => {
   function restoreWinScoring(s){
     const r=s.result;
     if(r?.scoring?.limit!=='累计役满'||(r.type!=='ron'&&r.type!=='tsumo'))return;
-    // Older settlements may have kept a counted interpretation of the same hand.
-    const score=winScore(s,r.winner,r.tile,r.type==='tsumo');
+    // Repair the old label using the multipliers that determined the saved payments.
+    const score=winScore(s,r.winner,r.tile,r.type==='tsumo',{doubleYakuman:false});
     if(score?.limit==='役满'&&score.base===r.scoring.base)r.scoring=score;
   }
   function finishNagashi(s){
@@ -2203,10 +2216,13 @@ const Table = (() => {
     const gain=(r.winners?.length||1)===1?'<div class="m-result-gain"><span>结算得点</span><b>'+signed(r.delta[r.winner])+'</b></div>':'';
     const indicators=nagashi?'':resultIndicators('宝牌指示',state.dora)+
       (p.riichi?resultIndicators('里宝指示',state.ura.slice(0,state.dora.length)):'');
+    const yaku=d.yaku.map(([name,han])=>{
+      let value=han+'番';
+      if(yakuman)value=han===13?'役满':(han/13)+'倍役满';
+      return '<span>'+esc(name)+' <b>'+value+'</b></span>';
+    }).join('');
     return '<div class="m-result-stats">'+gain+'<p class="m-scoretotal">'+total+'</p></div>'+paymentDetail(r)+
-      '<div class="m-result-hand" aria-label="'+(nagashi?'流局满贯牌河':'和牌手牌')+'">'+tiles+'</div><div class="m-yaku">'+
-      d.yaku.map(([n,h])=>'<span>'+esc(n)+' <b>'+(yakuman?'役满':h+'番')+'</b></span>').join('')+'</div>'+
-      indicators;
+      '<div class="m-result-hand" aria-label="'+(nagashi?'流局满贯牌河':'和牌手牌')+'">'+tiles+'</div><div class="m-yaku">'+yaku+'</div>'+indicators;
   }
   function resultHeading(kicker,title,detail,character){
     const portrait=character?'<span class="m-result-portrait">'+imageOf(char(character))+'</span>':'';
@@ -2787,7 +2803,8 @@ const app=(()=>{
    +entry('读牌河','点选手牌时，四家牌河里的同种牌会一起标出。点头像或牌河可逐张查看舍牌，并查阅该角色的公开技能状态。摸切是直接打出刚摸的牌，手切是打出原有手牌。')
    +entry('振听','如果自己打过当前任意一种待牌，所有待牌都只能自摸。见逃会进入临时振听；立直后见逃则持续到本局结束。')
    +entry('结算与流局','点数按番、符和亲子关系结算。每本场增加 300 点荣和支付或每家 100 点自摸支付。荒牌时，听牌者与未听者之间分配 3,000 点。')
-   +entry('本桌约定','四人 136 张，无赤五；多人荣和采用头跳，距舍牌者摸牌顺序最近者优先。东风战无南入，有击飞。支持流局满贯和四类途中流局。未采用包牌、切上满贯或双倍役满变体。');
+   +entry('双倍与复合役满','国士无双十三面、四暗刻单骑、纯正九莲宝灯、大四喜各计 2 倍役满。独立役满的倍数相加，例如大四喜加字一色共 3 倍役满。')
+   +entry('本桌约定','四人 136 张，无赤五；多人荣和采用头跳，距舍牌者摸牌顺序最近者优先。东风战无南入，有击飞。支持流局满贯和四类途中流局。未采用包牌或切上满贯。');
   }else{
    body=entry('本作改编技能','技能根据角色的打牌特色改编。启用后每人每局各有一次机会。通常在自己摸牌后、立直前，点手牌区的技能按钮发动。部分技能也可在吃碰后、舍牌前使用，具体条件见下方说明。')+[...new Set(CHARS.map(c=>c.school))].map(school=>'<details class="guide-school" '+(school===lookup(cfg.lineup[0]).school?'open':'')+'><summary>'+school+'</summary>'+CHARS.filter(c=>c.school===school).map(c=>entry(c.name+' · '+c.skill,c.desc)).join('')+'</details>').join('');
   }

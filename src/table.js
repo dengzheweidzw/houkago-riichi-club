@@ -371,10 +371,13 @@ const Table = (() => {
     const gain=(r.winners?.length||1)===1?'<div class="m-result-gain"><span>结算得点</span><b>'+signed(r.delta[r.winner])+'</b></div>':'';
     const indicators=nagashi?'':resultIndicators('宝牌指示',state.dora)+
       (p.riichi?resultIndicators('里宝指示',state.ura.slice(0,state.dora.length)):'');
+    const yaku=d.yaku.map(([name,han])=>{
+      let value=han+'番';
+      if(yakuman)value=han===13?'役满':(han/13)+'倍役满';
+      return '<span>'+esc(name)+' <b>'+value+'</b></span>';
+    }).join('');
     return '<div class="m-result-stats">'+gain+'<p class="m-scoretotal">'+total+'</p></div>'+paymentDetail(r)+
-      '<div class="m-result-hand" aria-label="'+(nagashi?'流局满贯牌河':'和牌手牌')+'">'+tiles+'</div><div class="m-yaku">'+
-      d.yaku.map(([n,h])=>'<span>'+esc(n)+' <b>'+(yakuman?'役满':h+'番')+'</b></span>').join('')+'</div>'+
-      indicators;
+      '<div class="m-result-hand" aria-label="'+(nagashi?'流局满贯牌河':'和牌手牌')+'">'+tiles+'</div><div class="m-yaku">'+yaku+'</div>'+indicators;
   }
   function resultHeading(kicker,title,detail,character){
     const portrait=character?'<span class="m-result-portrait">'+imageOf(char(character))+'</span>':'';
