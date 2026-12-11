@@ -30,11 +30,9 @@ const app=(()=>{
  const seatNames=['自己','下家','对家','上家'];
  const lookup=id=>CHARS.find(c=>c.id===id);
  let saved=read(saveKey), sheetType='', guidePage=0, focusReturn=null, audio=null, storageOK=true;
- const newcomers=CHARS.filter(c=>c.newcomer);
  const schools=[...new Set(CHARS.map(c=>c.school))];
  const draftGroups=[
   {key:'0',label:'全部 '+CHARS.length,members:CHARS},
-  ...(newcomers.length?[{key:'new',label:'新登场 '+newcomers.length,members:newcomers}]:[]),
   ...schools.map((school,i)=>({key:String(i+1),label:school,members:CHARS.filter(c=>c.school===school)}))
  ];
  const playstyles=[...new Set(CHARS.map(c=>c.playstyle))];
@@ -156,7 +154,7 @@ const app=(()=>{
    c.name+'在'+seatNames[occupied]+'席，确认后与'+lookup(cfg.lineup[editSeat]).name+'换位';
   $('sheet-body').innerHTML='<div class="draft-surface"><div class="draft-toolbar"><span>'+ (cfg.mode==='east'?'东风战':'一局战')+' · '+(cfg.skills?'技能开启':'通常规则')+'</span><button id="shuffleTeam">'+icon('shuffle')+' 随机三位对手</button></div>'+
    '<div class="draft-seats" aria-label="四个席位">'+seats+'</div><p class="draft-instruction">先选席位，再点头像查看技能，确认后入座。</p>'+
-   '<div class="draft-filters"><div class="draft-schools" id="draftSchools" role="group" aria-label="按学校或新登场筛选">'+filters+'</div>'+
+   '<div class="draft-filters"><div class="draft-schools" id="draftSchools" role="group" aria-label="按学校筛选">'+filters+'</div>'+
    '<select id="draftStyle" aria-label="按打法筛选"><option value="">全部打法</option>'+styles+'</select></div>'+
    '<div class="draft-scroller" id="draftPool" aria-label="雀士选择">'+(pool?'<div class="draft-grid">'+pool+'</div>':'<p class="draft-empty">此分组暂无「'+draftStyle+'」雀士。<button id="clearDraftStyle">查看全部打法</button></p>')+'</div>'+
    '<div class="draft-footer"><div class="draft-intel" aria-live="polite"><span class="draft-emblem" style="--accent:'+c.color+'">'+icon(c.icon)+'</span><div><small>'+(pending?'预览':'已入座')+' · '+c.school+' · '+c.playstyle+'</small><strong id="draftSkillName">'+c.name+' <i>/</i> '+c.skill+'</strong><p id="draftSkillDesc">'+c.desc+'</p></div></div>'+
