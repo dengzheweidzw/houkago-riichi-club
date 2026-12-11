@@ -37,15 +37,17 @@ const Tactical = (() => {
       return {tile,h,shanten,ukeire};
     });
   }
-  function tenpaiChoices(s,i) {
+  function tenpaiChoices(s,i,tsumo=true) {
     const p=s.players[i], seen=seenCounts(s,i);
     if(Rules.shanten(p.hand,p.calls)>0) return [];
-    const context={tsumo:true,seat:(i+4-s.dealer)%4,round:0,dora:s.dora};
+    const context={tsumo,seat:(i+4-s.dealer)%4,round:0,dora:s.dora};
     const result=[];
     for(const tile of options(p)){
       const h=handWithout(p.hand,tile);
       if(Rules.shanten(h,p.calls)!==0) continue;
       const waits=Rules.waits(h,p.calls), outs=[], highTiles=[];
+      const furiten=waits.includes(tile)||p.river.some(d=>waits.includes(d.tile));
+      if(!tsumo && (furiten||p.furiten||p.riichiFuriten))continue;
       let highest=0,remaining=0;
       for(const t of waits){
         if(seen[t]>=4)continue;
@@ -56,21 +58,31 @@ const Tactical = (() => {
         if(score.base===highest)highTiles.push(t);
       }
       if(!outs.length)continue;
-      const furiten=waits.includes(tile)||p.river.some(d=>waits.includes(d.tile));
       result.push({tile,outs,furiten,remaining,seen,highest,highTiles});
     }
     return result;
+  }
+  function liveHonorPairs(s,i){
+    const p=s.players[i],seen=seenCounts(s,i),ownWind=27+(i+4-s.dealer)%4;
+    return unique([27,ownWind,31,32,33]).filter(t=>
+      seen[t]<4 && p.hand.filter(tile=>tile===t).length===2);
   }
   function skillReason(s,i) {
     const p=s.players[i];
     if(!p)return '席位不可用';
     if(p.riichi)return '立直后无法发动';
-    if(p.drawn==null)return '需在自己摸牌后发动';
+    if(p.drawn==null&&p.character!=='yuuko')return '需在自己摸牌后发动';
     switch(p.character){
       case 'sera':
         if(!s.wall.length)return '牌山已空';
         // Both skills need a discard with at least one unseen winning draw.
       case 'hisa': return tenpaiChoices(s,i).length?'':'需能打入仍有自摸进张的听牌';
+      case 'hiroe':return tenpaiChoices(s,i,false).length?'':'需能打入有未见荣和张的有役非振听听牌';
+      case 'kyouko':return opponents(s,i).some(j=>s.players[j].riichi)?'':'等待对手立直';
+      case 'yuuko':{
+        const pairs=liveHonorPairs(s,i);
+        return options(p).some(tile=>pairs.some(t=>t!==tile))?'':'需能保留一对仍有未见牌的役牌';
+      }
       case 'tomoe': return opponents(s,i).some(j=>s.players[j].calls.some(m=>m.type!=='ankan'))?'':'等待对手吃、碰或明杠';
       case 'haru': {
         if(p.calls.length)return '手牌须无副露、无暗杠';
@@ -103,8 +115,31 @@ const Tactical = (() => {
       const total=i===s.dealer?3*payment(2):payment(2)+2*payment(1);
       return encode(e,'切'+tileName(e.tile)+'，自摸'+e.highTiles.map(tileName).join('、')+'时打点最高，通常自摸合计 '+total+' 点（不计本场和供托）。可自摸的待牌共余 '+e.remaining+' 枚未见。'+(e.furiten?'此听振听，仅可自摸。':''));
     }
+    if(p.character==='hiroe'){
+      const entries=tenpaiChoices(s,i,false);
+      entries.sort((a,b)=>b.remaining-a.remaining || b.outs.length-a.outs.length || b.highest-a.highest);
+      const e=entries[0], waits=e.outs.map(t=>tileName(t)+'×'+(4-e.seen[t])).join('、');
+      return encode(e,'推荐切'+tileName(e.tile)+'。有役荣和听口为'+waits+'，共 '+e.remaining+' 枚未见；此听不振听。');
+    }
     const rows=choices(s,i), others=opponents(s,i);
     const bestEfficiency=(a,b)=>a.shanten-b.shanten || b.ukeire-a.ukeire;
+    if(p.character==='kyouko'){
+      const threats=others.filter(j=>s.players[j].riichi);
+      for(const row of rows)row.safe=threats.filter(j=>hasRiver(s.players[j],row.tile));
+      const attack=rows.sort(bestEfficiency)[0];
+      const defense=rows.sort((a,b)=>b.safe.length-a.safe.length||bestEfficiency(a,b))[0];
+      const summary=e=>'切'+tileName(e.tile)+'（'+(e.shanten===0?'听牌':e.shanten+'向听')+'，进张 '+e.ukeire+' 枚未见）';
+      const guard=defense.safe.length?'防守可'+summary(defense)+'，是'+defense.safe.map(j=>wind(s,j)).join('、')+'的现物。':'手中没有立直家本人舍过的现物，保留进攻路线。';
+      return encode(defense.safe.length?defense:attack,'进攻可'+summary(attack)+'。'+guard);
+    }
+    if(p.character==='yuuko'){
+      const pairs=liveHonorPairs(s,i),seen=seenCounts(s,i);
+      const kept=e=>pairs.filter(t=>t!==e.tile);
+      const moves=rows.filter(e=>kept(e).length);
+      moves.sort((a,b)=>bestEfficiency(a,b)||kept(b).length-kept(a).length);
+      const e=moves[0], live=kept(e).map(t=>tileName(t)+'×'+(4-seen[t])).join('、');
+      return encode(e,'推荐切'+tileName(e.tile)+'，保留役牌对子。可碰成役牌刻子的未见牌为'+live+'。');
+    }
     if(p.character==='tomoe'){
       const opponentsByCalls=[1,2,3].map(step=>{
         const seat=(i+step)%4;

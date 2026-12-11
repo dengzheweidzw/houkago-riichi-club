@@ -2,8 +2,8 @@ const Game = (() => {
   const cast = ROSTER.map(c=>c.id);
   const names = Object.fromEntries(ROSTER.map(c=>[c.id,c.name]));
   const titles = Object.fromEntries(ROSTER.map(c=>[c.id,c.skill]));
-  const tactical = new Set(['hisa','mako','mihoko','teru','sumire','toki','ryuuka','tomoe','haru','sera']);
-  const drawPowers = {saki:4,yuuki:3,koromo:4,kana:5,kuro:6,yuu:5,komaki:5,hatsumi:3,kasumi:5,arata:5};
+  const tactical = new Set(['hisa','mako','mihoko','teru','sumire','toki','ryuuka','tomoe','haru','sera','hiroe','kyouko','yuuko']);
+  const drawPowers = {saki:4,yuuki:3,koromo:4,kana:5,kuro:6,yuu:5,komaki:5,hatsumi:3,kasumi:5,arata:5,kinue:4,suzu:4};
   const warm = t=>t<9||[9,11,13,14,15,17,18,22,24,26,33].includes(t);
   function lineup(opts){
     const chosen=Array.isArray(opts.characters)?opts.characters:[opts.character];
@@ -99,6 +99,7 @@ const Game = (() => {
     }
     return n;
   }
+  const fillsGap=(tile,counts)=>tile<27 && tile%9>0 && tile%9<8 && counts[tile-1]>0 && counts[tile+1]>0;
   function drawPreference(s,i){
     const p=s.players[i],counts=count(p.hand);
     switch(p.character){
@@ -109,6 +110,11 @@ const Game = (() => {
       case 'yuu':return t=>warm(t)?0:-1;
       case 'komaki':return t=>terminal(t)&&!counts[t]?0:-1;
       case 'kasumi':return t=>Math.floor(t/9)===p.focusSuit?0:-1;
+      case 'kinue':return t=>fillsGap(t,counts)?0:-1;
+      case 'suzu':{
+        const before=Rules.shanten(p.hand,p.calls);
+        return t=>Rules.shanten([...p.hand,t],p.calls)<before?0:-1;
+      }
       case 'hatsumi':{
         const seat=27+seatWind(s,i);
         return t=>{
@@ -189,10 +195,15 @@ const Game = (() => {
       if(id==='shizuno'&&n>56)return '余 '+n+' 张，降至 56 张可用';
       if((id==='yuuki'||id==='awai')&&p.river.length>=3)return '已过前三次舍牌的发动时机';
       if(s.phase!=='discard'||s.turn!==i)return '等待自己的出牌回合';
-      if(p.drawn==null&&id!=='ako')return '需在自己摸牌后发动';
+      if(p.drawn==null&&id!=='ako'&&id!=='yuuko')return '需在自己摸牌后发动';
       if(tactical.has(id))return Tactical.skillReason(s,i);
       switch(id){
         case 'saki':return s.kans.length<4?'':'场上已有四杠';
+        case 'kinue':{
+          const counts=count(p.hand);
+          return counts.some((_,tile)=>fillsGap(tile,counts))?'':'需持有同花色、相隔两点的数牌';
+        }
+        case 'suzu':return p.river.length>=4?'':'已舍 '+p.river.length+' 张，至少需 4 张';
         case 'kana':return s.players.every(o=>o.score>=p.score)?'':'需处于末位或并列末位';
         case 'shizuno':return s.players.some((o,j)=>j!==i&&(!o.skillUsed||o.armed))?'':'对手已无可抵消的技能';
         case 'ako':return closed(p)?'需先吃、碰或明杠':'';

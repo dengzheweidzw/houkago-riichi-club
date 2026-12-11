@@ -121,6 +121,7 @@ html[data-motion=reduced] #lobby *{animation:none!important;transition:none!impo
  .draft-empty{padding:8px 3px;font-size:12px}
 }
 @media(max-height:490px) and (orientation:landscape){
+ .draft-filters .draft-schools{padding-bottom:20px}
  #draftStyle{min-height:24px;font-size:11px}
  .draft-actions button,#assignPick,#keepPick{min-height:30px;font-size:12px;padding:3px 7px}
 }

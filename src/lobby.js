@@ -30,7 +30,7 @@ const app=(()=>{
  const seatNames=['自己','下家','对家','上家'];
  const lookup=id=>CHARS.find(c=>c.id===id);
  let saved=read(saveKey), sheetType='', guidePage=0, focusReturn=null, audio=null, storageOK=true;
- const newIds=new Set(['komaki','tomoe','haru','hatsumi','kasumi','arata','sera','awai']);
+ const newIds=new Set(['suzu','yuuko','hiroe','kinue','kyouko']);
  const newcomers=CHARS.filter(c=>newIds.has(c.id));
  const schools=[...new Set(CHARS.map(c=>c.school))];
  const draftGroups=[
@@ -244,7 +244,7 @@ const app=(()=>{
    +entry('结算与流局','点数按番、符和亲子关系结算。每本场增加 300 点荣和支付或每家 100 点自摸支付。荒牌时，听牌者与未听者之间分配 3,000 点。')
    +entry('本桌约定','四人 136 张，无赤五；多人荣和采用头跳，距舍牌者摸牌顺序最近者优先。东风战无南入，有击飞。支持流局满贯和四类途中流局。未采用包牌、切上满贯或双倍役满变体。');
   }else{
-   body=entry('本作改编技能','技能根据角色的打牌特色改编。启用后每人每局各有一次机会。自己摸牌后、立直前，满足条件时点手牌区的技能按钮发动。')+[...new Set(CHARS.map(c=>c.school))].map(school=>'<details class="guide-school" '+(school===lookup(cfg.lineup[0]).school?'open':'')+'><summary>'+school+'</summary>'+CHARS.filter(c=>c.school===school).map(c=>entry(c.name+' · '+c.skill,c.desc)).join('')+'</details>').join('');
+   body=entry('本作改编技能','技能根据角色的打牌特色改编。启用后每人每局各有一次机会。通常在自己摸牌后、立直前，点手牌区的技能按钮发动。部分技能也可在吃碰后、舍牌前使用，具体条件见下方说明。')+[...new Set(CHARS.map(c=>c.school))].map(school=>'<details class="guide-school" '+(school===lookup(cfg.lineup[0]).school?'open':'')+'><summary>'+school+'</summary>'+CHARS.filter(c=>c.school===school).map(c=>entry(c.name+' · '+c.skill,c.desc)).join('')+'</details>').join('');
   }
   showSheet('规则手册','<div class="sheet-tabs" role="tablist">'+['快速上手','牌桌规则','角色技能'].map((s,i)=>'<button class="sheet-tab" role="tab" data-rule="'+i+'" aria-selected="'+(guidePage===i)+'">'+s+'</button>').join('')+'</div>'+body,'rules');
  }
