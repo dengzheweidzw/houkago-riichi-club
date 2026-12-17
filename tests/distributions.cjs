@@ -20,7 +20,7 @@ assert.doesNotMatch(online, /data:image\/|function media64\(/);
 assert.doesNotMatch(offline, /<script\b[^>]*\bsrc=|<link\b[^>]*rel="stylesheet"/i);
 
 const roster = vm.runInNewContext(read('src/cast.js') + '; ROSTER.map(character => character.id)');
-const names = [...roster, 'hero', 'clubroom'];
+const names = [...roster, 'hero', 'clubroom', 'sakura', 'rain', 'lodge', 'snow', 'arena'];
 const webScript = read('web/game.js');
 const voices = ['voice', 'voice-ja'].flatMap(folder => roster.map(id => {
   const key = folder + '/' + id;

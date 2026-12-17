@@ -1,12 +1,3 @@
-/* Scene variables are used only by the visible lobby or game board. */
-:root {
-  --clubroom: url('../assets/clubroom-mini.webp');
-}
-@supports (background-image: image-set(url('') type('image/avif'))) {
-  :root {
-    --clubroom: image-set(url('../assets/clubroom.avif') type('image/avif'), url('../assets/clubroom-mini.webp') type('image/webp'));
-  }
-}
 .foot .offline-download {
   display: inline-flex;
   align-items: center;

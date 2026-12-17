@@ -1,14 +1,11 @@
 const CHARS=ROSTER.map(c=>({...c}));
-const embeddedArt=/*__ART__*/;
-const heroScene={id:'hero'};
+const embeddedArt=/*__ART__*/null;
 function portraitURL(encoded){
  try {const raw=atob(encoded), bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));return URL.createObjectURL(new Blob([bytes],{type:'image/webp'}))}
  catch{return 'data:image/webp;base64,'+encoded}
 }
 if(embeddedArt){
  CHARS.forEach(c=>{c.img=portraitURL(embeddedArt[c.id])});
- heroScene.img=portraitURL(embeddedArt.hero);
- document.documentElement.style.setProperty('--clubroom','url("'+portraitURL(embeddedArt.clubroom)+'")');
 }
 function characterPortrait(c, imageClass=''){
  const attributes=' data-portrait="'+c.id+'" class="'+imageClass+'" alt="" draggable="false"';
@@ -89,7 +86,7 @@ const app=(()=>{
  const defaultSchools=[...new Set([...lineup.map(id=>lookup(id).school),...schools])].slice(0,4);
  const skillMode=skillModeFor(storedPrefs);
  const cfg={
-  lineup,mode:pickOption(modes,storedPrefs.mode,'east'),
+  ...Rooms.initial(storedPrefs),lineup,mode:pickOption(modes,storedPrefs.mode,'east'),
   teams:validTeams(storedPrefs.teams)?storedPrefs.teams:defaultSchools.map(defaultTeam),
   skillMode,skills:skillMode!=='standard',difficulty:difficultyFor(storedPrefs),seed:cleanSeed(storedPrefs.seed),
   randomStart:storedPrefs.randomStart!==false,sfx:storedPrefs.sfx===true,
@@ -189,6 +186,24 @@ const app=(()=>{
    $('saveSummary').textContent=cfg.seed?'已固定牌山种子':'';
   }
  }
+ function paintLead(c){
+  const school=SchoolArt(c),hero=document.querySelector('.hero-art');
+  if(hero.dataset.lead===c.id)return;
+  $('lobby').style.setProperty('--school-accent',school.color);
+  $('lobby').style.setProperty('--school-dark',school.dark);
+  const rig=PORTRAIT_RIGS[c.id];
+  // Use the same silhouette in motion and still modes, including reduced motion.
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><path fill-rule="evenodd" d="'+rig.body+'"/></svg>';
+  hero.style.setProperty('--portrait-matte','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
+  hero.style.setProperty('--eye-y',rig.eyes.length?(rig.eyes[0][1]/4)+'%':'37%');
+  hero.dataset.lead=c.id;
+  hero.innerHTML=characterPortrait(c);
+  $('heroSchool').innerHTML=school.crest+'<b>'+c.school+'</b><i></i>麻雀部';
+  const b=$('heroProfile');
+  b.dataset.gallery=c.id;
+  b.setAttribute('aria-label','查看'+c.name+'立绘与技能');
+  b.innerHTML='<span class="hero-name"><b>'+c.name+'</b><small>'+c.rom+'</small></span>'+icon('arrow');
+ }
  function paintCards(){
   const team=cfg.mode==='team',ids=activeLineup();
   $('rosterTitle').textContent=saved?'新局阵容':team?'先锋阵容':'本桌阵容';
@@ -196,11 +211,13 @@ const app=(()=>{
   $('rosterPlay').querySelector('span').textContent=team?'配置校队':'配置四席';
   $('cards').innerHTML=ids.map((id,i)=>{
    const c=lookup(id),name=team?c.school:c.name;
+   const school=SchoolArt(c);
    const subtitle=team?'先锋 · '+c.name:cfg.skills?icon(c.icon)+c.skill:c.school;
    const seatLabel=i?'电脑 · '+seatNames[i]:team?'我的校队':'我的雀士';
-   return '<button class="pick seat-preview" data-edit-seat="'+i+'" style="--accent:'+c.color+'" aria-label="配置'+seatNames[i]+'，目前是'+name+(team?'，先锋'+c.name:'')+'">'+characterPortrait(c)+'<span class="pick-seat '+(!i?'is-me':'')+'">'+seatLabel+'</span><span class="pick-copy"><span class="pick-name">'+name+'</span><span class="pick-skill">'+subtitle+'</span></span></button>';
+   return '<button class="pick seat-preview" data-edit-seat="'+i+'" style="--accent:'+c.color+';--school:'+school.color+';--school-base:'+school.dark+'" aria-label="配置'+seatNames[i]+'，目前是'+name+(team?'，先锋'+c.name:'')+'">'+characterPortrait(c)+'<span class="pick-seat '+(!i?'is-me':'')+'">'+seatLabel+'</span><span class="pick-crest" title="'+c.school+'">'+school.crest+'</span><span class="pick-copy"><span class="pick-name">'+name+'</span><span class="pick-skill">'+subtitle+'</span></span></button>';
   }).join('');
   const c=lookup(ids[0]),brief=$('skillBrief');
+  paintLead(c);
   brief.style.setProperty('--accent',c.color);
   const title=team?c.school+' · 出场顺序':c.name+' · '+(cfg.skills?c.skill:'标准规则');
   const info=team?cfg.teams[0].map(id=>lookup(id).name).join(' → '):
@@ -301,17 +318,20 @@ const app=(()=>{
   }
  }
  function mountDraft(){
-  const schools=draftGroups.map(group=>'<button type="button" data-school="'+group.key+'" aria-pressed="false">'+
-   (group.key==='0'?'全部学校':group.label)+'</button>').join('');
+  const schools=draftGroups.map(group=>{
+   const school=group.key==='0'?null:SchoolArt(group.members[0]);
+   return '<button type="button" data-school="'+group.key+'" aria-pressed="false">'+
+    (school?'<span style="color:'+school.color+'">'+school.crest+'</span>'+group.label:'全部学校')+'</button>';
+  }).join('');
   const styles=playstyles.map(style=>'<option>'+style+'</option>').join('');
   $('sheet-body').innerHTML='<div class="draft-surface"><div class="draft-toolbar"><span>'+matchLabel(cfg)+'</span><button id="shuffleTeam">'+icon('shuffle')+' 随机三位对手</button></div>'+
-   '<div class="draft-seats" id="draftSeats" aria-label="四个席位"></div><p class="draft-instruction">先选席位，再点头像查看技能，确认后入座。</p>'+
+   '<div class="draft-seats" id="draftSeats" aria-label="选择要更换的席位"></div>'+
    '<div class="draft-filters"><label class="draft-search">'+icon('search')+'<input type="search" id="draftSearch" aria-label="搜索雀士姓名或技能" aria-controls="draftPool" placeholder="搜姓名或技能" autocomplete="off" spellcheck="false"></label>'+
    '<button type="button" id="draftSchoolToggle" aria-expanded="false" aria-controls="draftSchools"><span></span><i aria-hidden="true"></i></button>'+
    '<div class="draft-schools" id="draftSchools" role="group" aria-label="选择学校" hidden>'+schools+'</div>'+
    '<select id="draftStyle" aria-label="按打法筛选"><option value="">全部打法</option>'+styles+'</select>'+
    '<span id="draftCount" role="status"></span></div>'+
-   '<div class="draft-scroller" id="draftPool" aria-label="雀士选择"></div><div class="draft-footer" id="draftFooter"></div></div>';
+   '<div class="draft-scroller" id="draftPool" aria-label="雀士选择"></div><section class="draft-footer" id="draftFooter" aria-label="雀士预览"></section></div>';
  }
  function setSchoolMenu(open){
   $('draftSchools').hidden=!open;
@@ -326,7 +346,6 @@ const app=(()=>{
    const ch=lookup(id);
    return '<button class="draft-seat" data-seat="'+i+'" data-id="'+id+'" aria-pressed="'+(editSeat===i)+'" aria-label="选择'+seatNames[i]+'席位，当前'+ch.name+'" style="--accent:'+ch.color+'">'+characterPortrait(ch)+'<span><small>'+(i?'电脑 · '+seatNames[i]:'自己')+'</small><b>'+ch.name+'</b></span></button>';
   }).join('');
-  $('draftPool').parentElement.classList.toggle('draft-one-school',draftGroup!==draftGroups[0]);
   const schoolLabel=draftGroup.key==='0'?'全部学校':draftGroup.label;
   $('draftSchoolToggle').firstElementChild.textContent=schoolLabel;
   $('draftSchoolToggle').setAttribute('aria-label','按学校筛选，当前'+schoolLabel);
@@ -336,23 +355,50 @@ const app=(()=>{
   const members=draftMembers();
   const count=members.length+' 位';
   if($('draftCount').textContent!==count)$('draftCount').textContent=count;
-  const pool=members.map(ch=>{
-   const seat=cfg.lineup.indexOf(ch.id);
-   const image=window.onlineArt?'<img data-thumb="assets/'+ch.id+'-mini.webp" alt="" draggable="false">':characterPortrait(ch);
-   return '<button class="draft-pick" data-pick="'+ch.id+'" aria-pressed="'+(c.id===ch.id)+'" '+(c.id===ch.id?'aria-describedby="draftSkillName draftSkillDesc" ':'')+'aria-label="预览'+ch.name+'，'+ch.playstyle+(seat<0?'':'，已在'+seatNames[seat]+'席')+'" style="--accent:'+ch.color+'">'+image+'<span class="draft-pick-name">'+ch.name+'</span>'+(seat<0?'':'<small>'+seatNames[seat]+'</small>')+'</button>';
-  }).join('');
-  $('draftPool').innerHTML=pool?'<div class="draft-grid">'+pool+'</div>':'<p class="draft-empty">没有匹配的雀士。<button type="button" id="clearDraftFilters">重置筛选</button></p>';
+  // Keep loaded thumbnails and the current row in place while comparing players.
+  const pool=$('draftPool'), key=cfg.lineup.join(',')+'|'+members.map(ch=>ch.id).join(',');
+  const listChanged=pool.dataset.list!==key;
+  if(listChanged){
+   pool.dataset.list=key;
+   const cards=members.map(ch=>{
+    const seat=cfg.lineup.indexOf(ch.id), school=SchoolArt(ch);
+    const image=window.onlineArt?'<img data-thumb="assets/'+ch.id+'-mini.webp" alt="" draggable="false">':characterPortrait(ch);
+    return '<button class="draft-pick" data-pick="'+ch.id+'" aria-pressed="false" aria-label="预览'+ch.name+'，'+ch.school+'，'+ch.playstyle+(seat<0?'':'，已在'+seatNames[seat]+'席')+'" style="--accent:'+school.color+';--school-dark:'+school.dark+'">'+
+     image+'<span class="draft-pick-name">'+ch.name+'</span>'+(seat<0?'':'<small>'+seatNames[seat]+'</small>')+'</button>';
+   }).join('');
+   pool.innerHTML=cards?'<div class="draft-grid">'+cards+'</div>':'<p class="draft-empty">没有匹配的雀士。<button type="button" id="clearDraftFilters">重置筛选</button></p>';
+   pool.classList.toggle('draft-shortlist',members.length<=6);
+  }
+  for(const pick of pool.querySelectorAll('[data-pick]')){
+   const active=pick.dataset.pick===c.id;
+   pick.setAttribute('aria-pressed',String(active));
+   if(active)pick.setAttribute('aria-describedby','draftSkillName draftSkillDesc');
+   else pick.removeAttribute('aria-describedby');
+  }
   const confirmLabel=occupied<0?'确认入座':'确认换位';
   const pendingNote=occupied<0?'将由'+c.name+'替换'+lookup(cfg.lineup[editSeat]).name:
    c.name+'在'+seatNames[occupied]+'席，确认后与'+lookup(cfg.lineup[editSeat]).name+'换位';
-  const detail=cfg.skills?c.desc+(cfg.skillMode==='super'?passiveDescription(c):''):'标准模式下四家均不使用技能。';
-  const artwork='<button type="button" class="draft-emblem" style="--accent:'+c.color+'" data-gallery="'+c.id+'" aria-haspopup="dialog" aria-label="查看'+c.name+'立绘">'+icon(c.icon)+'立绘</button>';
-  $('draftFooter').innerHTML='<div class="draft-intel" aria-live="polite">'+artwork+'<div><small>'+(pending?'预览':'已入座')+' · '+c.school+' · '+c.playstyle+'</small><strong id="draftSkillName">'+c.name+' <i>/</i> '+c.skill+'</strong><p id="draftSkillDesc">'+detail+'</p></div></div>'+
-   '<div class="draft-ready"><span role="status">'+(pending?pendingNote:message || (saved?'开新局会替换已保存的牌局。':'四席已就绪'))+'</span><div class="draft-actions">'+
+  const footer=$('draftFooter');
+  // A keystroke or a seat confirmation must not restart the live portrait.
+  if(footer.dataset.preview!==c.id){
+   const detail=cfg.skills?c.desc+(cfg.skillMode==='super'?passiveDescription(c):''):'标准模式下四家均不使用技能。';
+   const school=SchoolArt(c);
+   footer.dataset.preview=c.id;
+   footer.style.setProperty('--school-light',school.color);
+   footer.style.setProperty('--school-dark',school.dark);
+   const artwork='<button type="button" class="draft-cover" data-gallery="'+c.id+'" aria-haspopup="dialog" aria-label="查看'+c.name+'立绘与技能预览">'+characterPortrait(c)+
+    '<span class="draft-zoom"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 8V2h6m4 0h6v6M2 12v6h6m4 0h6v-6"/></svg>立绘</span></button>';
+   const caption='<div class="draft-identity"><span class="draft-campus">'+school.crest+c.school+'</span>'+
+    '<b class="draft-name">'+c.name+'</b><span class="draft-rom" aria-hidden="true">'+c.rom+'</span></div>';
+   footer.innerHTML='<div class="draft-intel" aria-live="polite">'+artwork+caption+
+    '<div class="draft-readout"><strong id="draftSkillName">'+icon(c.icon)+c.skill+'<small>'+c.playstyle+'</small></strong><p id="draftSkillDesc">'+detail+'</p></div></div>'+
+    '<div class="draft-ready"></div>';
+  }
+  footer.querySelector('.draft-ready').innerHTML='<span role="status">'+(pending?pendingNote:message || (saved?'开新局会替换已保存的牌局。':seatNames[editSeat]+'席 · 已入座'))+'</span><div class="draft-actions">'+
    (pending?'<button id="keepPick">保留原人选</button><button id="assignPick">'+confirmLabel+'</button>':'')+
-   '<button id="deal" class="btn-gold"'+(pending?' disabled':'')+'>'+icon('play')+(saved?'开始新对局':'开始对局')+'</button></div></div>';
-  $('draftPool').scrollTop=top;
-  watchDraftThumbs();
+   '<button id="deal" class="btn-gold"'+(pending?' disabled':'')+'>'+icon('play')+(saved?'开始新对局':'开始对局')+'</button></div>';
+  pool.scrollTop=top;
+  if(listChanged)watchDraftThumbs();
   if(focusSelector)$('sheet-body').querySelector(focusSelector)?.focus({preventScroll:true});
  }
  function openDraft(seat=0,opener){
@@ -434,7 +480,7 @@ const app=(()=>{
  }
  function start(options){
   if(!$('overlay').hidden)closeSheet();
-  sound('skill');Table.start(options);
+  Rooms.newMatch();sound('skill');Table.start(options);
  }
  function requestStart(options=gameOptions(),challenge=false){
   if(!saved&&!challenge){start(options);return}
@@ -504,14 +550,14 @@ const app=(()=>{
    $('pref-note-'+key).textContent=descriptions[key];
   }
  }
- const feedbackRows=()=>settingRow('sfx')+settingRow('voice')+
+ const feedbackRows=()=>Rooms.row()+settingRow('sfx')+settingRow('voice')+
   '<div class="option-row voice-setting"><div><strong>配音语言</strong><small id="voiceHint" aria-live="polite"></small></div>'+
   '<div class="voice-controls">'+voiceButtons()+
   '<button type="button" id="voiceSample" aria-describedby="voiceHint">试听</button></div></div>'+
   ['motion','cutins','portraits','haptics'].map(settingRow).join('');
  function showFeedback(opener){
   showSheet('牌桌反馈',feedbackRows()+'<button class="btn-gold sheet-cta" id="backToPause">返回暂停菜单</button>','feedback',opener);
-  refreshSwitches();sampleStatus();
+  refreshSwitches();sampleStatus();Rooms.refreshLabels();
   $('backToPause').onclick=closeSheet;
  }
  const choiceGroups=[
@@ -550,7 +596,7 @@ const app=(()=>{
    '<p class="sheet-note" id="seed-tip">同规则、同种子可重现起始牌山。后续摸牌受出牌和鸣牌等选择影响。</p>'+
    '<details class="feedback-settings"><summary>技能演出、语音与牌桌反馈<span id="voiceSummary"></span></summary>'+feedbackRows()+'</details>'+
    '<div class="lineup-actions"><span>'+(saved?'规则下局生效，声音立即生效。':'设置自动保存')+'</span><button class="btn-gold" id="applySetup"></button></div>','settings',opener);
-  syncVoice();
+  syncVoice();Rooms.refreshLabels();
   $('sheet-body').querySelector('.feedback-settings').addEventListener('toggle',e=>{
    if(!e.target.open)SkillAudio.stop();
   });
@@ -722,7 +768,7 @@ const app=(()=>{
   button.onclick=()=>{sound();Records.open(button.dataset.records,button)};
  }
  $('toggleSound').onclick=toggleSound;
- document.querySelector('.hero-art').innerHTML=characterPortrait(heroScene);
+ Rooms.start(cfg,remember);
  summary();
  return {goLobby,saveGame,clearSave,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
   startSeeded:options=>requestStart(options,true),validSave:valid,

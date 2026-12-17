@@ -15,14 +15,16 @@ STYLES = (
     'lobby.css', 'table.css', 'anime-room.css', 'anime-board.css',
     'fx.css', 'meld.css', 'skills-state.css', 'waits.css',
     'records.css', 'table-v2.css', 'lobby-v2.css', 'gallery.css', 'portraits.css', 'skill-scene.css',
+    'draft-studio.css', 'board-finish.css', 'tile-finish.css', 'scenery.css',
 )
 SCRIPTS = (
     'cast.js', 'rules.js', 'tiles.js', 'tactical.js',
-    'game.js', 'fx.js', 'records.js', 'table.js', 'lobby.js',
-    'gallery.js', 'portrait-rigs.js', 'portraits.js', 'skill-lines.js',
+    'game.js', 'fx.js', 'records.js', 'schools.js', 'rooms.js', 'portrait-rigs.js',
+    'table.js', 'lobby.js', 'gallery.js', 'portraits.js', 'skill-lines.js',
     'skill-nature.js', 'skill-magic.js', 'skill-sound.js', 'skill-audio.js', 'skill-scene.js',
 )
 VOICE_DIRS = ('voice', 'voice-ja')
+SCENERY = ['hero', 'clubroom', 'sakura', 'rain', 'lodge', 'snow', 'arena']
 HAND_IMAGES = ('discard-hand.webp', 'discard-release.webp')
 IMAGE_SUFFIXES = ('.avif', '-mini.webp')
 
@@ -38,7 +40,7 @@ def encode(data):
 
 def image_names():
     characters = re.findall(r'''\bid\s*:\s*['"]([^'"]*)['"]''', read_source('cast.js'))
-    names = characters + ['hero', 'clubroom']
+    names = characters + SCENERY
     if len(characters) < 4 or len(names) != len(set(names)):
         raise ValueError('At least four different characters and two scene images are required.')
     if not all(re.fullmatch(r'[a-z][a-z0-9_-]*', name) for name in names):
@@ -74,7 +76,7 @@ def build_worker(names, stylesheet, script):
             'assets/icon-192.png', 'assets/icon-512.png']
     art = ['assets/' + name + suffix for name in names for suffix in IMAGE_SUFFIXES]
     art.extend('assets/' + filename for filename in HAND_IMAGES)
-    art.extend(f'assets/{folder}/{name}.mp3' for folder in VOICE_DIRS for name in names[:-2])
+    art.extend(f'assets/{folder}/{name}.mp3' for folder in VOICE_DIRS for name in names[:-len(SCENERY)])
 
     def digest(path):
         data = (ROOT / path.split('?')[0]).read_bytes()
@@ -108,7 +110,7 @@ def build_online(shell, css, js, names):
 
 def build_offline(shell, css, js, names):
     clips = {f'{folder}/{name}': base64.b64encode((ASSETS / folder / (name + '.mp3')).read_bytes()).decode('ascii')
-             for folder in VOICE_DIRS for name in names[:-2]}
+             for folder in VOICE_DIRS for name in names[:-len(SCENERY)]}
     js = js.replace('/*__CLIPS__*/null', json.dumps(clips, separators=(',', ':')))
     for filename in HAND_IMAGES:
         hand_image = base64.b64encode((ASSETS / filename).read_bytes()).decode('ascii')
@@ -133,7 +135,7 @@ def build_offline(shell, css, js, names):
 def build():
     shell = read_source('shell.html')
     css = '\n'.join(read_source(name) for name in STYLES)
-    js = '\n'.join(read_source(name) for name in SCRIPTS).replace('/*__ART__*/', 'window.gameArt')
+    js = '\n'.join(read_source(name) for name in SCRIPTS).replace('/*__ART__*/null', 'window.gameArt')
     names = image_names()
     build_online(shell, css, js, names)
     build_offline(shell, css, js, names)

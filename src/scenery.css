@@ -1,0 +1,288 @@
+/* The room and the lead portrait have independent crops, including on phones. */
+#lobby {
+  --lobby-w:min(1250px,92%);--hero-h:clamp(308px,min(29vw,44vh),436px);
+  --lobby-base:#161524;
+  background:radial-gradient(ellipse at 35% 34%,color-mix(in srgb,var(--school-dark) 43%,transparent),transparent 63%),var(--lobby-base);
+}
+#lobby .l-shell {width:var(--lobby-w)}
+#lobby .main-shell {padding:0;width:100%}
+#lobby .l-head {
+  background:linear-gradient(120deg,#221d30,#161627 72%);border:0;
+  box-shadow:inset 0 -1px #ffe3c02b;
+}
+#lobby .head-row {height:clamp(59px,7.8vh,74px)}
+#lobby .head-tools {gap:10px}
+#lobby .tool {border-color:#fbe8f32b;background:#ffffff09}
+#lobby .tool:is(:hover,:focus-visible) {background:#ffffff20}
+#openRooms svg {color:#ffe5bd}
+#lobby .hero {
+  width:100%;height:var(--hero-h);min-height:0;border:none;border-radius:0;
+  box-shadow:none;background:#242133;overflow:hidden;
+}
+.hero-landscape {
+  position:absolute;inset:0;background:var(--clubroom,none) center 47%/cover no-repeat;
+  z-index:-5;
+}
+.hero-actor {
+  width:max(var(--hero-h),min(51vw,calc(var(--hero-h)*1.56)));aspect-ratio:1;
+  position:absolute;top:0;left:calc(50% + min(20vw,310px));transform:translateX(-50%);
+  filter:drop-shadow(-7px 4px 10px #32102d3b);z-index:-3;
+}
+#lobby .hero-art {
+  transform:translateY(min(0px,calc(var(--hero-h) * .4 - var(--eye-y,35%))));
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 12% 87%,transparent);
+  mask-image:linear-gradient(90deg,transparent,#000 12% 87%,transparent)
+}
+#lobby .hero-art img {
+  -webkit-mask-image:var(--portrait-matte);mask-image:var(--portrait-matte);
+  -webkit-mask-size:100% 100%;mask-size:100% 100%;object-position:50% 50%;
+}
+#lobby .hero-art:has(.portrait-stage) img {opacity:0}
+#lobby .hero-shade {
+  z-index:-1;
+  background:linear-gradient(92deg,#100d24da 0%,#1e112998 22%,#271d3426 49%,transparent 64%),
+    linear-gradient(0deg,#100e218c,transparent 29%,transparent 82%,#150e2115);
+}
+#lobby .hero-in {width:var(--lobby-w);margin:auto;padding:12px 0 15px 2.65%;text-shadow:0 1px 7px #1d1829aa;gap:0}
+#lobby .hero-kicker {line-height:1.2;gap:10px;color:#fff6df;font-size:14px;letter-spacing:.14em;margin-bottom:12px}
+#lobby .hero-kicker svg {width:28px;height:28px;color:var(--school-accent);filter:drop-shadow(0 1px 5px #32112d)}
+.hero-kicker i {height:12px;width:1px;background:#ffedcdb0;transform:rotate(18deg)}
+#lobby .hero h1 {
+  font:900 clamp(66px,min(8vw,10.9vh),114px)/1.07 'STKaiti','KaiTi','Songti SC','SimSun','Noto Serif CJK SC',serif;
+  transform:skewX(-8deg) rotate(-3deg);transform-origin:12% 85%;margin:6px 0 11px -.05em;
+  text-shadow:1px 2px 0 #693346,1px 4px 0 #34172f80,0 6px 22px #1b1224a6;
+  color:#fff8e4;letter-spacing:.018em;position:relative;
+}
+#lobby .hero h1 span {color:#ffdb93}
+#lobby .hero h1::after {
+  content:'';position:absolute;bottom:-.03em;left:0;width:111%;height:.075em;
+  background:linear-gradient(90deg,var(--school-accent),#ffe5a8 66%,transparent);
+  clip-path:polygon(0 63%,40% 16%,100% 0,76% 44%,100% 61%,14% 90%,0 100%);
+}
+#lobby .game-spec {font-size:14px;color:#fff6ea;margin-top:6px;font-weight:650}
+#lobby .game-spec b {color:#ffdfa6}
+#lobby .hero-actions {gap:12px;margin-top:19px}
+#lobby .hero-actions button {font-size:16px;min-height:49px;padding:0 24px;border-radius:7px;letter-spacing:.045em}
+#lobby #play {background:linear-gradient(160deg,#ffe6a9,#ffc976);box-shadow:0 3px 0 #995534,0 4px 20px #28152d63,inset 0 1px #fff4cb}
+#lobby #play:hover {filter:brightness(1.09)}
+#lobby #setup {background:#191528ad;border:1px solid #fef4ded1}
+#lobby #setup:hover {background:#42314bd9}
+#lobby .hero-sign {
+  position:absolute;display:flex;align-items:center;right:calc((100% - var(--lobby-w)) / 2 + 1%);
+  bottom:7%;gap:15px;letter-spacing:.045em;color:white;opacity:1;text-align:right;
+  background:linear-gradient(97deg,transparent,#16132adc 64%,#131122a6);
+  padding:9px 13px 8px 49px;line-height:1.2;border:0;
+  border-right:3px solid var(--school-accent);text-shadow:1px 2px 6px #141226;
+}
+#lobby .hero-sign:hover {background:linear-gradient(97deg,transparent,#16132a 60%)}
+#lobby .hero-name {display:grid;gap:5px;border:none;width:auto}
+.hero-name b {font:700 23px/1.1 'Songti SC','Noto Serif CJK SC',serif;letter-spacing:.08em}
+.hero-name small {font:700 10px/1 Arial,sans-serif;letter-spacing:.22em;color:var(--school-accent)}
+#lobby .hero-sign svg {width:16px;color:#f9dca2}
+.hero-trim {position:absolute;bottom:0;width:100%;height:1px;background:linear-gradient(90deg,#eead7d4d,#ffe7b5,#eead7d4d);pointer-events:none}
+.hero-trim i {position:absolute;left:50%;bottom:-2px;width:9px;height:9px;transform:rotate(45deg);background:#ffe6b4;box-shadow:0 0 0 4px #161524,0 0 0 5px #d59a66}
+#lobby .club-nav,#lobby .roster {width:var(--lobby-w);margin-inline:auto}
+#lobby .club-nav {margin-top:0;background:linear-gradient(#ffffff08,#ffffff01);border:none;border-bottom:1px solid #ffffff20;border-radius:0;padding:6px 0}
+#lobby .club-nav button {font-size:14px;letter-spacing:.07em;gap:11px}
+#lobby .club-nav i,#lobby .section-slash {color:var(--school-accent)}
+#lobby .club-nav button:nth-child(even) i {color:#ffda98}
+#lobby .section-slash {background:currentColor}
+#lobby .roster {margin-top:15px}
+#lobby .pick {border-radius:11px 4px 11px 4px;border:1px solid #ffeaca3b;height:clamp(163px,min(16vw,24vh),230px)}
+#lobby .pick:first-child {border-color:#ffe6a5;box-shadow:0 0 0 1px #edb67b,0 8px 20px #1d1225aa}
+#lobby .pick:focus-visible,#lobby .pick:hover {border-color:var(--school)}
+#lobby .pick:after {background:linear-gradient(0deg,#100c21db,transparent 63%),linear-gradient(44deg,var(--school-base),transparent 53%)}
+#lobby .pick-crest {
+  display:grid;place-items:center;position:absolute;top:0;right:11px;z-index:2;
+  height:43px;width:35px;padding:0 0 6px;background:var(--school-base);color:var(--school);
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 80%,0 100%);box-shadow:inset 0 0 0 1px #ffedcb56;
+}
+#lobby .pick-crest svg {width:26px;height:26px}
+#lobby .pick-copy {z-index:1}
+#lobby .skill-brief {background:#ffffff05;border-color:#fff4fb19;border-radius:6px;padding:10px 14px;min-height:46px}
+@media (max-width:960px){
+  #lobby {--lobby-w:calc(100% - 40px);--hero-h:300px}
+  #lobby .hero-in {padding-left:1.5%}
+  #lobby .hero-sign {right:20px}
+  #lobby .pick {height:173px}
+  #lobby .hero-actions button {font-size:14px;min-height:45px;padding:0 18px}
+  #lobby .pick-crest {height:34px;width:27px;right:6px}
+  #lobby .pick-crest svg {width:21px;height:21px}
+}
+@media (max-width:700px){
+  #lobby {--lobby-w:calc(100% - 28px);--hero-h:clamp(278px,36svh,356px)}
+  #lobby .head-row {height:57px}
+  #lobby .brand {gap:8px}
+  #lobby .head-tools {gap:6px}
+  #lobby .tool {padding:0 9px;font-size:12px;min-height:36px;gap:5px}
+  #lobby .tool.sound {height:36px;width:36px;padding:0}
+  #lobby #openGuide {width:36px;justify-content:center;padding:0}
+  #openGuide span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #lobby .hero-in {padding:16px 0 22px 2%;justify-content:flex-end}
+  #lobby .hero-actor {width:max(var(--hero-h),min(84vw,410px));left:73%}
+  #lobby .hero-shade {background:linear-gradient(90deg,#151027b0,transparent 72%),linear-gradient(0deg,#140f26b0,transparent 58%)}
+  #lobby .hero-kicker {font-size:11px;letter-spacing:.07em;gap:6px;margin-bottom:8px}
+  #lobby .hero-kicker svg {width:21px;height:21px}
+  #lobby .hero h1 {font-size:clamp(41px,11.3vw,63px);margin:4px 0 8px}
+  #lobby .game-spec {font-size:11px;gap:6px;letter-spacing:0}
+  #lobby .hero-actions {margin-top:14px;gap:9px}
+  #lobby .hero-actions button {font-size:14px;min-height:43px;padding:0 13px;gap:6px;letter-spacing:0}
+  #lobby .hero-actions svg {width:16px}
+  #lobby .hero-sign {right:12px;bottom:auto;top:13px;padding:6px 8px 6px 32px;gap:4px;border-right-width:2px}
+  #lobby .hero-name {gap:3px}
+  .hero-name b {font-size:15px}
+  .hero-name small {font-size:8px}
+  #lobby .hero-sign svg {width:13px}
+  #lobby .club-nav {padding:2px 0}
+  #lobby .club-nav button {font-size:11px;gap:4px;letter-spacing:.025em}
+  #lobby .roster {margin-top:12px}
+  #lobby .pick {height:auto;aspect-ratio:1.19}
+}
+@media (max-width:360px){
+  #lobby .brand-name {font-size:15px}
+  #lobby .brand-name span {font-size:8px}
+  #lobby .brand-mark {width:28px;height:32px}
+  #lobby .brand-mark svg {width:24px}
+  #lobby .head-tools {gap:4px}
+  #lobby .tool {padding:0 6px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #lobby {--hero-h:249px}
+  #lobby .hero-in {padding-block:8px;justify-content:center}
+  #lobby .hero h1 {font-size:46px}
+  #lobby .hero-kicker {margin-bottom:4px}
+  #lobby .hero-actions {margin-top:9px}
+  #lobby .hero-actions button {min-height:39px}
+}
+/* Weather lives behind the information layer. */
+.room-air {position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:-2;--height:var(--hero-h)}
+#game {background-image:linear-gradient(165deg,#0b10293d,#10132b66 59%,#131324be),var(--clubroom,none);
+ background-position:center,center 48%;background-size:cover,cover}
+#game .m-shell {position:relative;z-index:1}
+.table-air {position:fixed;--height:100vh;z-index:0;opacity:.75}
+#game:is(.hidden,[hidden])+.table-air,html[data-motion=reduced] .room-air {display:none}
+.room-air i {
+  display:block;position:absolute;left:var(--u);top:-8%;opacity:0;
+  width:calc(4px + var(--size)*2px);height:calc(3px + var(--size)*1.3px);
+  animation:room-fall calc(6s * var(--tempo)) var(--lag) infinite linear;
+}
+html[data-room=sakura] :is(.hero .room-air,.table-air) i,#roomPicker[data-room=sakura] .room-air i {
+  background:linear-gradient(130deg,#fff6f8,#ffb0c4 60%,#f490b1);
+  border-radius:80% 12% 73% 23%;filter:drop-shadow(0 0 2px #fea8c579);
+}
+html[data-room=clubroom] :is(.hero .room-air,.table-air) i,#roomPicker[data-room=clubroom] .room-air i,
+html[data-room=lodge] :is(.hero .room-air,.table-air) i,#roomPicker[data-room=lodge] .room-air i {
+  width:calc(1px + var(--size)*.8px);height:auto;aspect-ratio:1;border-radius:50%;
+  background:#fff7bf;box-shadow:0 0 5px 1px #ffbb63,0 0 13px 2px #ffb45e90;
+  top:var(--v);animation-name:room-float;
+}
+html[data-room=lodge] :is(.hero .room-air,.table-air) i,#roomPicker[data-room=lodge] .room-air i {box-shadow:0 0 4px 2px #eaff6b,0 0 15px 4px #dbff4090}
+html[data-room=rain] :is(.hero .room-air,.table-air) i,#roomPicker[data-room=rain] .room-air i {
+  width:1px;height:calc(12px + var(--size)*7px);
+  background:linear-gradient(#b1deff00,#c8e9ff94);animation:room-rain calc(.82s * var(--tempo)) var(--lag) linear infinite;
+}
+html[data-room=snow] :is(.hero .room-air,.table-air) i,#roomPicker[data-room=snow] .room-air i {
+  width:calc(1px + var(--size)*1.3px);height:auto;aspect-ratio:1;background:#fff;
+  box-shadow:0 0 6px #fff;border-radius:50%;animation-name:room-snow;
+}
+html[data-room=arena] :is(.hero .room-air,.table-air) i,#roomPicker[data-room=arena] .room-air i {height:4px;background:linear-gradient(120deg,#fffbdb,#ecc56f);animation-duration:calc(5s * var(--tempo))}
+@keyframes room-fall {
+  0% {transform:translate(5vw,0) rotate(12deg);opacity:0}
+  14% {opacity:.9}
+  52% {transform:translate(-3vw,calc(var(--height)*.55)) rotate(200deg) rotateX(149deg);opacity:.82}
+  90% {opacity:.63}100% {transform:translate(-8vw,calc(var(--height)*1.14)) rotate(380deg) rotateX(315deg);opacity:0}
+}
+@keyframes room-rain {10%,90%{opacity:.75}from{transform:rotate(14deg)}to{transform:translate(-8vh,calc(var(--height)*1.3)) rotate(14deg)}}
+@keyframes room-snow {8%,74%{opacity:.9}50%{transform:translate(-22px,calc(var(--height)*.53))}to{transform:translate(1.5vw,calc(var(--height)*1.1))}}
+@keyframes room-float {22%,67%{opacity:.9}48%{opacity:.33;transform:translate(22px,-29px)}to{transform:translate(5px,-64px)}}
+@media(prefers-reduced-motion:reduce){.room-air{display:none}}
+
+/* A native dialog can sit above either the lobby or the paused game. */
+.room-row {
+  margin:0 0 9px;width:100%;padding:11px 13px;display:flex;gap:9px;align-items:center;
+  border:1px solid #e9c79155;border-radius:11px;background:linear-gradient(115deg,#44324370,#26273a);
+  color:#fff5e1;font-size:14px;
+}
+.room-row :is(svg,i),.room-row span{color:#ffdb9d}
+.room-row span{margin-left:auto;font-size:13px}
+.room-row i{font:22px/1 Georgia,serif}
+.room-row:hover{border-color:#e9c791}
+#roomPicker {
+  width:min(730px,100vw - 24px);max-width:none;margin:auto;padding:0;
+  max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overscroll-behavior:contain;
+  color:#fff8f1;border-radius:19px;border:1px solid #b19074;background:#201f30;
+  box-shadow:0 16px 75px #06020ec9;overflow:auto;scrollbar-width:thin;
+}
+#roomPicker::backdrop{background:#060719bd;backdrop-filter:blur(6px)}
+#roomPicker button{cursor:pointer;touch-action:manipulation}
+.room-poster {
+  position:relative;isolation:isolate;display:flex;align-items:flex-end;
+  --height:clamp(158px,30vh,262px);height:var(--height);
+}
+.room-poster img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 52%;z-index:-3}
+.room-poster::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#101020ef,#14122d83 21%,transparent 62%);z-index:-1}
+.room-caption {padding:24px 24px 18px;text-shadow:0 1px 4px #0b0b1b}
+.room-caption strong {font:800 29px/1.25 "Songti SC","STSong","Noto Serif CJK SC",serif;letter-spacing:.08em}
+.room-caption p {margin:5px 0 0;color:#fff0d8;font-size:13px;line-height:1.5}
+.room-close {
+  position:absolute;top:12px;right:12px;z-index:2;display:grid;place-items:center;
+  width:36px;height:36px;padding:0;border-radius:50%;background:#111224c9;color:white;
+  border:1px solid #fffc;font:24px/1 Arial,sans-serif;
+}
+.room-select {padding:18px 22px 21px;background:linear-gradient(145deg,#30293b 0,#1c1d2e 67%)}
+.room-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
+.room-heading h2 {margin:0;font-size:18px;line-height:1.45;letter-spacing:.05em}
+.room-heading span {font-size:12px;color:#c7bfcb}
+.room-options {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.room-options button {
+  height:clamp(76px,12.5vh,106px);position:relative;padding:0;border:0;border-radius:10px;
+  background:#151525;isolation:isolate;overflow:hidden;text-align:left;
+}
+.room-options img,.room-options button::after {
+  width:100%;height:100%;position:absolute;inset:0;object-fit:cover;z-index:-1;
+}
+.room-options button::after {
+  content:"";border-radius:inherit;box-shadow:inset 0 0 0 1px #ead5ff50;
+  background:linear-gradient(transparent 28%,#0f0c23cb);
+}
+.room-options button:is(:hover,:focus-visible)::after{box-shadow:inset 0 0 0 2px #fff2dd}
+.room-options button.room-preview::after {box-shadow:inset 0 0 0 2px #ffda88}
+.room-options span {
+  position:absolute;left:12px;bottom:9px;font-size:14px;color:white;
+  font-weight:700;letter-spacing:.05em;text-shadow:0 1px 4px black;
+}
+.room-options i {
+  display:none;position:absolute;top:6px;right:6px;background:#ffdc91;color:#322034;
+  width:21px;height:21px;border-radius:50%;font:bold 14px/1 sans-serif;place-items:center;
+}
+.room-preview i{display:grid}
+.room-modes {display:flex;align-items:center;gap:9px;margin-top:18px}
+.room-modes button {border-radius:9px;min-height:43px;padding:0 16px;font-size:14px;font-weight:700}
+.room-modes button[data-room-mode] {background:#ffffff09;border:1px solid #ffffff42;color:#f1ebf3}
+.room-modes button[data-room-mode]:is([aria-pressed="true"],:hover){color:#ffe3ab;background:#f8a65720;border-color:#fed796}
+.room-modes .btn-gold {margin-left:auto;min-width:132px;justify-content:center}
+@media(max-width:570px){
+  .room-poster{--height:clamp(152px,25vh,232px)}
+  .room-caption{padding:16px}
+  .room-caption strong{font-size:24px}
+  .room-caption p{font-size:12px}
+  .room-select{padding:13px}
+  .room-options{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .room-options button{height:clamp(65px,11.6vh,104px)}
+  .room-options span{left:9px;bottom:7px;font-size:13px}
+  .room-modes{gap:6px;margin-top:14px}
+  .room-modes button,.room-modes .btn-gold {font-size:13px;min-width:0;flex:auto;padding:0 3px}
+}
+@media(max-height:510px) and (min-width:571px) {
+  #roomPicker[open]{display:grid;grid-template-columns:minmax(182px,1fr) 1.7fr}
+  .room-select{padding:12px}
+  .room-poster{--height:265px;height:auto}
+  .room-caption{padding:13px}
+  .room-caption strong{font-size:21px}
+  .room-close{top:8px;left:8px}
+  .room-options{gap:7px}
+  .room-options button{height:clamp(60px,19vh,88px)}
+  .room-options span{left:7px;bottom:7px;font-size:12px}
+  .room-modes{margin-top:11px}
+  .room-modes button,.room-modes .btn-gold{font-size:13px;min-width:0;flex:auto;padding:0 3px}
+}

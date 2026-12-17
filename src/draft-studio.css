@@ -1,0 +1,229 @@
+/* The seat strip and browsing grid share the left column. Keep the current
+   portrait stable while scrolling through the roster or changing a filter. */
+.app-sheet.is-draft {
+  --inset:20px;
+  position:relative;width:min(1160px,100%);padding:var(--inset);
+  background:linear-gradient(150deg,#382c3f,#241e2e 60%,#271f32);
+  border-color:#a0889688;
+}
+.is-draft .sheet-heading {margin:0 0 16px;min-height:34px}
+.is-draft .sheet-heading h2 {display:flex;align-items:center;gap:10px;font-weight:820}
+.is-draft .sheet-heading h2::before {
+  content:"";display:block;height:.94em;width:4px;border-radius:2px;transform:skew(-12deg);
+  margin-left:2px;background:linear-gradient(#fede9a,#f888aa);
+}
+.draft-toolbar {
+  position:absolute;inset:var(--inset) calc(var(--inset) + 48px) auto calc(var(--inset) + 120px);
+  min-height:34px;margin:0;
+}
+.draft-toolbar>span {padding-left:15px;border-left:1px solid #ffffff3d}
+.draft-toolbar button {min-height:34px;color:#ffe2ae;background:#493544;border-color:#7a5961}
+.draft-toolbar button:hover {border-color:#ecc694}
+.is-draft .draft-surface {
+  display:grid;gap:12px 20px;
+  grid-template:"seats preview" auto "filter preview" auto "cards preview" minmax(0,1fr)
+    / minmax(0,1fr) min(35%,390px);
+}
+#draftSeats {grid-area:seats}
+.is-draft .draft-seat {border-radius:9px;background:#1d1825b8;padding:6px}
+.is-draft .draft-seat img {width:45px}
+.is-draft .draft-seat[aria-pressed=true] {
+  border-color:#ffda91;background:linear-gradient(115deg,#6c4340,#483340);box-shadow:inset 0 0 0 .5px #ffe495;
+}
+.is-draft .draft-seat[aria-pressed=true] small {color:#ffde9e}
+.is-draft .draft-filters {grid-area:filter;margin:0}
+.draft-schools button {display:flex;align-items:center;justify-content:center;gap:5px}
+.draft-schools button span {display:flex}
+.draft-schools svg,.draft-campus svg {width:19px;height:19px;flex:none}
+.draft-schools button[aria-pressed=true] span {color:inherit!important}
+#draftPool {grid-area:cards;scrollbar-color:#9c798e #241c28;scroll-padding-block:3px}
+#draftPool .draft-grid {gap:8px;padding:2px 6px 4px 2px}
+#draftPool .draft-pick {
+  aspect-ratio:1.19;border:1px solid #fff2;border-radius:9px;background:var(--school-dark);
+  box-shadow:0 2px 3px #12091b55;
+}
+.draft-pick::before {content:"";position:absolute;inset:auto 0 0;height:2px;background:var(--accent);opacity:.86}
+#draftPool .draft-pick::after {background:linear-gradient(0deg,#150e21f2,#1b1023a3 19%,transparent 49%)}
+#draftPool .draft-pick-name {bottom:7px;left:8px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px}
+#draftPool .draft-pick small {padding:2px 5px;letter-spacing:.04em}
+#draftPool .draft-pick:not([aria-pressed=true]) img {filter:saturate(.76) brightness(.9)}
+#draftPool .draft-pick[aria-pressed=true] {
+  border-color:#fff3b9;box-shadow:0 0 0 1.5px #ffd571,0 0 14px #ffca7733;
+}
+#draftPool .draft-pick[aria-pressed=true]::before {background:#ffda82;opacity:1}
+#draftPool .draft-pick[aria-pressed=true] .draft-pick-name {color:#ffedad}
+#draftPool .draft-pick:focus-visible,.is-draft .draft-seat:focus-visible {outline:2px solid #80edf7;outline-offset:0}
+@media(hover:hover){
+  #draftPool .draft-pick:hover img {filter:none}
+  #draftPool .draft-pick:hover,.is-draft .draft-seat:hover {border-color:var(--accent)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  [data-motion=full] #draftPool .draft-pick img {transition:filter .18s}
+  [data-motion=full] #draftPool .draft-pick {transition:box-shadow .18s}
+}
+#draftFooter {
+  grid-area:preview;display:flex;flex-direction:column;align-items:stretch;gap:0;
+  min-height:0;min-width:0;margin:0;padding:0;overflow:hidden;
+  background:linear-gradient(150deg,var(--school-dark),#221d2e 88%);
+  border:1px solid #fff2;border-radius:13px;box-shadow:0 8px 22px #1b122a44;
+}
+#draftFooter .draft-intel {
+  display:grid;grid-template: "art" minmax(0,1fr) "text" auto / minmax(0,1fr);
+  row-gap:0;align-items:stretch;min-height:0;
+}
+.draft-cover {
+  grid-area:art;position:relative;isolation:isolate;display:block;overflow:hidden;
+  min-width:0;min-height:0;width:100%;padding:0;border:0;background:var(--school-dark);
+}
+.draft-cover img {position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:50% 28%}
+.draft-cover::after {
+  content:"";position:absolute;inset:0;z-index:1;
+  background:linear-gradient(0deg,#170d21fc,#1d1128aa 14%,transparent 45%),
+    linear-gradient(145deg,#25131c44,transparent 30%);
+}
+.draft-cover:focus-visible {outline:2px solid #80edf7;outline-offset:-3px}
+.draft-zoom {
+  position:absolute;z-index:2;top:13px;right:13px;display:flex;align-items:center;gap:6px;
+  padding:6px 9px;font-size:12px;font-weight:650;color:#fff6f2;line-height:1.3;
+  border:1px solid #ffecdc70;border-radius:8px;background:#1d1025bb;
+}
+.draft-zoom svg {width:14px;height:14px}
+.draft-cover:hover .draft-zoom {border-color:var(--school-light);background:#21162a}
+.draft-identity {
+  grid-area:art;position:relative;z-index:2;pointer-events:none;align-self:end;padding:19px;
+  text-shadow:0 2px 7px #10051d;line-height:1.15;
+}
+.draft-campus {
+  display:flex;align-items:center;gap:6px;font-size:13px;font-weight:750;
+  letter-spacing:.07em;color:var(--school-light);
+}
+.draft-name {
+  display:inline-block;font:900 clamp(25px,2.45vw,36px)/1.3 'Noto Serif CJK SC','Songti SC','SimSun',serif;
+  letter-spacing:.08em;margin-top:4px;color:#fff8f0;
+}
+.draft-rom {display:inline-block;font-size:10px;color:#f9e1e7;font-weight:750;letter-spacing:.2em;margin-left:8px}
+.draft-readout {
+  grid-area:text;min-height:0;max-height:24vh;overflow-y:auto;overscroll-behavior:contain;
+  padding:16px 19px;scrollbar-width:thin;scrollbar-color:#a47d97 transparent;
+}
+#draftSkillName {display:flex;align-items:center;gap:7px;margin:0 0 7px;color:var(--school-light);font-size:18px}
+#draftSkillName .ico {width:18px;height:18px}
+#draftSkillName small {margin-left:auto;color:#e5d6e5;font-size:12px;font-weight:550}
+#draftSkillDesc {color:#f1e5ef;font-size:13px;line-height:1.62}
+#draftSkillDesc .passive-desc {color:var(--school-light);margin-top:5px}
+#draftFooter .draft-ready {
+  flex:none;align-items:stretch;justify-content:space-between;gap:10px;
+  border-top:1px solid #fff2;margin:0 19px;padding:12px 0 18px;
+}
+#draftFooter .draft-ready>span {font-size:12px;color:#e9d5df;max-width:none}
+#draftFooter .draft-actions {flex-wrap:nowrap;gap:8px}
+#draftFooter .draft-actions button {flex:1 1 0;min-height:43px;white-space:nowrap;font-size:14px;border-radius:8px}
+#draftFooter .btn-gold:disabled {display:none}
+#draftFooter #assignPick {color:#271b25;background:linear-gradient(150deg,#ffe6ad,#fac66b);border-color:#ffe5ae}
+#draftFooter #assignPick:hover {background:#ffe8b3}
+@media(max-width:1060px){
+  .is-draft .draft-surface {column-gap:14px}
+  #draftPool .draft-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .is-draft .draft-seat {gap:5px;padding:4px}
+  .is-draft .draft-seat img {width:36px}
+  .is-draft .draft-seat b {font-size:12px}
+  .draft-name {font-size:22px}
+  .draft-identity,.draft-readout {padding:12px}
+  #draftFooter .draft-ready {margin:0 12px;padding:9px 0 13px}
+  #draftSkillName {font-size:16px}
+  #draftFooter .draft-actions button {font-size:13px;padding-inline:7px}
+}
+@media(max-width:810px), (max-height:570px){
+  .app-sheet.is-draft {--inset:12px}
+  .is-draft .sheet-heading {margin-bottom:10px}
+  .draft-toolbar {left:119px}
+  .draft-toolbar>span {display:none}
+  .draft-toolbar button {margin-left:auto}
+  .is-draft .draft-surface {gap:9px;grid-template:"seats" auto "filter" auto "cards" minmax(82px,1fr) "preview" auto / minmax(0,1fr)}
+  #draftPool .draft-grid {grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  #draftPool .draft-pick {aspect-ratio:1.3}
+  #draftPool .draft-pick-name {font-size:12px;left:5px;bottom:5px}
+  #draftFooter {gap:0;border-radius:10px}
+  #draftFooter .draft-intel {
+    flex:auto;grid-template:"art title" auto "art text" minmax(0,1fr) / clamp(92px,27vw,146px) minmax(0,1fr);
+    column-gap:10px;min-height:112px;
+  }
+  .draft-cover::after {background:linear-gradient(0deg,#1e112e80,transparent 31%)}
+  .draft-zoom {inset:auto auto 6px 6px;padding:3px 6px;font-size:10px;gap:4px;border-radius:5px}
+  .draft-zoom svg {width:12px;height:12px}
+  .draft-identity {grid-area:title;display:flex;align-items:center;gap:8px;padding:9px 8px 4px 0;text-shadow:none}
+  .draft-name {font-family:inherit;font-size:16px;font-weight:800;line-height:1.3;letter-spacing:.025em;order:-1;margin:0}
+  .draft-campus {font-size:11px;letter-spacing:0;gap:3px;white-space:nowrap}
+  .draft-campus svg {width:15px;height:15px}
+  .draft-rom {display:none}
+  .draft-readout {padding:0 9px 8px 0;max-height:min(20vh,160px)}
+  #draftSkillName {margin:0 0 2px;font-size:13px;gap:4px}
+  #draftSkillName .ico {width:14px;height:14px}
+  #draftSkillName small {font-size:10px}
+  #draftSkillDesc {font-size:12px;line-height:1.45}
+  #draftFooter .draft-ready {display:flex;align-items:center;flex-direction:row;gap:7px;padding:8px;margin:0}
+  #draftFooter .draft-ready>span {font-size:11px;line-height:1.4}
+  #draftFooter .draft-actions {gap:5px;margin-left:auto;flex-wrap:nowrap}
+  #draftFooter .draft-actions button {min-height:37px;font-size:12px;padding:0 10px;gap:4px}
+}
+@media(max-width:600px) {
+  .app-sheet.is-draft {padding:var(--inset)}
+  .draft-toolbar {right:54px}
+  .is-draft .draft-seat {padding:0}
+  .is-draft .draft-seat img {width:100%}
+  .is-draft .draft-surface {gap:7px}
+  #draftPool .draft-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:2px 3px}
+  #draftPool .draft-pick {aspect-ratio:1}
+  #draftPool .draft-pick-name {font-size:11px;left:4px;bottom:5px}
+  #draftPool .draft-pick small {font-size:9px;padding:1px 3px}
+  .draft-schools button {gap:3px;font-size:11px}
+  .draft-schools svg {width:14px;height:14px}
+}
+@media(max-width:360px) {
+  .app-sheet.is-draft {--inset:8px}
+  .draft-toolbar {left:98px;right:48px}
+  .is-draft .draft-seat b {font-size:11px}
+  .draft-name {font-size:13px}
+  .draft-campus {font-size:10px}
+  #draftSkillDesc {font-size:11px}
+  #draftFooter .draft-actions button {padding:0 6px}
+  #draftFooter .draft-intel {column-gap:7px}
+  .draft-schools svg {display:none}
+}
+@media (min-height:660px) and (min-width:811px), (min-height:700px) and (max-width:500px) {
+  #draftPool.draft-shortlist .draft-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-height:570px) and (min-width:520px) {
+  .app-sheet.is-draft {--inset:7px}
+  .is-draft .sheet-heading {min-height:28px;margin-bottom:6px}
+  .is-draft .sheet-heading h2 {font-size:17px}
+  .is-draft .sheet-heading .sheet-x {min-height:27px;height:27px;width:27px}
+  .draft-toolbar {min-height:28px;right:43px}
+  .draft-toolbar button {min-height:28px;font-size:11px}
+  .is-draft .draft-surface {gap:6px;grid-template-rows:36px 30px minmax(74px,1fr) clamp(92px,26vh,127px)}
+  .is-draft .draft-seat {display:flex;height:36px;padding:2px}
+  .is-draft .draft-seat img {position:static;width:28px;height:28px;z-index:auto}
+  .is-draft .draft-seat span {position:static}
+  .is-draft .draft-seat::after {display:none}
+  .is-draft .draft-filters {grid-template-columns:minmax(0,1fr) auto auto auto;gap:5px}
+  .draft-search {grid-column:auto}
+  .draft-search,#draftSchoolToggle,#draftStyle {height:30px}
+  .draft-schools {grid-template-columns:repeat(4,minmax(0,1fr))}
+  #draftPool .draft-grid {grid-template-columns:repeat(auto-fill,minmax(85px,1fr));gap:5px}
+  #draftPool .draft-pick {aspect-ratio:1.24;max-height:none}
+  #draftPool .draft-pick-name {font-size:11px}
+  #draftFooter {display:grid;grid-template-columns:minmax(0,1fr) clamp(152px,28%,190px)}
+  #draftFooter .draft-intel {min-height:0;grid-template-columns:clamp(85px,14vw,128px) minmax(0,1fr)}
+  .draft-identity {padding:5px 8px 3px 0}
+  .draft-name {font-size:14px}
+  .draft-readout {max-height:none;padding-bottom:4px}
+  #draftSkillDesc {font-size:11px}
+  #draftFooter .draft-ready {flex-direction:column;justify-content:center;border-top:0;border-left:1px solid #fff2;padding:6px;gap:5px}
+  #draftFooter .draft-actions {width:100%}
+  #draftFooter .draft-actions button {padding:0 5px;min-height:32px;font-size:11px}
+}
+/* Reserve the space above the software keyboard for the name search and matches. */
+.draft-keyboard .is-draft .draft-surface {
+  grid-template:"filter" auto "cards" minmax(65px,1fr) / minmax(0,1fr);
+}
+.draft-keyboard :is(#draftSeats,#draftFooter) {display:none}

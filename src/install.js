@@ -50,6 +50,7 @@
   async function checkArt(download) {
     if (busy) return;
     busy = true;
+    status = download ? '正在准备离线素材…' : '正在检查离线资源…';
     const registration = register();
     refresh();
     const channel = new MessageChannel();
@@ -97,7 +98,7 @@
     app.showSheet('安装与缓存', '<div id="offlinePanel">' +
       '<div class="guide-entry"><strong>添加到桌面</strong><p id="installHint"></p></div>' +
       '<button class="btn-glass sheet-cta" id="installApp" hidden>安装雀一下</button>' +
-      '<div class="guide-entry"><strong>离线游玩</strong><p>提前保存全部角色立绘、中日双语配音、场景和手部素材，约 2.7 MB。</p>' +
+      '<div class="guide-entry"><strong>离线游玩</strong><p>保存全部角色立绘、中日双语配音、六套场景和手部素材，约 3.4 MB。</p>' +
       '<p id="cacheStatus" role="status"></p></div>' +
       '<button class="btn-gold sheet-cta" id="cacheArt">缓存全部素材</button>' +
       '<a class="offline-download" href="./offline.html" download>下载独立离线版 HTML</a></div>',

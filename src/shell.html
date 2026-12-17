@@ -6,16 +6,18 @@
 <header class="l-head"><div class="l-shell head-row">
  <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 44 44"><path fill="#fff" d="M22 3c4 4 6 8 3 13 5-4 10-3 15-1-1 6-5 10-11 10 5 3 6 8 5 13-6 1-11-1-13-7-2 5-7 8-13 7-1-6 1-11 6-14-6 0-10-4-11-9 5-3 11-4 16 1-3-5-1-10 3-13Z"/><path d="m22 15 1 5 5-1-4 4 2 5-5-3-5 2 3-5-3-3 5 1Z" fill="#ca4663"/></svg></span>
  <div class="brand-name">天才麻将少女<span>SAKI / RIICHI CLUB</span></div></div>
- <nav class="head-tools" aria-label="游戏工具"><button type="button" id="openGuide" class="tool"><i data-i="book"></i><span>规则手册</span></button><button type="button" id="toggleSound" class="tool sound" aria-label="开启音效" aria-pressed="false"></button></nav>
+ <nav class="head-tools" aria-label="游戏工具"><button type="button" class="tool" data-open-room aria-haspopup="dialog" id="openRooms"></button><button type="button" id="openGuide" class="tool"><i data-i="book"></i><span>规则手册</span></button><button type="button" id="toggleSound" class="tool sound" aria-label="开启音效" aria-pressed="false"></button></nav>
 </div></header>
 <main class="l-shell main-shell">
- <section class="hero" aria-labelledby="heroTitle"><div class="hero-art"></div><div class="hero-shade"></div>
- <div class="hero-in"><div class="hero-kicker"><span></span>清澄高校麻雀部</div>
+ <section class="hero" aria-labelledby="heroTitle"><div class="hero-landscape"></div>
+ <div class="hero-actor"><div class="hero-art"></div></div><div class="room-air" aria-hidden="true"></div><div class="hero-shade"></div>
+ <div class="hero-in"><div class="hero-kicker" id="heroSchool"></div>
  <h1 id="heroTitle">雀<span>一下</span></h1>
  <div class="game-spec"><span id="modeText">东风战</span><b>✦</b><span id="skillText">经典技能</span><b>✦</b><span id="levelText">进阶对手</span></div>
  <div id="saveSummary" class="save-summary" hidden></div>
  <div class="hero-actions"><button type="button" class="btn-gold" id="play" aria-describedby="saveSummary"><i data-i="play"></i><span>快速开局</span></button><button type="button" class="btn-glass" id="setup"><i data-i="sliders"></i><span>对局设置</span></button></div></div>
- <div class="hero-sign" aria-hidden="true"><span></span> KIYOSUMI</div></section>
+ <button type="button" class="hero-sign" id="heroProfile" aria-haspopup="dialog"></button>
+ <div class="hero-trim" aria-hidden="true"><i></i></div></section>
  <nav class="club-nav" aria-label="对局记录与工具">
   <button type="button" data-records="stats" id="openStats"><i data-i="stats"></i>个人战绩</button>
   <button type="button" data-records="yaku" id="openYaku"><i data-i="tiles"></i>役种图鉴</button>
@@ -32,6 +34,7 @@
 <footer class="l-shell foot"><span><i class="live-dot"></i> 四人立直麻将 · 单机</span><span>咲 -Saki- 同人游戏</span></footer>
 </div>
 <main id="game" class="hidden"></main>
+<div class="room-air table-air" aria-hidden="true"></div>
 <div id="table-announce" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="overlay" class="app-overlay" hidden><section class="app-sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1"><div class="sheet-heading"><h2 id="sheet-title"></h2><button id="sheet-close" class="sheet-x" aria-label="关闭"></button></div><div id="sheet-body"></div></section></div>
 <script>/*__JS__*/</script></body></html>

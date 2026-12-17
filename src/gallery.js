@@ -2,13 +2,17 @@
 (() => {
   const roster = new Map(CHARS.map(c => [c.id, c]));
   const icon = path => '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
-  document.getElementById('sheet-body').addEventListener('click', e => {
+  document.getElementById('sheet-body').addEventListener('click', openGallery);
+  document.getElementById('heroProfile').addEventListener('click', openGallery);
+  function openGallery(e) {
     const opener = e.target.closest('button[data-gallery]');
     if (!opener || document.getElementById('portraitGallery')) return;
     const selected = roster.get(opener.dataset.gallery);
     const team = opener.closest('#teamLineup');
     const list = team ? team.querySelectorAll('[data-gallery]') : document.querySelectorAll('#draftPool [data-pick]');
-    const roles = Array.from(list, button => roster.get(button.dataset.gallery || button.dataset.pick));
+    const roles = opener.id==='heroProfile'
+      ? Array.from(document.querySelectorAll('#cards [data-portrait]'), img=>roster.get(img.dataset.portrait))
+      : Array.from(list, button => roster.get(button.dataset.gallery || button.dataset.pick));
     if (!roles.includes(selected)) roles.unshift(selected);
     let index = roles.indexOf(selected);
     const dialog = document.createElement('dialog');
@@ -121,5 +125,5 @@
     show(0);
     document.body.appendChild(dialog);
     dialog.showModal();
-  });
+  }
 })();

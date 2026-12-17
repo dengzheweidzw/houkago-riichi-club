@@ -236,7 +236,7 @@
       else start(rec);
     }
   });
-  const targets='.hero-art,.seat-preview,.gallery-art,.m-spot,.m-skill-art,.m-result-portrait,.m-avatar,.skill-actor';
+  const targets='.hero-art,.draft-cover,.seat-preview,.gallery-art,.m-spot,.m-skill-art,.m-result-portrait,.m-avatar,.skill-actor';
   // Table updates replace the board DOM. Reattach the same painted layers when
   // the seat's portrait has not changed, so a discard cannot interrupt a blink.
   function reuseSeat(img,holder){
@@ -256,7 +256,7 @@
   function refresh(){
     const allowed=!document.hidden&&root.dataset.portraits==='live';
     const gallery=document.querySelector('#skillScene[open]')||document.querySelector('#portraitGallery[open]');
-    const scope=gallery||(!document.getElementById('overlay').hidden?null:
+    const scope=gallery||(!document.getElementById('overlay').hidden?document.querySelector('.is-draft #draftFooter'):
       document.getElementById('game').classList.contains('hidden')?document.getElementById('lobby'):
       document.querySelector('#game .m-dialog')||document.getElementById('game'));
     const wanted=new Set();
@@ -280,7 +280,7 @@
   const changes=new MutationObserver(list=>{
     for(const item of list){
       if(item.type==='attributes'||item.target===document.getElementById('game')||
-          item.target===document.getElementById('cards')||item.target.matches?.('.gallery-art')||
+          item.target.id==='draftFooter'||item.target===document.getElementById('cards')||item.target.matches?.('.gallery-art')||
           [...item.addedNodes,...item.removedNodes].some(n=>n.id==='portraitGallery'||n.id==='skillScene')){
         refresh();break;
       }

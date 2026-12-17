@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {Game, Rules, ROSTER, position} = require('./positions.cjs');
 
-const source=fs.readFileSync(path.join(__dirname, '..', 'src', 'records.js'), 'utf8');
+const source=fs.readFileSync(path.join(__dirname, '..', 'src', 'rooms.js'), 'utf8')+'\n'+fs.readFileSync(path.join(__dirname, '..', 'src', 'records.js'), 'utf8');
 const slots = new Map();
 const key = name => 'saki.after.school.'+name;
 const records = () => JSON.parse(slots.get(key('records.v2')));
@@ -27,7 +27,7 @@ const document = {getElementById:node, createElement:node, body:{appendChild(){}
 const app = {
   showSheet(){},
   validSave:s=>s.version===1 && s.players.length===4,
-  preferences:{lineup:['saki','nodoka','yuuki','koromo'], mode:'east', skills:true},
+  preferences:{lineup:['saki','nodoka','yuuki','koromo'], mode:'east', skills:true, room:'snow', roomMode:'clock'},
   startSeeded(options){replay=options;}
 };
 const instantiate=()=>vm.runInNewContext(source+';Records', {
@@ -132,6 +132,8 @@ async function run(){
     b=>b.records.collection[name].first.role='unknown',
     b=>b.preferences.lineup[1]=b.preferences.lineup[0],
     b=>b.preferences.voiceLanguage='auto',
+    b=>b.preferences.room='invalid',
+    b=>b.preferences.roomMode='invalid',
     b=>b.constructor={},
   ]){
     const bad=structuredClone(backup);

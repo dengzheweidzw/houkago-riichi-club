@@ -1,0 +1,94 @@
+/* Porcelain faces, amber backing and a recessed navy playing shelf. */
+#game .m-rack {
+  border-color:#ae9071 #765b4c #594336;
+  border-top-color:color-mix(in srgb,var(--room-glint,#ffe9cf) 58%,#765b4c);
+  border-radius:10px;
+  background:
+    radial-gradient(ellipse at 12% 0%,#67799342,transparent 57%),
+    linear-gradient(125deg,#24344a,#19273b 68%,#222738);
+  box-shadow:inset 0 1px #fff1d336,inset 0 -2px #07102377,0 3px #201820,0 5px 11px #08091088;
+}
+#game .m-rack.m-rack-reacting {border-color:#ffbcd3}
+#game .m-rack .m-hand {
+  border-radius:7px;
+  border-bottom-color:#b9925f;
+  background:
+    linear-gradient(#101a28,#192735 19%,#152131 90%,#0b101c) top / 100% calc(100% - 4px) no-repeat,
+    var(--wood-grain,none) center bottom / 240px 29px,
+    linear-gradient(90deg,#4d3029,#a7774f 21%,#684434 48%,#865634 75%,#422827);
+  box-shadow:inset 0 3px 5px #030715aa,inset 0 -1px #221517bf,0 1px #0c0f19,0 3px 5px #05112660;
+}
+#game .m-handtile {
+  --edge:#d78a31;
+  --foot:#82502d;
+  --bevel:inset 1px 1px 1px #fff,inset -1px -2px 2px #b6a18580;
+  --depth:0 1px #d9c7a7,0 2px #b6a48e,0 3px var(--edge),0 4px var(--foot);
+  border-color:#fffffa #dad0ba #eae1ca #f7f0df;
+  border-radius:clamp(4px,.55vw,7px);
+  background:
+    linear-gradient(141deg,#fff9 7%,transparent 32% 63%,#fff3 64%,transparent 88%),
+    linear-gradient(114deg,#f6efdc,#fffdf5 25%,#fffdf5 62%,#eee5ce);
+  box-shadow:var(--bevel),var(--depth),1px 6px 3px #050813ba;
+}
+#game .m-handtile.m-drawn {
+  --edge:#71ccb0;
+  --foot:#2e8679;
+  border-top-color:#98ead7;
+}
+#game .m-rack .m-draw-mark {
+  top:-9px;
+  padding:0 2px;
+  white-space:nowrap;
+  background:linear-gradient(#c1f6e3,#7ad9bf);
+  border-color:#e4fff7;
+  box-shadow:0 1px 1px #043c428c;
+}
+#game .m-handtile.m-selected {
+  --edge:#ffb8bc;
+  --foot:#c24c75;
+  border-color:#fff7dd;
+  outline:2px solid #ff99af;
+  outline-offset:0;
+  box-shadow:var(--bevel),var(--depth),0 0 10px #ff98aa99,0 7px 4px #000a;
+}
+#game .m-handtile.m-kuikae {border-color:#a67a87}
+@media (hover:hover) and (pointer:fine) {
+  #game .m-handtile:enabled:not(.m-selected):hover {filter:brightness(1.025);transform:translateY(-2px)}
+}
+@media (min-width:671px) and (min-height:501px) {
+  #game .m-handtile.m-selected {transform:translateY(-6px)}
+}
+#game .m-rack .m-hand>.m-melds {--meld-width:clamp(18px,2.1vw,26px)}
+@media (max-width:670px), (max-height:500px) and (orientation:landscape) {
+  #game .m-handtile {--depth:0 1px #b6a48e,0 2px var(--edge),0 3px var(--foot)}
+  #game .m-rack .m-draw-mark {font-size:9px}
+  /* Leave room for the draw badge between rows throughout each turn. */
+  #game .m-rack .m-hand:has(.m-handtile:nth-child(8)) {row-gap:11px}
+  #game .m-rack .m-hand>.m-melds {--meld-width:clamp(15px,5.6vw,21px)}
+  /* One or two open groups fit beside the second row of a seven-column hand. */
+  #game .m-hand>.m-melds:has(.m-meld:only-child) {grid-column:5/-1}
+  #game .m-hand>.m-melds:has(.m-meld:nth-child(2):last-child) {grid-column:2/-1}
+}
+@media (min-width:600px) and (max-height:500px) and (orientation:landscape) {
+  #game .m-rack .m-hand>.m-melds {--meld-width:clamp(15px,2.45vw,21px)}
+}
+#game .m-small:not(.m-standing,.m-back) {
+  background:linear-gradient(122deg,#fffff9 18%,#fffaee 70%,#e4d9bf);
+  border-color:#fffef8 #e6dbca #d2c3ac #fff9ea;
+  border-radius:12%;
+}
+#game .m-discard .m-small,#game .m-meld .m-small {
+  box-shadow:0 1px #bda888,0 2px #6b4a2a,1px 3px 2px #04172370;
+}
+/* Sideways claims rotate their own axes; keep the light source above the table. */
+#game .m-sideways .m-small,#game .m-meld-layer .m-small {
+  box-shadow:1px 0 #bda888,2px 0 #6b4a2a,3px -1px 2px #04172370;
+}
+#game .m-table .m-concealed i,#game .m-unturned,#game .m-back {
+  background:linear-gradient(133deg,#ffe49b,#eda53e 45%,#c86a25);
+  border-color:#fff3d2 #cd863d #f6e4bd #ffcf76;
+  box-shadow:0 1px #997351,1px 2px 1px #06182496;
+}
+#game .m-unturned,#game .m-back {
+  box-shadow:inset 0 0 0 1px #a7582575,inset 1px 1px 1px #fff4c2,0 1px #8b6550,1px 2px 1px #071a2388;
+}

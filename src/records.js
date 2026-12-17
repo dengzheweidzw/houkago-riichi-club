@@ -287,6 +287,8 @@ const Records = (() => {
     }
     return (o.lineup==null || lineup(o.lineup)) && (o.characters==null || lineup(o.characters)) &&
       [o.randomStart,o.sfx,o.skills,o.motion,o.portraits,o.haptics,o.voice,o.cutins].every(optionalBool) &&
+      (o.room==null || Rooms.valid(o.room)) &&
+      (o.roomMode==null || ['fixed','clock','random'].includes(o.roomMode)) &&
       (o.voiceLanguage==null || ['zh','ja'].includes(o.voiceLanguage)) &&
       (o.mode==null || typeof o.mode==='string' && Object.hasOwn(modes,o.mode)) &&
       (o.seed==null || typeof o.seed==='string' && o.seed.length<=64) &&
