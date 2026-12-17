@@ -224,6 +224,7 @@ const Table = (() => {
   function skillInfo(){
     const c=char(state.players[0].character);
     return dialog('<div class="m-modalhead"><h2>'+esc(c.skill)+'</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
+      '<div class="m-skill-art">'+characterPortrait(c)+'</div>'+
       '<p class="m-kicker">'+esc(c.name)+' · '+esc(c.school)+'</p><p class="m-skill-desc">'+esc(c.desc)+'</p>'+
       '<p class="m-skill-state">'+icon('skill',16)+' '+esc(skillText())+'</p>'+passiveInfo(c),'m-skill-info-sheet');
   }

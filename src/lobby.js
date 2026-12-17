@@ -1,17 +1,17 @@
 const CHARS=ROSTER.map(c=>({...c}));
 const embeddedArt=/*__ART__*/;
+const heroScene={id:'hero'};
 function portraitURL(encoded){
  try {const raw=atob(encoded), bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));return URL.createObjectURL(new Blob([bytes],{type:'image/webp'}))}
  catch{return 'data:image/webp;base64,'+encoded}
 }
 if(embeddedArt){
  CHARS.forEach(c=>{c.img=portraitURL(embeddedArt[c.id])});
- for(const scene of ['hero','clubroom']){
-  document.documentElement.style.setProperty('--'+scene,'url("'+portraitURL(embeddedArt[scene])+'")');
- }
+ heroScene.img=portraitURL(embeddedArt.hero);
+ document.documentElement.style.setProperty('--clubroom','url("'+portraitURL(embeddedArt.clubroom)+'")');
 }
 function characterPortrait(c, imageClass=''){
- const attributes=' class="'+imageClass+'" alt="" draggable="false"';
+ const attributes=' data-portrait="'+c.id+'" class="'+imageClass+'" alt="" draggable="false"';
  if(!window.onlineArt)return '<img'+attributes+' src="'+c.img+'">';
  const asset='assets/'+c.id;
  return '<picture class="character-art"><source type="image/avif" srcset="'+asset+'.avif"><img'+attributes+' src="'+asset+'-mini.webp"></picture>';
@@ -93,7 +93,8 @@ const app=(()=>{
   teams:validTeams(storedPrefs.teams)?storedPrefs.teams:defaultSchools.map(defaultTeam),
   skillMode,skills:skillMode!=='standard',difficulty:difficultyFor(storedPrefs),seed:cleanSeed(storedPrefs.seed),
   randomStart:storedPrefs.randomStart!==false,sfx:storedPrefs.sfx===true,
-  haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false
+  haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false,
+  portraits:storedPrefs.portraits ?? (storedPrefs.motion!==false)
  };
  const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
  const motionEnabled=()=>cfg.motion&&!reducedMotion?.matches;
@@ -119,6 +120,7 @@ const app=(()=>{
  }
  function syncMotion(){
   document.documentElement.dataset.motion=motionEnabled()?'full':'reduced';
+  document.documentElement.dataset.portraits=cfg.portraits&&!reducedMotion?.matches?'live':'still';
   if(sheetType==='settings'||sheetType==='feedback')refreshSwitches();
  }
  syncMotion();
@@ -329,7 +331,8 @@ const app=(()=>{
   const pendingNote=occupied<0?'将由'+c.name+'替换'+lookup(cfg.lineup[editSeat]).name:
    c.name+'在'+seatNames[occupied]+'席，确认后与'+lookup(cfg.lineup[editSeat]).name+'换位';
   const detail=cfg.skills?c.desc+(cfg.skillMode==='super'?passiveDescription(c):''):'标准模式下四家均不使用技能。';
-  $('draftFooter').innerHTML='<div class="draft-intel" aria-live="polite"><span class="draft-emblem" style="--accent:'+c.color+'">'+icon(c.icon)+'</span><div><small>'+(pending?'预览':'已入座')+' · '+c.school+' · '+c.playstyle+'</small><strong id="draftSkillName">'+c.name+' <i>/</i> '+c.skill+'</strong><p id="draftSkillDesc">'+detail+'</p></div></div>'+
+  const artwork='<button type="button" class="draft-emblem" style="--accent:'+c.color+'" data-gallery="'+c.id+'" aria-haspopup="dialog" aria-label="查看'+c.name+'立绘">'+icon(c.icon)+'立绘</button>';
+  $('draftFooter').innerHTML='<div class="draft-intel" aria-live="polite">'+artwork+'<div><small>'+(pending?'预览':'已入座')+' · '+c.school+' · '+c.playstyle+'</small><strong id="draftSkillName">'+c.name+' <i>/</i> '+c.skill+'</strong><p id="draftSkillDesc">'+detail+'</p></div></div>'+
    '<div class="draft-ready"><span role="status">'+(pending?pendingNote:message || (saved?'开新局会替换已保存的牌局。':'四席已就绪'))+'</span><div class="draft-actions">'+
    (pending?'<button id="keepPick">保留原人选</button><button id="assignPick">'+confirmLabel+'</button>':'')+
    '<button id="deal" class="btn-gold"'+(pending?' disabled':'')+'>'+icon('play')+(saved?'开始新对局':'开始对局')+'</button></div></div>';
@@ -385,7 +388,8 @@ const app=(()=>{
    const info=cfg.skills?'<details><summary>'+c.name+'<small>'+c.skill+'</small></summary><p>'+c.desc+(cfg.skillMode==='super'?passiveDescription(c):'')+'</p></details>':'<strong>'+c.name+'</strong>';
    const move=(amount,iconName,label)=>'<button data-team-move="'+amount+'" data-role="'+i+'" aria-label="'+label+c.name+'"'+
     (i+amount<0||i+amount>=roles.length?' disabled':'')+'>'+icon(iconName)+'</button>';
-   return '<li><span>'+roles[i]+'</span>'+image+info+move(-1,'up','上移')+move(1,'down','下移')+'</li>';
+   const artwork='<button type="button" data-gallery="'+id+'" aria-haspopup="dialog" aria-label="查看'+c.name+'立绘">'+image+'</button>';
+   return '<li><span>'+roles[i]+'</span>'+artwork+info+move(-1,'up','上移')+move(1,'down','下移')+'</li>';
   }).join('');
   $('deal').disabled=!validTeams(cfg.teams);
   if(focusSelector)$('sheet-body').querySelector(focusSelector)?.focus({preventScroll:true});
@@ -428,7 +432,7 @@ const app=(()=>{
   $('keepGame').onclick=()=>challenge?closeSheet():openDraft(editSeat);
   $('newGame').onclick=()=>start(options);
  }
- const settingLabels={randomStart:'随机起家',sfx:'牌桌音效',motion:'牌桌动效',haptics:'操作震动'};
+ const settingLabels={randomStart:'随机起家',sfx:'牌桌音效',motion:'牌桌动效',portraits:'动态立绘',haptics:'操作震动'};
  function settingRow(key){
   const label=settingLabels[key];
   return '<div class="option-row"><div><strong>'+label+'</strong><small id="pref-note-'+key+'"></small></div><button type="button" class="switch" role="switch" aria-label="'+label+'" aria-describedby="pref-note-'+key+'" data-switch="'+key+'"><span></span></button></div>';
@@ -437,18 +441,19 @@ const app=(()=>{
   const descriptions={
    randomStart:cfg.randomStart?'首局随机决定庄家。':'首局由你坐庄。',
    sfx:'触牌、舍牌和技能提示音。',
+   portraits:reducedMotion?.matches?'系统已启用减弱动态效果，立绘保持静止。':'大厅、角色大图和牌桌上的呼吸与眨眼。关闭可节省电量。',
    motion:reducedMotion?.matches?'系统已启用减弱动态效果，直接显示出牌结果和静态提示。':'显示四家出牌的手部动作、鸣牌动效和技能演出。关闭后直接显示结果。',
    haptics:canVibrate()?'选牌轻振，出牌、鸣牌与和牌各有节奏。':'当前浏览器未提供震动，牌桌保留视觉提示。'
   };
   for(const button of $('sheet-body').querySelectorAll('[data-switch]')){
    const key=button.dataset.switch;
-   button.disabled=(key==='haptics'&&!canVibrate())||(key==='motion'&&!!reducedMotion?.matches);
+   button.disabled=(key==='haptics'&&!canVibrate())||(['motion','portraits'].includes(key)&&!!reducedMotion?.matches);
    button.setAttribute('aria-checked',String(!button.disabled&&cfg[key]));
    $('pref-note-'+key).textContent=descriptions[key];
   }
  }
  function showFeedback(opener){
-  showSheet('牌桌反馈',settingRow('motion')+settingRow('haptics')+settingRow('sfx')+'<button class="btn-gold sheet-cta" id="backToPause">返回暂停菜单</button>','feedback',opener);
+  showSheet('牌桌反馈',settingRow('portraits')+settingRow('motion')+settingRow('haptics')+settingRow('sfx')+'<button class="btn-gold sheet-cta" id="backToPause">返回暂停菜单</button>','feedback',opener);
   refreshSwitches();
   $('backToPause').onclick=closeSheet;
  }
@@ -486,7 +491,7 @@ const app=(()=>{
    choiceGroups.slice(1).map(choicesRow).join('')+
    '<div class="seed-row"><label for="seed">牌山种子</label><input id="seed" type="text" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="seed-tip" placeholder="留空随机"><button type="button" id="clearSeed">清空</button></div>'+
    '<p class="sheet-note" id="seed-tip">同规则、同种子可重现起始牌山。后续摸牌受出牌和鸣牌等选择影响。</p>'+
-   '<details class="feedback-settings"><summary>音效、动效与震动</summary>'+settingRow('sfx')+settingRow('motion')+settingRow('haptics')+'</details>'+
+   '<details class="feedback-settings"><summary>动态立绘、音效与震动</summary>'+settingRow('portraits')+settingRow('sfx')+settingRow('motion')+settingRow('haptics')+'</details>'+
    '<div class="lineup-actions"><span>'+(saved?'仅对新局生效，存档保留至开局。':'设置自动保存')+'</span><button class="btn-gold" id="applySetup"></button></div>','settings',opener);
   const seedInput=$('seed');
   seedInput.value=cfg.seed;
@@ -608,7 +613,7 @@ const app=(()=>{
   if((sheetType==='settings'||sheetType==='feedback')&&b.dataset.switch&&!b.disabled){
    const key=b.dataset.switch;cfg[key]=!cfg[key];remember();
    if(key==='haptics'){if(cfg.haptics)feedback('selection');else stopVibration()}
-   if(key==='motion')syncMotion();else refreshSwitches();
+   if(key==='motion'||key==='portraits')syncMotion();else refreshSwitches();
    if(key==='sfx')paintSound();
    sound();
   }
@@ -645,6 +650,7 @@ const app=(()=>{
   button.onclick=()=>{sound();Records.open(button.dataset.records,button)};
  }
  $('toggleSound').onclick=()=>{cfg.sfx=!cfg.sfx;remember();paintSound();sound()};
+ document.querySelector('.hero-art').innerHTML=characterPortrait(heroScene);
  summary();
  return {goLobby,saveGame,clearSave,sound,feedback,showFeedback,showRules,showSheet,closeSheet,
   startSeeded:options=>requestStart(options,true),validSave:valid,

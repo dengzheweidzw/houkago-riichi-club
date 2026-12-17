@@ -14,11 +14,12 @@ ASSETS = ROOT / 'assets'
 STYLES = (
     'lobby.css', 'table.css', 'anime-room.css', 'anime-board.css',
     'fx.css', 'meld.css', 'skills-state.css', 'waits.css',
-    'records.css', 'table-v2.css', 'lobby-v2.css',
+    'records.css', 'table-v2.css', 'lobby-v2.css', 'gallery.css', 'portraits.css',
 )
 SCRIPTS = (
     'cast.js', 'rules.js', 'tiles.js', 'tactical.js',
     'game.js', 'fx.js', 'records.js', 'table.js', 'lobby.js',
+    'gallery.js', 'portrait-rigs.js', 'portraits.js',
 )
 HAND_IMAGES = ('discard-hand.webp', 'discard-release.webp')
 IMAGE_SUFFIXES = ('.avif', '-mini.webp')

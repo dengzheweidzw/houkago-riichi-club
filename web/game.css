@@ -2128,14 +2128,172 @@ body:has(#overlay:not([hidden])) {overflow:hidden}
  .lineup-actions {position:static}
 }
 
+button.draft-emblem[data-gallery] {
+  width: 44px; height: 48px; padding: 4px 0; font-size: 11px; font-weight: 700;
+  gap: 1px; background: #493749; line-height: 1.15;
+}
+button.draft-emblem[data-gallery]:hover {background: #66455d}
+#teamLineup button[data-gallery] {
+  position:relative; width:100%; aspect-ratio:1; min-height:0; overflow:hidden;
+  border:1px solid #ffffff38;
+}
+#teamLineup [data-gallery] img {
+  display:block; width:100%; height:100%; object-fit:cover; object-position:50% 25%;
+}
+#teamLineup [data-gallery]::after {
+  content:'↗'; position:absolute; right:0; bottom:0; width:15px; line-height:15px;
+  border-top-left-radius:4px; color:white; background:#18101bbf; font-size:11px;
+}
+#portraitGallery {
+  color:#fff9f5; padding:0; width:min(804px, 100vw - 24px, 100vh + 266px);
+  max-width:none; max-height:calc(100vh - 24px); border:1px solid #8b687b;
+  background:#251d2a; border-radius:15px; box-shadow:0 24px 85px #08040d99;
+  overflow:auto; overscroll-behavior:contain;
+}
+#portraitGallery::backdrop {background:#0c0813df}
+body:has(#portraitGallery[open]) .draft-scroller {scrollbar-width:none}
+body:has(#portraitGallery[open]) .draft-scroller::-webkit-scrollbar {display:none}
+.gallery-layout {
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr) 300px;
+  max-height:calc(100vh - 26px); background:linear-gradient(140deg,#513747,#291f30 73%);
+}
+.gallery-art {
+  position:relative; width:100%; aspect-ratio:1; overflow:hidden; align-self:center;
+  background:#211622; touch-action:pan-y pinch-zoom; user-select:none;
+}
+.gallery-art[data-status]::before {
+  content:attr(data-status); position:absolute; inset:0; display:grid; place-items:center;
+  padding:12px; color:#e5cedc; font-size:12px;
+}
+.gallery-art img {position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+.gallery-art[role=button] {cursor:pointer}
+.gallery-art:focus-visible {outline:2px solid #ffdf9f;outline-offset:-3px}
+.gallery-art[role=button]::after {
+  content:'轻触互动';position:absolute;bottom:12px;left:12px;
+  padding:4px 9px;color:#fff8ed;background:#25162dcc;border:1px solid #ffffff42;
+  font-size:11px;letter-spacing:.07em;border-radius:12px;pointer-events:none;
+}
+.gallery-side {display:flex; flex-direction:column; min-height:0; min-width:0; max-height:calc(100vh - 26px); overflow:hidden}
+.gallery-copy {
+  overflow:auto; padding:28px 20px 18px; margin:auto 0; scrollbar-width:thin;
+  scrollbar-color:#8e697d transparent; overscroll-behavior:contain;
+}
+.gallery-copy:focus-visible {outline:2px solid var(--gallery-accent); outline-offset:-4px}
+.gallery-school {font-size:12px; color:#e2cddc; padding-right:26px}
+#galleryName {margin:5px 0 0; letter-spacing:.04em; font-size:25px; line-height:1.25}
+.gallery-copy h3 {
+  font-size:14px; line-height:1.2; margin:19px 0 7px; color:var(--gallery-accent);
+  padding-left:8px; border-left:3px solid currentColor;
+}
+.gallery-copy p {margin:0; font-size:13px; line-height:1.65; color:#f0e4ed}
+#portraitGallery button {
+  display:flex; align-items:center; justify-content:center; gap:4px;
+  min-height:40px; padding:0 8px; color:#fff6ef; background:#49384d;
+  border:1px solid #71576e; border-radius:8px; font-size:13px; font-weight:650;
+}
+#portraitGallery button:hover {background:#66465b; border-color:var(--gallery-accent)}
+#portraitGallery button:focus-visible {outline-offset:1px}
+#portraitGallery .gallery-close {
+  position:absolute; top:9px; right:9px; width:40px; z-index:2;
+  border-radius:50%; background:#1c111fd9; border-color:#ffefef5c;
+}
+#portraitGallery nav {
+  display:flex; flex:none; gap:6px; align-items:center; justify-content:space-between;
+  padding:13px 15px; border-top:1px solid #ffffff1a;
+}
+.gallery-count {font-size:12px; color:#e5cedc; font-variant-numeric:tabular-nums}
+@media (max-width:650px), (max-height:500px) {
+  #portraitGallery {width:min(100vw - 24px, 100vh + 236px)}
+  button.draft-emblem[data-gallery] {width:36px; height:41px; font-size:10px; padding:3px 0}
+  .gallery-layout {grid-template-columns:minmax(0,1fr) 266px}
+  .gallery-copy {padding:15px 13px}
+  .gallery-school {padding-right:40px; font-size:11px}
+  .gallery-copy h3 {margin:11px 0 5px; font-size:13px}
+  #galleryName {font-size:20px}
+  .gallery-copy p {font-size:12px; line-height:1.5}
+  #portraitGallery nav {padding:8px 11px}
+}
+@media (max-width:539px) and (orientation:landscape) {
+  .gallery-layout {grid-template-columns:minmax(0,1fr) 220px}
+  #portraitGallery {width:min(100vw - 12px, 100vh + 190px)}
+  #portraitGallery nav {padding:6px 7px}
+  #portraitGallery nav button {padding:0 4px; font-size:12px; gap:0}
+  .gallery-school {font-size:10px}
+}
+@media (max-width:399px), (max-width:639px) and (orientation:portrait) {
+  #portraitGallery {width:min(100vw - 20px, max(264px, 61vh)); max-height:calc(100vh - 16px)}
+  .gallery-layout {
+    display:flex; flex-direction:column;
+    max-height:calc(100vh - 18px); max-height:calc(100dvh - 18px);
+  }
+  .gallery-art {flex:none}
+  .gallery-side {min-height:145px; flex:1 1 270px}
+  .gallery-school {padding:0}
+  .gallery-copy {padding:12px 15px}
+  .gallery-side #galleryName {font-size:20px}
+}
+
+/* Leave the source picture in place for initial paint, loading failures and reduced motion. */
+.hero-art {overflow:hidden;background-image:none}
+.hero-art img,.m-skill-art img {display:block;width:100%;height:100%;object-fit:cover}
+.hero-art img {object-position:50% 47%}
+@media (max-width:600px){.hero-art img {object-position:72% 50%}}
+.m-skill-art {position:relative;overflow:hidden;width:100%;height:clamp(110px,24svh,220px);border-radius:8px;margin:12px 0}
+.m-skill-art img {object-position:50% 28%}
+#game .m-avatar {position:relative}
+.portrait-stage,.portrait-space,.portrait-breath,.portrait-head,.portrait-stage canvas {
+  position:absolute;display:block;pointer-events:none;user-select:none;max-width:none;
+}
+.portrait-stage {inset:0;isolation:isolate;overflow:hidden;contain:strict}
+.pick .portrait-stage {z-index:-3;transition:transform .25s ease}
+.pick:hover .portrait-stage {transform:scale(1.035)}
+.m-spot .portrait-stage {z-index:-2;left:auto;right:0;width:84%}
+.portrait-breath,.portrait-body {inset:0;width:100%;height:100%}
+.portrait-breath {
+  transform-origin:var(--chest-x,50%) 89%;
+  animation:portrait-respire var(--cycle) var(--offset) cubic-bezier(.45,0,.42,1) infinite;
+}
+.portrait-head {transform-origin:var(--neck-x,50%) 91%;
+  animation:portrait-nod var(--cycle) calc(var(--offset) + .17s) ease-in-out infinite}
+.portrait-head-layer {width:100%;height:100%;left:0;top:0;
+  -webkit-mask-image:linear-gradient(#000 0% 74%,transparent 100%);mask-image:linear-gradient(#000 0% 74%,transparent 100%)}
+.portrait-strands {inset:0;width:100%;height:100%;transform-origin:65% 18%;animation:portrait-breeze 3.7s ease-in-out infinite}
+@keyframes portrait-respire {
+  0%,100% {transform:perspective(920px) translate3d(0,0,0) rotateX(0deg) rotateY(0deg)}
+  42% {transform:perspective(920px) translate3d(var(--drift),-.52%,2px) rotateX(.54deg) rotateY(var(--turn))}
+}
+@keyframes portrait-nod {
+  0%,100% {transform:rotate(0deg)}
+  45% {transform:translateY(.17%) rotate(var(--incline))}
+  77% {transform:translateY(-.14%) rotate(calc(var(--incline)*-.34))}
+}
+@keyframes portrait-breeze {
+  0%,100% {transform:rotate(0)}
+  42% {transform:rotate(.51deg)}
+  68% {transform:rotate(-.16deg)}
+}
+.hero-art .portrait-petal {
+  position:absolute;top:-7%;left:var(--origin);width:clamp(6px,.83vw,12px);
+  aspect-ratio:1.55;border-radius:88% 20% 68% 20%;
+  background:linear-gradient(147deg,#fff5ee 4%,#ffb6c6 67%,#de788c 100%);
+  animation:petal-descent var(--flight) var(--delay) linear infinite;
+}
+@keyframes petal-descent {
+  0% {transform:translate3d(0,0,0) rotate(28deg) rotateY(0deg);opacity:0}
+  10%,70% {opacity:.81}
+  30% {transform:translate3d(-33px,96px,0) rotate(-24deg) rotateY(140deg)}
+  69% {transform:translate3d(-85px,229px,0) rotate(-146deg) rotateY(294deg)}
+  100% {transform:translate3d(-107px,385px,0) rotate(-201deg) rotateY(488deg);opacity:0}
+}
+[data-portraits=still] .portrait-stage {display:none}
+@media (prefers-reduced-motion:reduce){.portrait-stage {display:none}}
+
 /* Scene variables are used only by the visible lobby or game board. */
 :root {
-  --hero: url('../assets/hero-mini.webp');
   --clubroom: url('../assets/clubroom-mini.webp');
 }
 @supports (background-image: image-set(url('') type('image/avif'))) {
   :root {
-    --hero: image-set(url('../assets/hero.avif') type('image/avif'), url('../assets/hero-mini.webp') type('image/webp'));
     --clubroom: image-set(url('../assets/clubroom.avif') type('image/avif'), url('../assets/clubroom-mini.webp') type('image/webp'));
   }
 }
