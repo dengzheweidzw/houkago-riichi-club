@@ -22,9 +22,13 @@ assert.doesNotMatch(offline, /<script\b[^>]*\bsrc=|<link\b[^>]*rel="stylesheet"/
 const roster = vm.runInNewContext(read('src/cast.js') + '; ROSTER.map(character => character.id)');
 const names = [...roster, 'hero', 'clubroom'];
 const webScript = read('web/game.js');
-const voices = roster.map(id => fs.readFileSync(path.join(root, 'assets/voice', id + '.mp3')).toString('base64'));
-assert.equal(new Set(voices).size, roster.length);
-for (const voice of voices) assert.ok(voice && !webScript.includes(voice));
+const voices = ['voice', 'voice-ja'].flatMap(folder => roster.map(id => {
+  const key = folder + '/' + id;
+  const data = fs.readFileSync(path.join(root, 'assets', key + '.mp3')).toString('base64');
+  assert.ok(data && !webScript.includes(data), key);
+  return {key, data};
+}));
+assert.equal(new Set(voices.map(v => v.data)).size, 2 * roster.length);
 const [, bootstrap] = offline.match(/<script>([\s\S]*?)<\/script>/);
 for (const [event, mime, suffix] of [
   ['onload', 'image/avif', '.avif'],
@@ -46,7 +50,9 @@ for (const [event, mime, suffix] of [
   probe[event]();
   assert.equal(window.gameImageType, mime);
   assert.ok(gameScript && new vm.Script(gameScript));
-  voices.forEach((voice, i) => assert.ok(gameScript.includes(voice), 'Missing offline voice for ' + roster[i]));
+  for (const {key, data} of voices) {
+    assert.ok(gameScript.includes(JSON.stringify(key) + ':' + JSON.stringify(data)), 'Missing offline voice for ' + key);
+  }
   for (const name of names) {
     const image = fs.readFileSync(path.join(root, 'assets', name + suffix));
     assert.deepEqual(Buffer.from(window.gameArt[name], 'base64'), image, name);

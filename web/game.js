@@ -2589,6 +2589,7 @@ const Records = (() => {
     }
     return (o.lineup==null || lineup(o.lineup)) && (o.characters==null || lineup(o.characters)) &&
       [o.randomStart,o.sfx,o.skills,o.motion,o.portraits,o.haptics,o.voice,o.cutins].every(optionalBool) &&
+      (o.voiceLanguage==null || ['zh','ja'].includes(o.voiceLanguage)) &&
       (o.mode==null || typeof o.mode==='string' && Object.hasOwn(modes,o.mode)) &&
       (o.seed==null || typeof o.seed==='string' && o.seed.length<=64) &&
       (o.skillMode==null || ['standard','classic','super'].includes(o.skillMode)) &&
@@ -3743,7 +3744,8 @@ const app=(()=>{
   randomStart:storedPrefs.randomStart!==false,sfx:storedPrefs.sfx===true,
   haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false,
   portraits:storedPrefs.portraits ?? (storedPrefs.motion!==false),
-  cutins:storedPrefs.cutins!==false,voice:storedPrefs.voice!==false
+  cutins:storedPrefs.cutins!==false,voice:storedPrefs.voice!==false,
+  voiceLanguage:storedPrefs.voiceLanguage==='ja'?'ja':'zh'
  };
  const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
  const motionEnabled=()=>cfg.motion&&!reducedMotion?.matches;
@@ -3888,6 +3890,7 @@ const app=(()=>{
  window.visualViewport?.addEventListener('resize',fitSheetViewport);
  window.visualViewport?.addEventListener('scroll',fitSheetViewport);
  function showSheet(title,body,type,opener){
+  if(sheetType==='settings'||sheetType==='feedback')SkillAudio.stop();
   stopDraftObserver();
   if($('overlay').hidden)focusReturn=opener||document.activeElement;
   const sheet=document.querySelector('.app-sheet');
@@ -3899,6 +3902,7 @@ const app=(()=>{
   $('overlay').hidden=false;fitSheetViewport();sheet.scrollTop=0;sheet.focus({preventScroll:true});
  }
  function closeSheet(){
+  if(sheetType==='settings'||sheetType==='feedback')SkillAudio.stop();
   stopDraftObserver();
   $('overlay').hidden=true;sheetType='';fitSheetViewport();$('game').inert=false;$('lobby').inert=false;
   let opener=focusReturn;
@@ -4097,11 +4101,45 @@ const app=(()=>{
   const label=settingLabels[key];
   return '<div class="option-row"><div><strong>'+label+'</strong><small id="pref-note-'+key+'"></small></div><button type="button" class="switch" role="switch" aria-label="'+label+'" aria-describedby="pref-note-'+key+'" data-switch="'+key+'"><span></span></button></div>';
  }
+ const voiceLabels={zh:'中文',ja:'日语'};
+ function voiceButtons(){
+  return '<div class="voice-languages" role="group" aria-label="配音语言">'+
+   Object.entries(voiceLabels).map(([code,label])=>'<button type="button" data-voice-lang="'+code+
+    '" aria-pressed="'+(code===cfg.voiceLanguage)+'">'+label+'</button>').join('')+'</div>';
+ }
+ function selectVoice(code,scope){
+  if(!Object.hasOwn(voiceLabels,code)||code===cfg.voiceLanguage)return;
+  SkillAudio.stop();
+  cfg.voiceLanguage=code;remember();
+  for(const button of scope.querySelectorAll('[data-voice-lang]')){
+   button.setAttribute('aria-pressed',String(button.dataset.voiceLang===code));
+  }
+  sound();
+ }
+ const voiceSeats=()=>sheetType==='feedback'&&saved?saved.players.map(p=>p.character):activeLineup();
+ function sampleStatus(status='idle'){
+  const button=$('voiceSample');
+  if(!button)return;
+  const active=status==='loading'||status==='playing';
+  button.disabled=!cfg.sfx||!cfg.voice;
+  button.textContent=active?'停止':status==='error'?'重试':'试听';
+  button.dataset.status=status;
+  const name=lookup(voiceSeats()[0]).name;
+  $('voiceHint').textContent=!cfg.sfx?'开启游戏声音后可试听':!cfg.voice?'开启技能语音后可试听':
+    status==='loading'?'正在加载语音…':status==='error'?'语音未加载，请重试':
+    status==='playing'?name+' · '+voiceLabels[cfg.voiceLanguage]:name+' · 中文字幕';
+ }
+ function syncVoice(){
+  if(!cfg.sfx||!cfg.voice)SkillAudio.stop();
+  else if(sheetType==='feedback')SkillAudio.prepare(voiceSeats());
+  sampleStatus();
+  if($('voiceSummary'))$('voiceSummary').textContent=voiceLabels[cfg.voiceLanguage]+'配音';
+ }
  function refreshSwitches(){
   const descriptions={
    randomStart:cfg.randomStart?'首局随机决定庄家。':'首局由你坐庄。',
    sfx:'控制牌桌声音、技能音效与语音。',
-   voice:cfg.sfx?'播放中文合成语音。关闭后保留字幕和技能音效。':'开启游戏声音后可播放中文合成语音。',
+   voice:cfg.sfx?'关闭后保留字幕和技能音效。':'开启游戏声音后可播放配音。',
    cutins:motionEnabled()?'点击画面可跳过。关闭后改为牌桌横幅。':'开启牌桌动效后可播放全屏演出。',
    portraits:reducedMotion?.matches?'系统已启用减弱动态效果，立绘保持静止。':'大厅、角色大图和牌桌上的呼吸与眨眼。关闭可节省电量。',
    motion:reducedMotion?.matches?'系统已启用减弱动态效果，直接显示出牌结果和静态提示。':'显示四家出牌的手部动作、鸣牌动效和技能演出。关闭后直接显示结果。',
@@ -4115,10 +4153,14 @@ const app=(()=>{
    $('pref-note-'+key).textContent=descriptions[key];
   }
  }
- const feedbackRows=()=>['sfx','voice','motion','cutins','portraits','haptics'].map(settingRow).join('');
+ const feedbackRows=()=>settingRow('sfx')+settingRow('voice')+
+  '<div class="option-row voice-setting"><div><strong>配音语言</strong><small id="voiceHint" aria-live="polite"></small></div>'+
+  '<div class="voice-controls">'+voiceButtons()+
+  '<button type="button" id="voiceSample" aria-describedby="voiceHint">试听</button></div></div>'+
+  ['motion','cutins','portraits','haptics'].map(settingRow).join('');
  function showFeedback(opener){
   showSheet('牌桌反馈',feedbackRows()+'<button class="btn-gold sheet-cta" id="backToPause">返回暂停菜单</button>','feedback',opener);
-  refreshSwitches();
+  refreshSwitches();sampleStatus();
   $('backToPause').onclick=closeSheet;
  }
  const choiceGroups=[
@@ -4155,8 +4197,12 @@ const app=(()=>{
    choiceGroups.slice(1).map(choicesRow).join('')+
    '<div class="seed-row"><label for="seed">牌山种子</label><input id="seed" type="text" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="seed-tip" placeholder="留空随机"><button type="button" id="clearSeed">清空</button></div>'+
    '<p class="sheet-note" id="seed-tip">同规则、同种子可重现起始牌山。后续摸牌受出牌和鸣牌等选择影响。</p>'+
-   '<details class="feedback-settings"><summary>技能演出、语音与牌桌反馈</summary>'+feedbackRows()+'</details>'+
-   '<div class="lineup-actions"><span>'+(saved?'仅对新局生效，存档保留至开局。':'设置自动保存')+'</span><button class="btn-gold" id="applySetup"></button></div>','settings',opener);
+   '<details class="feedback-settings"><summary>技能演出、语音与牌桌反馈<span id="voiceSummary"></span></summary>'+feedbackRows()+'</details>'+
+   '<div class="lineup-actions"><span>'+(saved?'规则下局生效，声音立即生效。':'设置自动保存')+'</span><button class="btn-gold" id="applySetup"></button></div>','settings',opener);
+  syncVoice();
+  $('sheet-body').querySelector('.feedback-settings').addEventListener('toggle',e=>{
+   if(!e.target.open)SkillAudio.stop();
+  });
   const seedInput=$('seed');
   seedInput.value=cfg.seed;
   seedInput.oninput=()=>{
@@ -4274,12 +4320,22 @@ const app=(()=>{
     remember();summary();refreshSettings();sound();return;
    }
   }
-  if((sheetType==='settings'||sheetType==='feedback')&&b.dataset.switch&&!b.disabled){
+  if(sheetType!=='settings'&&sheetType!=='feedback')return;
+  if(b.dataset.voiceLang){
+   if(b.dataset.voiceLang!==cfg.voiceLanguage){
+    selectVoice(b.dataset.voiceLang,$('sheet-body'));syncVoice();
+   }
+   return;
+  }
+  if(b.id==='voiceSample'&&!b.disabled){
+   SkillAudio.audition(voiceSeats()[0],sampleStatus);return;
+  }
+  if(b.dataset.switch&&!b.disabled){
    const key=b.dataset.switch;cfg[key]=!cfg[key];remember();
    if(key==='haptics'){if(cfg.haptics)feedback('selection');else stopVibration()}
    if(key==='motion'||key==='portraits')syncMotion();else refreshSwitches();
    if(key==='sfx')paintSound();
-   if(!cfg.sfx||!cfg.voice)SkillAudio.stop();
+   if(key==='sfx'||key==='voice')syncVoice();
    sound();
   }
  });
@@ -4317,7 +4373,7 @@ const app=(()=>{
  $('toggleSound').onclick=toggleSound;
  document.querySelector('.hero-art').innerHTML=characterPortrait(heroScene);
  summary();
- return {goLobby,saveGame,clearSave,sound,audioContext,toggleSound,feedback,showFeedback,showRules,showSheet,closeSheet,
+ return {goLobby,saveGame,clearSave,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
   startSeeded:options=>requestStart(options,true),validSave:valid,
   get savedGame(){return saved},get preferences(){return cfg},
   get motionEnabled(){return motionEnabled()},get storageOK(){return storageOK}};
@@ -4349,7 +4405,8 @@ const app=(()=>{
             '<h3 class="gallery-skill"></h3><p class="gallery-detail"></p>'+
             '<h3>被动特性</h3><p class="gallery-passive"></p>'+
           '</div>'+
-          '<div class="gallery-audio"><button type="button" data-preview>'+icon('M5 3L17 10 5 17Z')+'技能预览</button><button type="button" data-sound></button></div>'+
+          '<div class="gallery-audio"><button type="button" data-preview>'+icon('M5 3L17 10 5 17Z')+'技能预览</button>'+
+          app.voiceButtons()+'<button type="button" data-sound></button></div>'+
           (roles.length>1 ? '<nav aria-label="浏览立绘"><button type="button" data-page="-1">'+icon('M15 6l-6 6 6 6')+'上一位</button>'+
             '<span class="gallery-count"></span><button type="button" data-page="1">下一位'+icon('M9 6l6 6-6 6')+'</button></nav>' : '')+
         '</div>'+
@@ -4358,7 +4415,7 @@ const app=(()=>{
     const art = one('.gallery-art');
     function setSound(){
       const button=one('[data-sound]');
-      button.textContent=app.preferences.sfx?'声音开':'声音关';
+      button.textContent=app.preferences.sfx?(app.preferences.voice?'声音开':'仅音效'):'声音关';
       button.setAttribute('aria-pressed',String(app.preferences.sfx));
       button.setAttribute('aria-label',app.preferences.sfx?'关闭游戏声音':'开启游戏声音');
     }
@@ -4392,6 +4449,10 @@ const app=(()=>{
       const button = event.target.closest('button');
       if (event.target===dialog || button===one('.gallery-close')) dialog.close();
       else if (button?.dataset.page) show(Number(button.dataset.page));
+      else if (button?.dataset.voiceLang) {
+        app.selectVoice(button.dataset.voiceLang,dialog);
+        SkillAudio.prepare([roles[index].id]);
+      }
       else if (button?.hasAttribute('data-preview')) SkillScene.play(roles[index],{preview:true});
       else if (button?.hasAttribute('data-sound')) {
         app.toggleSound();setSound();SkillAudio.prepare([roles[index].id]);
@@ -5005,56 +5066,56 @@ const PORTRAIT_RIGS = {
 
 // Spoken at activation, before a delayed draw or counter is resolved.
 const SKILL_LINES = {
-  saki:    {line:'岭上的花，开吧！',theme:'bloom'},
-  nodoka:  {line:'每一张，都算数。',theme:'vision'},
-  yuuki:   {line:'东场！我先冲啦！',theme:'thunder'},
-  koromo:  {line:'陪衣去海底赏月吧。',theme:'tide'},
-  hisa:    {line:'我偏要等那一张。',theme:'fortune'},
-  mako:    {line:'这牌河，我见过。',theme:'ink'},
-  mihoko:  {line:'让我看清你的花色。',theme:'frost'},
-  kana:    {line:'垫底？看我反击喵！',theme:'flame'},
-  shizuno: {line:'进了山，就听我的！',theme:'ward'},
-  ako:     {line:'吃碰之后才有戏！',theme:'gust'},
-  kuro:    {line:'宝牌们，回家啦！',theme:'fortune'},
-  yuu:     {line:'暖风，往这边吹。',theme:'gust'},
-  teru:    {line:'镜子里，藏不住。',theme:'frost'},
-  sumire:  {line:'目标，就锁定你。',theme:'vision'},
-  toki:    {line:'让我先看一巡。',theme:'time'},
-  ryuuka:  {line:'接下来，是这两张。',theme:'time'},
-  touka:   {line:'聚光灯，照过来！',theme:'orbit'},
-  momoko:  {line:'嘘，别看见我哦。',theme:'ink'},
-  yumi:    {line:'你在等哪一张？',theme:'frost'},
-  jun:     {line:'这股风，往哪吹呢？',theme:'gust'},
-  komaki:  {line:'请在梦里为我指路。',theme:'orbit'},
-  tomoe:   {line:'水一清，路就明了。',theme:'tide'},
-  haru:    {line:'黑糖，也要成双。',theme:'fortune'},
-  hatsumi: {line:'四方的风，起舞吧！',theme:'gust'},
-  kasumi:  {line:'愿此间只余一色。',theme:'ward'},
-  arata:   {line:'这一球，瞄准全中。',theme:'thunder'},
-  sera:    {line:'这把就打个大的！',theme:'flame'},
-  awai:    {line:'星星，偷偷拐个弯！',theme:'orbit'},
-  suzu:    {line:'热身结束，开火！',theme:'flame'},
-  yuuko:   {line:'这对役牌先留着。',theme:'bloom'},
-  hiroe:   {line:'听得宽，才够爽！',theme:'thunder'},
-  kinue:   {line:'中间的空位交给我！',theme:'gust'},
-  kyouko:  {line:'攻还是守，算算看。',theme:'vision'},
-  shiromi: {line:'好麻烦，选哪张呢？',theme:'time'},
-  aislinn: {line:'还差一笔，连起来！',theme:'ink'},
-  kurumi:  {line:'这口可不给你吃！',theme:'ward'},
-  sae:     {line:'盯住你，封印！',theme:'ward'},
-  toyone:  {line:'等等我，我也要追！',theme:'orbit'},
-  hajime:  {line:'别眨眼，首尾互换！',theme:'fortune'},
-  tomoki:  {line:'检索所有进张。',theme:'vision'},
-  takami:  {line:'该到收获的时候了。',theme:'bloom'},
-  seiko:   {line:'鱼儿，来咬钩吧！',theme:'tide'},
-  izumi:   {line:'先抢一步再说！',theme:'thunder'},
-  hiroko:  {line:'你的习惯，我记下了。',theme:'vision'},
-  miharu:  {line:'留一张，以防万一。',theme:'ink'},
-  sumiyo:  {line:'这张字牌，再等等。',theme:'frost'},
-  seika:   {line:'再往上，爬一级！',theme:'bloom'},
-  satomi:  {line:'前排的，往后挪挪！',theme:'time'},
-  kaori:   {line:'这次也拜托好运啦！',theme:'fortune'},
-  mutsuki: {line:'两头，我都等得起。',theme:'tide'}
+  saki:    {line:'岭上的花，开吧！',ja:'嶺上の花、咲いて！',theme:'bloom'},
+  nodoka:  {line:'每一张，都算数。',ja:'一枚ずつ、正確に。',theme:'vision'},
+  yuuki:   {line:'东场！我先冲啦！',ja:'東場だ、飛ばすじぇ！',theme:'thunder'},
+  koromo:  {line:'陪衣去海底赏月吧。',ja:'衣と海底で月見だ！',theme:'tide'},
+  hisa:    {line:'我偏要等那一张。',ja:'あえて、あの一枚よ。',theme:'fortune'},
+  mako:    {line:'这牌河，我见过。',ja:'この河、見覚えあるのう。',theme:'ink'},
+  mihoko:  {line:'让我看清你的花色。',ja:'あなたの色、見せて。',theme:'frost'},
+  kana:    {line:'垫底？看我反击喵！',ja:'ラスから逆転にゃ！',theme:'flame'},
+  shizuno: {line:'进了山，就听我的！',ja:'山なら私に任せて！',theme:'ward'},
+  ako:     {line:'吃碰之后才有戏！',ja:'鳴いてからが勝負よ！',theme:'gust'},
+  kuro:    {line:'宝牌们，回家啦！',ja:'ドラさん、帰ってきて！',theme:'fortune'},
+  yuu:     {line:'暖风，往这边吹。',ja:'あったかい風、こっちへ。',theme:'gust'},
+  teru:    {line:'镜子里，藏不住。',ja:'鏡はごまかせない。',theme:'frost'},
+  sumire:  {line:'目标，就锁定你。',ja:'狙いは、お前だ。',theme:'vision'},
+  toki:    {line:'让我先看一巡。',ja:'一巡先、見るで。',theme:'time'},
+  ryuuka:  {line:'接下来，是这两张。',ja:'次はこの二枚や。',theme:'time'},
+  touka:   {line:'聚光灯，照过来！',ja:'ライトはわたくしに！',theme:'orbit'},
+  momoko:  {line:'嘘，别看见我哦。',ja:'しっ、見ちゃダメっすよ。',theme:'ink'},
+  yumi:    {line:'你在等哪一张？',ja:'何待ちだ？',theme:'frost'},
+  jun:     {line:'这股风，往哪吹呢？',ja:'風はどっちに吹く？',theme:'gust'},
+  komaki:  {line:'请在梦里为我指路。',ja:'夢で、お導きを。',theme:'orbit'},
+  tomoe:   {line:'水一清，路就明了。',ja:'水が澄めば、道が見える。',theme:'tide'},
+  haru:    {line:'黑糖，也要成双。',ja:'黒糖も、トイツで。',theme:'fortune'},
+  hatsumi: {line:'四方的风，起舞吧！',ja:'四方の風よ、舞え！',theme:'gust'},
+  kasumi:  {line:'愿此间只余一色。',ja:'どうか、ひと色に。',theme:'ward'},
+  arata:   {line:'这一球，瞄准全中。',ja:'狙うはストライク。',theme:'thunder'},
+  sera:    {line:'这把就打个大的！',ja:'でっかいの、いくで！',theme:'flame'},
+  awai:    {line:'星星，偷偷拐个弯！',ja:'お星さま、ちょっと寄り道！',theme:'orbit'},
+  suzu:    {line:'热身结束，开火！',ja:'本番や、撃つで！',theme:'flame'},
+  yuuko:   {line:'这对役牌先留着。',ja:'役牌は残すのよー。',theme:'bloom'},
+  hiroe:   {line:'听得宽，才够爽！',ja:'待ちは広くてナンボや！',theme:'thunder'},
+  kinue:   {line:'中间的空位交给我！',ja:'真ん中は任せて！',theme:'gust'},
+  kyouko:  {line:'攻还是守，算算看。',ja:'押すか引くか、計算や。',theme:'vision'},
+  shiromi: {line:'好麻烦，选哪张呢？',ja:'だるい…どれ切ろう。',theme:'time'},
+  aislinn: {line:'还差一笔，连起来！',ja:'あと一筆、つなげ！',theme:'ink'},
+  kurumi:  {line:'这口可不给你吃！',ja:'チーはさせないよ！',theme:'ward'},
+  sae:     {line:'盯住你，封印！',ja:'逃がさない、封印！',theme:'ward'},
+  toyone:  {line:'等等我，我也要追！',ja:'待って、私も追っかける！',theme:'orbit'},
+  hajime:  {line:'别眨眼，首尾互换！',ja:'見てて、上と下を交換！',theme:'fortune'},
+  tomoki:  {line:'检索所有进张。',ja:'受け入れ、全件検索。',theme:'vision'},
+  takami:  {line:'该到收获的时候了。',ja:'そろそろ、収穫です。',theme:'bloom'},
+  seiko:   {line:'鱼儿，来咬钩吧！',ja:'お魚さん、食いつけ！',theme:'tide'},
+  izumi:   {line:'先抢一步再说！',ja:'一歩先に行くで！',theme:'thunder'},
+  hiroko:  {line:'你的习惯，我记下了。',ja:'その癖、覚えたで。',theme:'vision'},
+  miharu:  {line:'留一张，以防万一。',ja:'念のため、一枚。',theme:'ink'},
+  sumiyo:  {line:'这张字牌，再等等。',ja:'この字牌、もう少し。',theme:'frost'},
+  seika:   {line:'再往上，爬一级！',ja:'もう一段、上へ！',theme:'bloom'},
+  satomi:  {line:'前排的，往后挪挪！',ja:'先頭さん、後ろへどうぞ！',theme:'time'},
+  kaori:   {line:'这次也拜托好运啦！',ja:'運の神様、今回も！',theme:'fortune'},
+  mutsuki: {line:'两头，我都等得起。',ja:'両面で、気長に待つ。',theme:'tide'}
 };
 
 // Deterministic environment layers for the skill stage. Geometry uses screen
@@ -5875,34 +5936,42 @@ const SkillSound=(()=>{
   return {play,stop};
 })();
 
-// Reuse the game's unlocked audio graph. Only the four seats (or an explicitly
-// selected gallery portrait) request voice data. The offline build embeds it.
+// Web builds fetch only the chosen language. Offline builds include both packs.
 const SkillAudio=(()=>{
   const embedded=/*__CLIPS__*/null;
   const cache=new Map();
-  let serial=0,speaking=null;
-  async function bytes(id){
-    if(embedded)return Uint8Array.from(atob(embedded[id]),c=>c.charCodeAt(0)).buffer;
-    const response=await fetch('assets/voice/'+id+'.mp3');
+  let serial=0,speaking=null,sample=null;
+  function voiceKey(id){
+    return (app.preferences.voiceLanguage==='ja'?'voice-ja/':'voice/')+id;
+  }
+  async function bytes(key){
+    if(embedded)return Uint8Array.from(atob(embedded[key]),c=>c.charCodeAt(0)).buffer;
+    const response=await fetch('assets/'+key+'.mp3');
     if(!response.ok)throw Error('Voice unavailable');
     return response.arrayBuffer();
   }
-  function clip(ctx,id){
-    if(cache.has(id))return cache.get(id);
+  function clip(ctx,key){
+    if(cache.has(key))return cache.get(key);
     if(cache.size>=10)cache.delete(cache.keys().next().value);
-    const task=bytes(id).then(data=>new Promise((ok,fail)=>ctx.decodeAudioData(data,ok,fail)))
-      .catch(()=>{if(cache.get(id)===task)cache.delete(id);return null;});
-    cache.set(id,task);
+    const task=bytes(key).then(data=>new Promise((ok,fail)=>ctx.decodeAudioData(data,ok,fail)))
+      .catch(()=>{if(cache.get(key)===task)cache.delete(key);return null;});
+    cache.set(key,task);
     return task;
   }
   function prepare(ids){
     if(!app.preferences.voice||!app.preferences.sfx)return;
     const ctx=app.audioContext();
-    if(ctx)for(const id of ids)clip(ctx,id);
+    if(ctx)for(const id of ids)clip(ctx,voiceKey(id));
+  }
+  function endSample(status){
+    const update=sample;
+    sample=null;
+    update?.(status);
   }
   function stop(){
     serial++;
     SkillSound.stop();
+    endSample('idle');
     if(!speaking)return;
     const {source,gain,ctx}=speaking;
     speaking=null;
@@ -5911,6 +5980,40 @@ const SkillAudio=(()=>{
       source.stop(ctx.currentTime+.036);
     }catch{}
   }
+  function speak(ctx,buffer,rate,delay){
+    const gain=ctx.createGain(),source=ctx.createBufferSource();
+    source.buffer=buffer;
+    source.playbackRate.value=rate;
+    gain.gain.value=.79;
+    source.connect(gain);gain.connect(ctx.destination);
+    source.onended=()=>{
+      source.disconnect();gain.disconnect();
+      if(speaking?.source===source){
+        speaking=null;
+        endSample('idle');
+      }
+    };
+    source.start(ctx.currentTime+delay);
+    speaking={ctx,source,gain};
+  }
+  // Settings auditions are voice-only. They can be stopped even during a fetch.
+  async function audition(id,update){
+    if(sample){stop();return;}
+    stop();
+    const ctx=app.audioContext();
+    if(!ctx||!app.preferences.voice){update('error');return;}
+    const stamp=serial,key=voiceKey(id);
+    sample=update;
+    update('loading');
+    const buffer=await clip(ctx,key);
+    if(stamp!==serial)return;
+    if(document.hidden||voiceKey(id)!==key||!app.preferences.sfx||!app.preferences.voice){stop();return;}
+    if(!buffer){endSample('error');return;}
+    try{
+      speak(ctx,buffer,1,0);
+      update('playing');
+    }catch{endSample('error');}
+  }
   function play(character,{speed=1,blocked=false,duration=2200}={}){
     stop();
     const ctx=app.audioContext();
@@ -5918,27 +6021,19 @@ const SkillAudio=(()=>{
     const voiced=app.preferences.voice, stamp=serial, start=performance.now();
     try{SkillSound.play(ctx,character,{speed,blocked:!!blocked,voiced});}catch{}
     if(!voiced)return;
-    clip(ctx,character.id).then(buffer=>{
-      if(!buffer||stamp!==serial||document.hidden||!app.preferences.sfx||!app.preferences.voice)return;
+    const key=voiceKey(character.id);
+    clip(ctx,key).then(buffer=>{
+      if(!buffer||stamp!==serial||document.hidden||!app.preferences.sfx||!app.preferences.voice||key!==voiceKey(character.id))return;
       const elapsed=(performance.now()-start)/1000;
       // Never play a late response over a later action or another character.
       const delay=Math.max(0,.105-elapsed);
       const room=duration/1000-elapsed-delay-.055;
       if(room<.45||buffer.duration>room*1.27)return;
-      const gain=ctx.createGain(),source=ctx.createBufferSource();
-      source.buffer=buffer;
-      source.playbackRate.value=Math.max(1,buffer.duration/room);
-      gain.gain.value=.79;
-      source.connect(gain);gain.connect(ctx.destination);
-      source.onended=()=>{
-        source.disconnect();gain.disconnect();
-        if(speaking?.source===source)speaking=null;
-      };
-      speaking={ctx,source,gain};
-      source.start(ctx.currentTime+delay);
+      speak(ctx,buffer,Math.max(1,buffer.duration/room),delay);
     }).catch(()=>{}); // Caption and the instrumental cue still work without a decoder.
   }
-  return {prepare,play,stop};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+  return {prepare,play,audition,stop};
 })();
 
 // A single stage is shared by live play and the gallery. It never mutates the hand.
@@ -5952,7 +6047,8 @@ const SkillScene=(()=>{
   };
   let current=null;
   function compose(c,blocked,duration,preview){
-    const {theme,line}=SKILL_LINES[c.id];
+    const {theme,line,ja}=SKILL_LINES[c.id];
+    const reading=preview&&app.preferences.voiceLanguage==='ja'?'<span class="sc-reading" lang="ja">'+ja+'</span>':'';
     const [base,glow]=colors[theme], el=document.createElement('dialog');
     el.id='skillScene';
     el.setAttribute('aria-labelledby','skillHeadline');
@@ -5973,7 +6069,7 @@ const SkillScene=(()=>{
         '<h2 id="skillHeadline" aria-label="'+c.skill+'">'+Array.from(c.skill,(letter,i)=>
           '<span aria-hidden="true" style="--i:'+i+'">'+letter+'</span>').join('')+'</h2>'+
         '<div class="sc-rule" aria-hidden="true"><i></i><i></i><i></i></div>'+
-        '<p id="skillDialogue">「'+line+'」</p>'+
+        '<p id="skillDialogue">「'+line+'」'+reading+'</p>'+
         (blocked?'<p class="sc-blocked">被「'+blocked+'」抵消</p>':'')+
       '</div>'+
       '<div class="sc-tag">'+(preview?'技能预览':'技能发动')+'</div>'+
@@ -6173,7 +6269,7 @@ const SkillScene=(()=>{
     app.showSheet('安装与缓存', '<div id="offlinePanel">' +
       '<div class="guide-entry"><strong>添加到桌面</strong><p id="installHint"></p></div>' +
       '<button class="btn-glass sheet-cta" id="installApp" hidden>安装雀一下</button>' +
-      '<div class="guide-entry"><strong>离线游玩</strong><p>提前保存全部角色立绘、技能语音、场景和手部素材，约 2.1 MB。</p>' +
+      '<div class="guide-entry"><strong>离线游玩</strong><p>提前保存全部角色立绘、中日双语配音、场景和手部素材，约 2.7 MB。</p>' +
       '<p id="cacheStatus" role="status"></p></div>' +
       '<button class="btn-gold sheet-cta" id="cacheArt">缓存全部素材</button>' +
       '<a class="offline-download" href="./offline.html" download>下载独立离线版 HTML</a></div>',

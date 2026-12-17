@@ -74,7 +74,7 @@ async function installWorker() {
 }
 async function run() {
   await installWorker();
-  assert.ok(!requested.some(name => /\.avif$|\.webp$|offline\.html$/.test(name)));
+  assert.ok(!requested.some(name => /\.avif$|\.webp$|\.mp3$|offline\.html$/.test(name)));
   const partial = await preload();
   assert.equal(partial.done, partial.total - 1);
   unavailable.clear();
@@ -98,9 +98,11 @@ async function run() {
     const image = await read(new Request(url('assets/' + name)));
     assert.deepEqual(image, fs.readFileSync(local('assets/' + name)));
   }
-  for (const name of fs.readdirSync(local('assets/voice'))) {
-    const audio = await read(new Request(url('assets/voice/' + name)));
-    assert.deepEqual(audio, fs.readFileSync(local('assets/voice/' + name)));
+  for (const dir of ['assets/voice', 'assets/voice-ja']) {
+    for (const name of fs.readdirSync(local(dir))) {
+      const audio = await read(new Request(url(dir + '/' + name)));
+      assert.deepEqual(audio, fs.readFileSync(local(dir + '/' + name)));
+    }
   }
   console.log('Passed install integrity, on-demand art, interrupted cache retry and offline art and voices.');
 }

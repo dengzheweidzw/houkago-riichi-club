@@ -131,6 +131,7 @@ async function run(){
     b=>b.records.recent[0].options.characters[0]='unknown',
     b=>b.records.collection[name].first.role='unknown',
     b=>b.preferences.lineup[1]=b.preferences.lineup[0],
+    b=>b.preferences.voiceLanguage='auto',
     b=>b.constructor={},
   ]){
     const bad=structuredClone(backup);
@@ -141,6 +142,7 @@ async function run(){
   }
   const next=structuredClone(backup);
   next.preferences.skills=false;
+  next.preferences.voiceLanguage='ja';
   next.table=null;
   next.game=Game.start({mode:'team'});
   await select(next);

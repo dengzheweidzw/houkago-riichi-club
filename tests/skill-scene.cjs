@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const {ROSTER} = require('./positions.cjs');
 const source = ['skill-lines', 'skill-magic', 'skill-nature', 'skill-scene']
   .map(name => fs.readFileSync(path.join(__dirname, '..', 'src', name + '.js'), 'utf8')).join('\n');
-const app = {motionEnabled: true};
+const app = {motionEnabled: true, preferences: {voiceLanguage: 'zh'}};
 let dialog, timeout, frame, frameCount = 0, resumes = 0;
 let lastSound, stops = 0;
 const noop = () => {};
@@ -53,11 +53,15 @@ const onEnd = () => { resumes++; };
 for (const [i, c] of ROSTER.entries()) {
   const speed = i % 2 ? 1 : 2;
   const preview = i % 5 === 0;
+  const japanese = i % 2 === 0;
+  app.preferences.voiceLanguage = japanese ? 'ja' : 'zh';
   const ms = preview ? 2680 : speed === 1 ? 2240 : 1700;
   const initial = frameCount;
   stage.play(c, {speed, preview, onEnd});
   assert.ok(stage.active && dialog.open && frame, c.id);
   assert.ok(dialog.innerHTML.includes(lines[c.id].line));
+  assert.ok(lines[c.id].ja && /[ぁ-んァ-ヶ]/.test(lines[c.id].ja));
+  assert.equal(dialog.innerHTML.includes(lines[c.id].ja), preview && japanese);
   assert.equal(timeout.delay, ms);
   assert.deepEqual(lastSound, [c.id, ms]);
   frame(100 + .42 * ms);

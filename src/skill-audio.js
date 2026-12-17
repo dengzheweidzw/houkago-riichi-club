@@ -1,31 +1,39 @@
-// Reuse the game's unlocked audio graph. Only the four seats (or an explicitly
-// selected gallery portrait) request voice data. The offline build embeds it.
+// Web builds fetch only the chosen language. Offline builds include both packs.
 const SkillAudio=(()=>{
   const embedded=/*__CLIPS__*/null;
   const cache=new Map();
-  let serial=0,speaking=null;
-  async function bytes(id){
-    if(embedded)return Uint8Array.from(atob(embedded[id]),c=>c.charCodeAt(0)).buffer;
-    const response=await fetch('assets/voice/'+id+'.mp3');
+  let serial=0,speaking=null,sample=null;
+  function voiceKey(id){
+    return (app.preferences.voiceLanguage==='ja'?'voice-ja/':'voice/')+id;
+  }
+  async function bytes(key){
+    if(embedded)return Uint8Array.from(atob(embedded[key]),c=>c.charCodeAt(0)).buffer;
+    const response=await fetch('assets/'+key+'.mp3');
     if(!response.ok)throw Error('Voice unavailable');
     return response.arrayBuffer();
   }
-  function clip(ctx,id){
-    if(cache.has(id))return cache.get(id);
+  function clip(ctx,key){
+    if(cache.has(key))return cache.get(key);
     if(cache.size>=10)cache.delete(cache.keys().next().value);
-    const task=bytes(id).then(data=>new Promise((ok,fail)=>ctx.decodeAudioData(data,ok,fail)))
-      .catch(()=>{if(cache.get(id)===task)cache.delete(id);return null;});
-    cache.set(id,task);
+    const task=bytes(key).then(data=>new Promise((ok,fail)=>ctx.decodeAudioData(data,ok,fail)))
+      .catch(()=>{if(cache.get(key)===task)cache.delete(key);return null;});
+    cache.set(key,task);
     return task;
   }
   function prepare(ids){
     if(!app.preferences.voice||!app.preferences.sfx)return;
     const ctx=app.audioContext();
-    if(ctx)for(const id of ids)clip(ctx,id);
+    if(ctx)for(const id of ids)clip(ctx,voiceKey(id));
+  }
+  function endSample(status){
+    const update=sample;
+    sample=null;
+    update?.(status);
   }
   function stop(){
     serial++;
     SkillSound.stop();
+    endSample('idle');
     if(!speaking)return;
     const {source,gain,ctx}=speaking;
     speaking=null;
@@ -34,6 +42,40 @@ const SkillAudio=(()=>{
       source.stop(ctx.currentTime+.036);
     }catch{}
   }
+  function speak(ctx,buffer,rate,delay){
+    const gain=ctx.createGain(),source=ctx.createBufferSource();
+    source.buffer=buffer;
+    source.playbackRate.value=rate;
+    gain.gain.value=.79;
+    source.connect(gain);gain.connect(ctx.destination);
+    source.onended=()=>{
+      source.disconnect();gain.disconnect();
+      if(speaking?.source===source){
+        speaking=null;
+        endSample('idle');
+      }
+    };
+    source.start(ctx.currentTime+delay);
+    speaking={ctx,source,gain};
+  }
+  // Settings auditions are voice-only. They can be stopped even during a fetch.
+  async function audition(id,update){
+    if(sample){stop();return;}
+    stop();
+    const ctx=app.audioContext();
+    if(!ctx||!app.preferences.voice){update('error');return;}
+    const stamp=serial,key=voiceKey(id);
+    sample=update;
+    update('loading');
+    const buffer=await clip(ctx,key);
+    if(stamp!==serial)return;
+    if(document.hidden||voiceKey(id)!==key||!app.preferences.sfx||!app.preferences.voice){stop();return;}
+    if(!buffer){endSample('error');return;}
+    try{
+      speak(ctx,buffer,1,0);
+      update('playing');
+    }catch{endSample('error');}
+  }
   function play(character,{speed=1,blocked=false,duration=2200}={}){
     stop();
     const ctx=app.audioContext();
@@ -41,25 +83,17 @@ const SkillAudio=(()=>{
     const voiced=app.preferences.voice, stamp=serial, start=performance.now();
     try{SkillSound.play(ctx,character,{speed,blocked:!!blocked,voiced});}catch{}
     if(!voiced)return;
-    clip(ctx,character.id).then(buffer=>{
-      if(!buffer||stamp!==serial||document.hidden||!app.preferences.sfx||!app.preferences.voice)return;
+    const key=voiceKey(character.id);
+    clip(ctx,key).then(buffer=>{
+      if(!buffer||stamp!==serial||document.hidden||!app.preferences.sfx||!app.preferences.voice||key!==voiceKey(character.id))return;
       const elapsed=(performance.now()-start)/1000;
       // Never play a late response over a later action or another character.
       const delay=Math.max(0,.105-elapsed);
       const room=duration/1000-elapsed-delay-.055;
       if(room<.45||buffer.duration>room*1.27)return;
-      const gain=ctx.createGain(),source=ctx.createBufferSource();
-      source.buffer=buffer;
-      source.playbackRate.value=Math.max(1,buffer.duration/room);
-      gain.gain.value=.79;
-      source.connect(gain);gain.connect(ctx.destination);
-      source.onended=()=>{
-        source.disconnect();gain.disconnect();
-        if(speaking?.source===source)speaking=null;
-      };
-      speaking={ctx,source,gain};
-      source.start(ctx.currentTime+delay);
+      speak(ctx,buffer,Math.max(1,buffer.duration/room),delay);
     }).catch(()=>{}); // Caption and the instrumental cue still work without a decoder.
   }
-  return {prepare,play,stop};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+  return {prepare,play,audition,stop};
 })();

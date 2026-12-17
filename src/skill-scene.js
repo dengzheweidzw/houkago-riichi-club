@@ -9,7 +9,8 @@ const SkillScene=(()=>{
   };
   let current=null;
   function compose(c,blocked,duration,preview){
-    const {theme,line}=SKILL_LINES[c.id];
+    const {theme,line,ja}=SKILL_LINES[c.id];
+    const reading=preview&&app.preferences.voiceLanguage==='ja'?'<span class="sc-reading" lang="ja">'+ja+'</span>':'';
     const [base,glow]=colors[theme], el=document.createElement('dialog');
     el.id='skillScene';
     el.setAttribute('aria-labelledby','skillHeadline');
@@ -30,7 +31,7 @@ const SkillScene=(()=>{
         '<h2 id="skillHeadline" aria-label="'+c.skill+'">'+Array.from(c.skill,(letter,i)=>
           '<span aria-hidden="true" style="--i:'+i+'">'+letter+'</span>').join('')+'</h2>'+
         '<div class="sc-rule" aria-hidden="true"><i></i><i></i><i></i></div>'+
-        '<p id="skillDialogue">「'+line+'」</p>'+
+        '<p id="skillDialogue">「'+line+'」'+reading+'</p>'+
         (blocked?'<p class="sc-blocked">被「'+blocked+'」抵消</p>':'')+
       '</div>'+
       '<div class="sc-tag">'+(preview?'技能预览':'技能发动')+'</div>'+

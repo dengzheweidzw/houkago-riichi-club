@@ -72,7 +72,13 @@ body:has(#portraitGallery[open]) .draft-scroller::-webkit-scrollbar {display:non
   padding:13px 15px; border-top:1px solid #ffffff1a;
 }
 .gallery-count {font-size:12px; color:#e5cedc; font-variant-numeric:tabular-nums}
-.gallery-audio {display:flex;gap:7px;padding:8px 15px 12px}
+.gallery-audio {display:flex;flex:none;gap:6px;padding:8px 15px 12px;white-space:nowrap}
+#portraitGallery .voice-languages button {
+  min-height:0;padding:0 8px;font-size:12px;border:none;border-radius:6px;
+  background:transparent;color:#e4d4e3;
+}
+#portraitGallery .voice-languages button[aria-pressed=true] {background:#f6d9e6;color:#321c30}
+#portraitGallery .voice-languages button[aria-pressed=false]:hover {background:#503a50}
 #portraitGallery [data-preview] {flex:1;background:var(--gallery-accent);border-color:transparent;color:#221827}
 #portraitGallery [data-preview] svg {width:14px;fill:currentColor}
 #portraitGallery [data-sound] {min-width:63px;font-size:12px}
@@ -93,6 +99,10 @@ body:has(#portraitGallery[open]) .draft-scroller::-webkit-scrollbar {display:non
   #portraitGallery nav {padding:8px 11px}
 }
 @media (max-width:539px) and (orientation:landscape) {
+  .gallery-audio {gap:4px;padding-inline:6px}
+  #portraitGallery .voice-languages button {padding:0 5px}
+  #portraitGallery [data-preview],#portraitGallery [data-sound] {padding:0 4px;font-size:12px;min-width:0}
+  #portraitGallery [data-preview] svg {display:none}
   .gallery-layout {grid-template-columns:minmax(0,1fr) 220px}
   #portraitGallery {width:min(100vw - 12px, 100vh + 190px)}
   #portraitGallery nav {padding:6px 7px}

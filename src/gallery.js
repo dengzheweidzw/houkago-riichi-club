@@ -24,7 +24,8 @@
             '<h3 class="gallery-skill"></h3><p class="gallery-detail"></p>'+
             '<h3>被动特性</h3><p class="gallery-passive"></p>'+
           '</div>'+
-          '<div class="gallery-audio"><button type="button" data-preview>'+icon('M5 3L17 10 5 17Z')+'技能预览</button><button type="button" data-sound></button></div>'+
+          '<div class="gallery-audio"><button type="button" data-preview>'+icon('M5 3L17 10 5 17Z')+'技能预览</button>'+
+          app.voiceButtons()+'<button type="button" data-sound></button></div>'+
           (roles.length>1 ? '<nav aria-label="浏览立绘"><button type="button" data-page="-1">'+icon('M15 6l-6 6 6 6')+'上一位</button>'+
             '<span class="gallery-count"></span><button type="button" data-page="1">下一位'+icon('M9 6l6 6-6 6')+'</button></nav>' : '')+
         '</div>'+
@@ -33,7 +34,7 @@
     const art = one('.gallery-art');
     function setSound(){
       const button=one('[data-sound]');
-      button.textContent=app.preferences.sfx?'声音开':'声音关';
+      button.textContent=app.preferences.sfx?(app.preferences.voice?'声音开':'仅音效'):'声音关';
       button.setAttribute('aria-pressed',String(app.preferences.sfx));
       button.setAttribute('aria-label',app.preferences.sfx?'关闭游戏声音':'开启游戏声音');
     }
@@ -67,6 +68,10 @@
       const button = event.target.closest('button');
       if (event.target===dialog || button===one('.gallery-close')) dialog.close();
       else if (button?.dataset.page) show(Number(button.dataset.page));
+      else if (button?.dataset.voiceLang) {
+        app.selectVoice(button.dataset.voiceLang,dialog);
+        SkillAudio.prepare([roles[index].id]);
+      }
       else if (button?.hasAttribute('data-preview')) SkillScene.play(roles[index],{preview:true});
       else if (button?.hasAttribute('data-sound')) {
         app.toggleSound();setSound();SkillAudio.prepare([roles[index].id]);
