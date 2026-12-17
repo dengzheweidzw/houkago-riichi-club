@@ -83,6 +83,7 @@ const Table = (() => {
   }
   function enter(s){
     stopClock(); TableFX.reset(); waitsOpen=false; state=s; modal=''; resetChoice(); setActive(true); save(); render();
+    if(s.skills)SkillAudio.prepare(s.players.map(p=>p.character));
     window.scrollTo(0,0);
   }
   function start(lineup,mode='single',skills=true,randomStart=false,settings={}){
@@ -660,7 +661,7 @@ const Table = (() => {
     if(options.noCalls && state.phase==='react')return available.filter(a=>a.type==='ron'||a.type==='pass');
     return available;
   }
-  function render(){
+  function render(before){
     if(!active||!state)return;
     const previousDialog=root().querySelector('.m-dialog');
     const previouslyFocused=focusSelector(document.activeElement);
@@ -684,13 +685,14 @@ const Table = (() => {
     restoreFocus(target);
     announceDecision();
     TableFX.refresh(modal,state.phase);
-    schedule();
+    if(before)TableFX.present(before,state,speed,schedule);
+    else schedule();
   }
   function autoPass(){
     return options.noCalls && state.phase==='react' && actions.length===1 && actions[0].type==='pass';
   }
   function schedule(){
-    if(modal||document.hidden||!active||['result','over'].includes(state.phase))return;
+    if(modal||document.hidden||!active||SkillScene.active||['result','over'].includes(state.phase))return;
     const autoRiichi=state.players[0].riichi && state.phase==='discard' && state.turn===0 &&
       actions.length && actions.every(a=>a.type==='discard');
     const win=actions.find(a=>a.type==='ron'||a.type==='tsumo');
@@ -703,8 +705,7 @@ const Table = (() => {
       const before=TableFX.snapshot(state);
       const ok=Game.step(state);
       if(ok===false)return;
-      resetChoice();save();render();
-      TableFX.present(before,state,speed);
+      resetChoice();save();render(before);
     },Math.round(wait/speed));
   }
   function resetChoice(){selected=-1; declaring=false;arranging=false;}
@@ -718,9 +719,8 @@ const Table = (() => {
       state.manualOrder=handSlots(p).filter(j=>j!==action.handIndex).map(j=>p.hand[j]);
     }
     if(Game.act(state,action)===false){render();return;}
-    if(!automatic&&!discarding&&!state.result)sound(action.type==='skill'?'skill':'tap');
-    resetChoice(); save(); render();
-    TableFX.present(before,state,speed);
+    if(!automatic&&!discarding&&!state.result&&action.type!=='skill')sound('tap');
+    resetChoice(); save(); render(before);
   }
   function discardSelected(){
     const tile=state.players[0].hand[selected];
@@ -772,7 +772,8 @@ const Table = (() => {
       case 'rules':app.showRules();return;
       case 'feedback':app.showFeedback(b);return;
       case 'lobby':leave();return;
-      case 'next':waitsOpen=false;TableFX.reset();Game.next(state);resetChoice();save();break;
+      case 'next':waitsOpen=false;TableFX.reset();Game.next(state);resetChoice();save();
+        if(state.skills&&state.mode==='team'&&state.phase!=='over')SkillAudio.prepare(state.players.map(p=>p.character));break;
       case 'review':Records.open('review',b,state);return;
       case 'replay':{
         const settings=Game.optionsFor(state);
@@ -833,7 +834,7 @@ const Table = (() => {
     if(button){e.preventDefault();button.click();}
   }
   document.addEventListener('keydown',e=>{
-    if(!active||e.defaultPrevented||document.querySelector('#overlay:not([hidden])'))return;
+    if(!active||e.defaultPrevented||SkillScene.active||document.querySelector('#overlay:not([hidden])'))return;
     if(!modal&&!state.result){shortcut(e);return}
     if(e.key==='Escape' && modal){e.preventDefault();modal='';render();}
     else if((e.key==='Tab'||e.code==='Tab') && (modal||state.phase==='result'||state.phase==='over')){

@@ -179,6 +179,8 @@ const TableFX = (() => {
   function reset(){
     inbox.length=0;
     clear();
+    SkillScene.cancel();
+    SkillAudio.stop();
     DiscardFX.clear();
     announce.textContent='';
   }
@@ -227,7 +229,7 @@ const TableFX = (() => {
       const copy=element('div','fx-title');
       const speaker=element('span','fx-byline');
       speaker.append(element('span','',character.name),element('small','',blocked?'被'+blocked+'抵消':'技能发动'));
-      copy.append(speaker,element('strong','',character.skill));
+      copy.append(speaker,element('strong','',character.skill),element('span','fx-quote',SKILL_LINES[character.id].line));
       ribbon.append(illustration(character),particles(family),copy);
       node.appendChild(ribbon);
     }else{
@@ -235,16 +237,39 @@ const TableFX = (() => {
       if(motion)label.appendChild(illustration(character));
       const copy=element('span','fx-tag-copy');
       copy.append(element('small','',character.name+(blocked?' · 被'+blocked+'抵消':'')),element('strong','',skill?character.skill:titles[kind]));
+      if(skill)copy.appendChild(element('span','fx-quote',SKILL_LINES[character.id].line));
       label.appendChild(copy);
       node.appendChild(label);
     }
     active={node,victory,cue,impact:motion?impact(kind,victory):null};
     document.body.appendChild(node);
     layOut();
-    timeout=setTimeout(showNext,victory?1020+cue.tier*80:skill?1280:770);
+    timeout=setTimeout(showNext,victory?1020+cue.tier*80:skill?1650:770);
   }
 
-  function present(before,state,speed){
+  function present(before,state,speed,resume){
+    const events=changes(before,state);
+    const skill=events.find(cue=>cue.kind==='skill');
+    // One CPU decision can include a skill, discard and riichi. Play them in
+    // order without advancing the game or consuming any response opportunity.
+    const finish=()=>{
+      presentBoard(before,state,speed,events);
+      resume();
+    };
+    if(!document.hidden && !state.result && skill){
+      const c=CHARS.find(c=>c.id===state.players[skill.seat].character);
+      if(c && app.motionEnabled && app.preferences.cutins){
+        reset();
+        events.splice(events.indexOf(skill),1);
+        if(skill.seat===0)app.feedback('skill');
+        SkillScene.play(c,{speed,blocked:skill.blocked,onEnd:finish});
+        return;
+      }
+      if(c)SkillAudio.play(c,{speed,blocked:skill.blocked});
+    }
+    finish();
+  }
+  function presentBoard(before,state,speed,events){
     if(!document.hidden)DiscardFX.present(before,state,speed);
     const p=state.players[0];
     if(!document.hidden&&app.motionEnabled&&p.drawn!=null&&p.drawCount!==before.players[0].draws){
@@ -254,7 +279,6 @@ const TableFX = (() => {
         {transform:'translateY(0)',filter:'brightness(1)'}
       ],{duration:300,easing:'ease-out'});
     }
-    const events=changes(before,state);
     if(!events.length || document.hidden)return;
     const spoken=[];
     for(const event of events){

@@ -98,6 +98,10 @@ async function run() {
     const image = await read(new Request(url('assets/' + name)));
     assert.deepEqual(image, fs.readFileSync(local('assets/' + name)));
   }
-  console.log('Passed install integrity, on-demand art, interrupted cache retry and offline startup.');
+  for (const name of fs.readdirSync(local('assets/voice'))) {
+    const audio = await read(new Request(url('assets/voice/' + name)));
+    assert.deepEqual(audio, fs.readFileSync(local('assets/voice/' + name)));
+  }
+  console.log('Passed install integrity, on-demand art, interrupted cache retry and offline art and voices.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

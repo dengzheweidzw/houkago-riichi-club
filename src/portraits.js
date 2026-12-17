@@ -123,7 +123,9 @@
       rec.timer=setTimeout(animate,delay);
     }
     rec.wink=()=>animate(true);
-    schedule(rec.holder.matches('.gallery-art,.hero-art,.m-skill-art')?900+Math.random()*750:1250+Math.random()*3300);
+    const scene=rec.holder.closest?.('#skillScene');
+    if(scene)schedule(Number(scene.dataset.duration)*.29);
+    else schedule(rec.holder.matches('.gallery-art,.hero-art,.m-skill-art')?900+Math.random()*750:1250+Math.random()*3300);
   }
   function pose(rec){
     const {img,holder}=rec,id=img.dataset.portrait,rig=PORTRAIT_RIGS[id];
@@ -234,7 +236,7 @@
       else start(rec);
     }
   });
-  const targets='.hero-art,.seat-preview,.gallery-art,.m-spot,.m-skill-art,.m-result-portrait,.m-avatar';
+  const targets='.hero-art,.seat-preview,.gallery-art,.m-spot,.m-skill-art,.m-result-portrait,.m-avatar,.skill-actor';
   // Table updates replace the board DOM. Reattach the same painted layers when
   // the seat's portrait has not changed, so a discard cannot interrupt a blink.
   function reuseSeat(img,holder){
@@ -253,7 +255,7 @@
   }
   function refresh(){
     const allowed=!document.hidden&&root.dataset.portraits==='live';
-    const gallery=document.querySelector('#portraitGallery[open]');
+    const gallery=document.querySelector('#skillScene[open]')||document.querySelector('#portraitGallery[open]');
     const scope=gallery||(!document.getElementById('overlay').hidden?null:
       document.getElementById('game').classList.contains('hidden')?document.getElementById('lobby'):
       document.querySelector('#game .m-dialog')||document.getElementById('game'));
@@ -279,7 +281,7 @@
     for(const item of list){
       if(item.type==='attributes'||item.target===document.getElementById('game')||
           item.target===document.getElementById('cards')||item.target.matches?.('.gallery-art')||
-          [...item.addedNodes,...item.removedNodes].some(n=>n.id==='portraitGallery')){
+          [...item.addedNodes,...item.removedNodes].some(n=>n.id==='portraitGallery'||n.id==='skillScene')){
         refresh();break;
       }
     }

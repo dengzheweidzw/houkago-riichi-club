@@ -286,7 +286,7 @@ const Records = (() => {
       if(!four(o.teams,validTeam) || new Set(o.teams.map(ids=>role(ids[0]).school)).size!==4)return false;
     }
     return (o.lineup==null || lineup(o.lineup)) && (o.characters==null || lineup(o.characters)) &&
-      [o.randomStart,o.sfx,o.skills,o.motion,o.portraits,o.haptics].every(optionalBool) &&
+      [o.randomStart,o.sfx,o.skills,o.motion,o.portraits,o.haptics,o.voice,o.cutins].every(optionalBool) &&
       (o.mode==null || typeof o.mode==='string' && Object.hasOwn(modes,o.mode)) &&
       (o.seed==null || typeof o.seed==='string' && o.seed.length<=64) &&
       (o.skillMode==null || ['standard','classic','super'].includes(o.skillMode)) &&

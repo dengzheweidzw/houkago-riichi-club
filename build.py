@@ -14,12 +14,13 @@ ASSETS = ROOT / 'assets'
 STYLES = (
     'lobby.css', 'table.css', 'anime-room.css', 'anime-board.css',
     'fx.css', 'meld.css', 'skills-state.css', 'waits.css',
-    'records.css', 'table-v2.css', 'lobby-v2.css', 'gallery.css', 'portraits.css',
+    'records.css', 'table-v2.css', 'lobby-v2.css', 'gallery.css', 'portraits.css', 'skill-scene.css',
 )
 SCRIPTS = (
     'cast.js', 'rules.js', 'tiles.js', 'tactical.js',
     'game.js', 'fx.js', 'records.js', 'table.js', 'lobby.js',
-    'gallery.js', 'portrait-rigs.js', 'portraits.js',
+    'gallery.js', 'portrait-rigs.js', 'portraits.js', 'skill-lines.js',
+    'skill-nature.js', 'skill-magic.js', 'skill-sound.js', 'skill-audio.js', 'skill-scene.js',
 )
 HAND_IMAGES = ('discard-hand.webp', 'discard-release.webp')
 IMAGE_SUFFIXES = ('.avif', '-mini.webp')
@@ -72,6 +73,7 @@ def build_worker(names, stylesheet, script):
             'assets/icon-192.png', 'assets/icon-512.png']
     art = ['assets/' + name + suffix for name in names for suffix in IMAGE_SUFFIXES]
     art.extend('assets/' + filename for filename in HAND_IMAGES)
+    art.extend('assets/voice/' + name + '.mp3' for name in names[:-2])
 
     def digest(path):
         data = (ROOT / path.split('?')[0]).read_bytes()
@@ -104,6 +106,9 @@ def build_online(shell, css, js, names):
 
 
 def build_offline(shell, css, js, names):
+    clips = {name: base64.b64encode((ASSETS / 'voice' / (name + '.mp3')).read_bytes()).decode('ascii')
+             for name in names[:-2]}
+    js = js.replace('/*__CLIPS__*/null', json.dumps(clips, separators=(',', ':')))
     for filename in HAND_IMAGES:
         hand_image = base64.b64encode((ASSETS / filename).read_bytes()).decode('ascii')
         css = css.replace('../assets/' + filename, 'data:image/webp;base64,' + hand_image)

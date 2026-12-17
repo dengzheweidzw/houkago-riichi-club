@@ -94,7 +94,8 @@ const app=(()=>{
   skillMode,skills:skillMode!=='standard',difficulty:difficultyFor(storedPrefs),seed:cleanSeed(storedPrefs.seed),
   randomStart:storedPrefs.randomStart!==false,sfx:storedPrefs.sfx===true,
   haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false,
-  portraits:storedPrefs.portraits ?? (storedPrefs.motion!==false)
+  portraits:storedPrefs.portraits ?? (storedPrefs.motion!==false),
+  cutins:storedPrefs.cutins!==false,voice:storedPrefs.voice!==false
  };
  const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
  const motionEnabled=()=>cfg.motion&&!reducedMotion?.matches;
@@ -140,11 +141,17 @@ const app=(()=>{
  function remember(){try{localStorage.setItem(prefKey,JSON.stringify(cfg))}catch{}}
  function saveGame(s){if(s.phase==='over'){clearSave();return}saved=s;try{localStorage.setItem(saveKey,JSON.stringify(s));storageOK=true}catch{storageOK=false}}
  function clearSave(){saved=null;try{localStorage.removeItem(saveKey)}catch{}}
- function sound(kind='tap',tier=0){
-  if(!cfg.sfx)return;
+ function audioContext(){
+  if(!cfg.sfx)return null;
   try{
-   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
+   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return null;
    audio ||= new Audio();if(audio.state==='suspended')audio.resume().catch(()=>{});
+   return audio;
+  }catch{return null}
+ }
+ function sound(kind='tap',tier=0){
+  if(!audioContext())return;
+  try{
    const t=audio.currentTime;
    const tone=(freq,end,delay,tail,wave,vol)=>{const o=audio.createOscillator(),g=audio.createGain();o.type=wave;o.frequency.setValueAtTime(freq,t+delay);o.frequency.exponentialRampToValueAtTime(end,t+delay+tail);g.gain.setValueAtTime(.0001,t+delay);g.gain.exponentialRampToValueAtTime(vol,t+delay+.004);g.gain.exponentialRampToValueAtTime(.0001,t+delay+tail);o.connect(g).connect(audio.destination);o.start(t+delay);o.stop(t+delay+tail+.008)};
    if(kind==='win'){
@@ -162,6 +169,11 @@ const app=(()=>{
   const b=$('toggleSound');
   b.innerHTML=icon(cfg.sfx?'sound':'mute');
   b.setAttribute('aria-pressed',String(cfg.sfx));b.setAttribute('aria-label',cfg.sfx?'关闭音效':'开启音效');b.title=b.getAttribute('aria-label');
+ }
+ function toggleSound(){
+  cfg.sfx=!cfg.sfx;remember();paintSound();
+  if(!cfg.sfx)SkillAudio.stop();
+  else sound();
  }
  const activeLineup=()=>cfg.mode==='team'?cfg.teams.map(team=>team[0]):cfg.lineup;
  const skillLabel=s=>({standard:'标准规则',classic:'经典技能',super:'超能力'})[skillModeFor(s)];
@@ -432,7 +444,7 @@ const app=(()=>{
   $('keepGame').onclick=()=>challenge?closeSheet():openDraft(editSeat);
   $('newGame').onclick=()=>start(options);
  }
- const settingLabels={randomStart:'随机起家',sfx:'牌桌音效',motion:'牌桌动效',portraits:'动态立绘',haptics:'操作震动'};
+ const settingLabels={randomStart:'随机起家',sfx:'游戏声音',voice:'技能语音',cutins:'全屏技能演出',motion:'牌桌动效',portraits:'动态立绘',haptics:'操作震动'};
  function settingRow(key){
   const label=settingLabels[key];
   return '<div class="option-row"><div><strong>'+label+'</strong><small id="pref-note-'+key+'"></small></div><button type="button" class="switch" role="switch" aria-label="'+label+'" aria-describedby="pref-note-'+key+'" data-switch="'+key+'"><span></span></button></div>';
@@ -440,20 +452,24 @@ const app=(()=>{
  function refreshSwitches(){
   const descriptions={
    randomStart:cfg.randomStart?'首局随机决定庄家。':'首局由你坐庄。',
-   sfx:'触牌、舍牌和技能提示音。',
+   sfx:'控制牌桌声音、技能音效与语音。',
+   voice:cfg.sfx?'播放中文合成语音。关闭后保留字幕和技能音效。':'开启游戏声音后可播放中文合成语音。',
+   cutins:motionEnabled()?'点击画面可跳过。关闭后改为牌桌横幅。':'开启牌桌动效后可播放全屏演出。',
    portraits:reducedMotion?.matches?'系统已启用减弱动态效果，立绘保持静止。':'大厅、角色大图和牌桌上的呼吸与眨眼。关闭可节省电量。',
    motion:reducedMotion?.matches?'系统已启用减弱动态效果，直接显示出牌结果和静态提示。':'显示四家出牌的手部动作、鸣牌动效和技能演出。关闭后直接显示结果。',
    haptics:canVibrate()?'选牌轻振，出牌、鸣牌与和牌各有节奏。':'当前浏览器未提供震动，牌桌保留视觉提示。'
   };
   for(const button of $('sheet-body').querySelectorAll('[data-switch]')){
    const key=button.dataset.switch;
-   button.disabled=(key==='haptics'&&!canVibrate())||(['motion','portraits'].includes(key)&&!!reducedMotion?.matches);
+   button.disabled=(key==='haptics'&&!canVibrate())||(['motion','portraits'].includes(key)&&!!reducedMotion?.matches)||
+    (key==='cutins'&&!motionEnabled())||(key==='voice'&&!cfg.sfx);
    button.setAttribute('aria-checked',String(!button.disabled&&cfg[key]));
    $('pref-note-'+key).textContent=descriptions[key];
   }
  }
+ const feedbackRows=()=>['sfx','voice','motion','cutins','portraits','haptics'].map(settingRow).join('');
  function showFeedback(opener){
-  showSheet('牌桌反馈',settingRow('portraits')+settingRow('motion')+settingRow('haptics')+settingRow('sfx')+'<button class="btn-gold sheet-cta" id="backToPause">返回暂停菜单</button>','feedback',opener);
+  showSheet('牌桌反馈',feedbackRows()+'<button class="btn-gold sheet-cta" id="backToPause">返回暂停菜单</button>','feedback',opener);
   refreshSwitches();
   $('backToPause').onclick=closeSheet;
  }
@@ -491,7 +507,7 @@ const app=(()=>{
    choiceGroups.slice(1).map(choicesRow).join('')+
    '<div class="seed-row"><label for="seed">牌山种子</label><input id="seed" type="text" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="seed-tip" placeholder="留空随机"><button type="button" id="clearSeed">清空</button></div>'+
    '<p class="sheet-note" id="seed-tip">同规则、同种子可重现起始牌山。后续摸牌受出牌和鸣牌等选择影响。</p>'+
-   '<details class="feedback-settings"><summary>动态立绘、音效与震动</summary>'+settingRow('portraits')+settingRow('sfx')+settingRow('motion')+settingRow('haptics')+'</details>'+
+   '<details class="feedback-settings"><summary>技能演出、语音与牌桌反馈</summary>'+feedbackRows()+'</details>'+
    '<div class="lineup-actions"><span>'+(saved?'仅对新局生效，存档保留至开局。':'设置自动保存')+'</span><button class="btn-gold" id="applySetup"></button></div>','settings',opener);
   const seedInput=$('seed');
   seedInput.value=cfg.seed;
@@ -615,6 +631,7 @@ const app=(()=>{
    if(key==='haptics'){if(cfg.haptics)feedback('selection');else stopVibration()}
    if(key==='motion'||key==='portraits')syncMotion();else refreshSwitches();
    if(key==='sfx')paintSound();
+   if(!cfg.sfx||!cfg.voice)SkillAudio.stop();
    sound();
   }
  });
@@ -649,10 +666,10 @@ const app=(()=>{
  for(const button of document.querySelectorAll('[data-records]')){
   button.onclick=()=>{sound();Records.open(button.dataset.records,button)};
  }
- $('toggleSound').onclick=()=>{cfg.sfx=!cfg.sfx;remember();paintSound();sound()};
+ $('toggleSound').onclick=toggleSound;
  document.querySelector('.hero-art').innerHTML=characterPortrait(heroScene);
  summary();
- return {goLobby,saveGame,clearSave,sound,feedback,showFeedback,showRules,showSheet,closeSheet,
+ return {goLobby,saveGame,clearSave,sound,audioContext,toggleSound,feedback,showFeedback,showRules,showSheet,closeSheet,
   startSeeded:options=>requestStart(options,true),validSave:valid,
   get savedGame(){return saved},get preferences(){return cfg},
   get motionEnabled(){return motionEnabled()},get storageOK(){return storageOK}};

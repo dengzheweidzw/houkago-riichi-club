@@ -24,12 +24,20 @@
             '<h3 class="gallery-skill"></h3><p class="gallery-detail"></p>'+
             '<h3>被动特性</h3><p class="gallery-passive"></p>'+
           '</div>'+
+          '<div class="gallery-audio"><button type="button" data-preview>'+icon('M5 3L17 10 5 17Z')+'技能预览</button><button type="button" data-sound></button></div>'+
           (roles.length>1 ? '<nav aria-label="浏览立绘"><button type="button" data-page="-1">'+icon('M15 6l-6 6 6 6')+'上一位</button>'+
             '<span class="gallery-count"></span><button type="button" data-page="1">下一位'+icon('M9 6l6 6-6 6')+'</button></nav>' : '')+
         '</div>'+
       '</div>';
     const one = selector => dialog.querySelector(selector);
     const art = one('.gallery-art');
+    function setSound(){
+      const button=one('[data-sound]');
+      button.textContent=app.preferences.sfx?'声音开':'声音关';
+      button.setAttribute('aria-pressed',String(app.preferences.sfx));
+      button.setAttribute('aria-label',app.preferences.sfx?'关闭游戏声音':'开启游戏声音');
+    }
+    setSound();
     function show(change) {
       index = (index + change + roles.length) % roles.length;
       const c = roles[index];
@@ -52,12 +60,17 @@
       one('.gallery-copy').scrollTop = 0;
       if (roles.length>1) one('.gallery-count').textContent = (index+1)+' / '+roles.length;
       app.sound();
+      SkillAudio.prepare([c.id]);
     }
     let swiped=false;
     dialog.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (event.target===dialog || button===one('.gallery-close')) dialog.close();
       else if (button?.dataset.page) show(Number(button.dataset.page));
+      else if (button?.hasAttribute('data-preview')) SkillScene.play(roles[index],{preview:true});
+      else if (button?.hasAttribute('data-sound')) {
+        app.toggleSound();setSound();SkillAudio.prepare([roles[index].id]);
+      }
       else if (art.contains(event.target) && !swiped) art.dispatchEvent(new Event('portrait-tap'));
     });
     dialog.addEventListener('keydown', event => {
@@ -70,7 +83,7 @@
         if(!event.repeat)art.dispatchEvent(new Event('portrait-tap'));
       }
       if (event.key==='Tab') {
-        const first=one('.gallery-close'), last=one('[data-page="1"]') || one('.gallery-copy');
+        const first=one('.gallery-close'), last=one('[data-page="1"]') || one('[data-sound]');
         if (document.activeElement===(event.shiftKey ? first : last)) {
           event.preventDefault();
           (event.shiftKey ? last : first).focus({preventScroll:true});
