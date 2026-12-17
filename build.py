@@ -14,11 +14,14 @@ ASSETS = ROOT / 'assets'
 STYLES = (
     'lobby.css', 'table.css', 'anime-room.css', 'anime-board.css',
     'fx.css', 'meld.css', 'skills-state.css', 'waits.css',
+    'records.css', 'table-v2.css', 'lobby-v2.css',
 )
 SCRIPTS = (
     'cast.js', 'rules.js', 'tiles.js', 'tactical.js',
-    'game.js', 'fx.js', 'table.js', 'lobby.js',
+    'game.js', 'fx.js', 'records.js', 'table.js', 'lobby.js',
 )
+HAND_IMAGES = ('discard-hand.webp', 'discard-release.webp')
+IMAGE_SUFFIXES = ('.avif', '-mini.webp')
 
 
 def read_source(filename):
@@ -30,7 +33,7 @@ def encode(data):
     return base64.b85encode(data).decode('ascii').replace('<', '.')
 
 
-def pack_images():
+def image_names():
     characters = re.findall(r'''\bid\s*:\s*['"]([^'"]*)['"]''', read_source('cast.js'))
     names = characters + ['hero', 'clubroom']
     if len(characters) < 4 or len(names) != len(set(names)):
@@ -38,8 +41,12 @@ def pack_images():
     if not all(re.fullmatch(r'[a-z][a-z0-9_-]*', name) for name in names):
         raise ValueError('Invalid image ID in cast.js.')
 
+    return names
+
+
+def pack_images(names):
     formats = []
-    for suffix in ('.avif', '-mini.webp'):
+    for suffix in IMAGE_SUFFIXES:
         images = {name: encode((ASSETS / (name + suffix)).read_bytes()) for name in names}
         formats.append(images)
     return json.dumps(formats, separators=(',', ':'))
@@ -59,20 +66,44 @@ def write_bundle(filename, content):
     return f'{filename}?v={digest}'
 
 
-def build_online(shell, css, js):
+def build_worker(names, stylesheet, script):
+    core = ['index.html', stylesheet, script, 'manifest.webmanifest',
+            'assets/icon-192.png', 'assets/icon-512.png']
+    art = ['assets/' + name + suffix for name in names for suffix in IMAGE_SUFFIXES]
+    art.extend('assets/' + filename for filename in HAND_IMAGES)
+
+    def digest(path):
+        data = (ROOT / path.split('?')[0]).read_bytes()
+        return base64.b64encode(hashlib.sha256(data).digest()).decode('ascii')
+
+    # Only the tiny worker index contains the hashes. The game never embeds web artwork.
+    worker = read_source('service-worker.js')
+    for marker, paths in [('__APP_SHELL__', core), ('__ARTWORK__', art)]:
+        listing = {path: digest(path) for path in paths}
+        worker = worker.replace(marker, json.dumps(listing, separators=(',', ':')))
+    write_output('sw.js', worker)
+
+
+def build_online(shell, css, js, names):
     stylesheet = write_bundle('web/game.css', css + '\n' + read_source('online.css'))
-    script = write_bundle('web/game.js', 'window.onlineArt=true;\n' + js)
-    head = (f'<link rel="stylesheet" href="{stylesheet}">\n'
+    script = write_bundle('web/game.js', 'window.onlineArt=true;\n' + js + '\n' + read_source('install.js'))
+    head = ('<link rel="manifest" href="manifest.webmanifest">\n'
+            '<link rel="apple-touch-icon" href="assets/icon-192.png">\n'
+            f'<link rel="stylesheet" href="{stylesheet}">\n'
             f'<script defer src="{script}"></script>')
     html = shell.replace('<style>/*__CSS__*/</style>', head)
     html = html.replace('<script>/*__JS__*/</script>', '')
     html = html.replace('<body>', '<body><noscript>请在浏览器中启用 JavaScript 以开始牌局。</noscript>')
-    html = html.replace('</footer>', '<a class="offline-download" href="./offline.html" download>下载离线版</a></footer>')
+    links = ('<div class="offline-links">'
+             '<button class="offline-install" type="button" id="openInstall">安装与缓存</button>'
+             '<a class="offline-download" href="./offline.html" download>下载离线版</a></div>')
+    html = html.replace('</footer>', links + '</footer>')
     write_output('index.html', html)
+    build_worker(names, stylesheet, script)
 
 
-def build_offline(shell, css, js):
-    for filename in ('discard-hand.webp', 'discard-release.webp'):
+def build_offline(shell, css, js, names):
+    for filename in HAND_IMAGES:
         hand_image = base64.b64encode((ASSETS / filename).read_bytes()).decode('ascii')
         css = css.replace('../assets/' + filename, 'data:image/webp;base64,' + hand_image)
     js = js.replace("type:'image/webp'", 'type:window.gameImageType')
@@ -82,7 +113,7 @@ def build_offline(shell, css, js):
     payload = compressor.compress(raw) + compressor.flush()
 
     boot = read_source('boot.js').rstrip('\n')
-    boot = boot.replace('MEDIA_ASSETS', pack_images())
+    boot = boot.replace('MEDIA_ASSETS', pack_images(names))
     boot = boot.replace('DEFLATE_DATA', encode(payload)).replace('UNPACKED_SIZE', str(len(raw)))
     loader = '\n'.join((read_source('unpack.js'), read_source('compact-media.js'), boot))
     initial_style = '<style id="app-css">html{background:#191620;color:#fff7f2}body{margin:0}#lobby,#game,#overlay{display:none}</style>'
@@ -96,8 +127,9 @@ def build():
     shell = read_source('shell.html')
     css = '\n'.join(read_source(name) for name in STYLES)
     js = '\n'.join(read_source(name) for name in SCRIPTS).replace('/*__ART__*/', 'window.gameArt')
-    build_online(shell, css, js)
-    build_offline(shell, css, js)
+    names = image_names()
+    build_online(shell, css, js, names)
+    build_offline(shell, css, js, names)
 
 
 if __name__ == '__main__':

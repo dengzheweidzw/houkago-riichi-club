@@ -1,7 +1,9 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#181620"><title>雀一下 · 天才麻将少女</title>
-<link rel="stylesheet" href="web/game.css?v=9dc7bfa79f06cd4f">
-<script defer src="web/game.js?v=d57ad645129a7bc0"></script></head>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="stylesheet" href="web/game.css?v=fb1ac921f3ff93eb">
+<script defer src="web/game.js?v=65a731672b72a9f0"></script></head>
 <body><noscript>请在浏览器中启用 JavaScript 以开始牌局。</noscript>
 <div id="lobby">
 <header class="l-head"><div class="l-shell head-row">
@@ -13,16 +15,24 @@
  <section class="hero" aria-labelledby="heroTitle"><div class="hero-art"></div><div class="hero-shade"></div>
  <div class="hero-in"><div class="hero-kicker"><span></span>清澄高校麻雀部</div>
  <h1 id="heroTitle">雀<span>一下</span></h1>
- <div class="game-spec"><span>四人立直麻将</span><b>✦</b><span id="modeText">东风战</span><b>✦</b><span>单机对战</span></div>
- <div class="hero-actions"><button type="button" class="btn-gold" id="play"><i data-i="play"></i><span>准备对局</span></button><button type="button" class="btn-glass" id="setup"><i data-i="sliders"></i><span>对局设置</span></button></div></div>
+ <div class="game-spec"><span id="modeText">东风战</span><b>✦</b><span id="skillText">经典技能</span><b>✦</b><span id="levelText">进阶对手</span></div>
+ <div id="saveSummary" class="save-summary" hidden></div>
+ <div class="hero-actions"><button type="button" class="btn-gold" id="play" aria-describedby="saveSummary"><i data-i="play"></i><span>快速开局</span></button><button type="button" class="btn-glass" id="setup"><i data-i="sliders"></i><span>对局设置</span></button></div></div>
  <div class="hero-sign" aria-hidden="true"><span></span> KIYOSUMI</div></section>
+ <nav class="club-nav" aria-label="对局记录与工具">
+  <button type="button" data-records="stats" id="openStats"><i data-i="stats"></i>个人战绩</button>
+  <button type="button" data-records="yaku" id="openYaku"><i data-i="tiles"></i>役种图鉴</button>
+  <button type="button" data-records="review" id="openReview"><i data-i="review"></i>牌谱复盘</button>
+  <button type="button" data-records="backup" id="openBackup"><i data-i="archive"></i>存档管理</button>
+ </nav>
  <section class="roster" aria-labelledby="rosterTitle">
- <div class="section-head"><div class="section-name"><span class="section-slash"></span><h2 id="rosterTitle">本桌阵容</h2><small>TABLE LINEUP</small></div><span class="section-tip"><span id="rosterCount"></span> 位雀士 · 点击席位配置</span></div>
+ <div class="section-head"><div class="section-name"><span class="section-slash"></span><h2 id="rosterTitle">本桌阵容</h2><small>TABLE LINEUP</small></div><span class="section-tip" id="rosterCount"></span><button type="button" id="rosterPlay" class="brief-play"><span>配置四席</span><i data-i="arrow"></i></button></div>
+ <div class="next-match" id="nextMatch" hidden></div>
  <div id="cards" class="cards" role="group" aria-label="四席对局阵容"></div>
  <div id="skillBrief" class="skill-brief" aria-live="polite"></div>
  </section>
 </main>
-<footer class="l-shell foot"><span><i class="live-dot"></i> 单机模式</span><span>咲 -Saki- 同人游戏</span><a class="offline-download" href="./offline.html" download>下载离线版</a></footer>
+<footer class="l-shell foot"><span><i class="live-dot"></i> 四人立直麻将 · 单机</span><span>咲 -Saki- 同人游戏</span><div class="offline-links"><button class="offline-install" type="button" id="openInstall">安装与缓存</button><a class="offline-download" href="./offline.html" download>下载离线版</a></div></footer>
 </div>
 <main id="game" class="hidden"></main>
 <div id="table-announce" role="status" aria-live="polite" aria-atomic="true"></div>

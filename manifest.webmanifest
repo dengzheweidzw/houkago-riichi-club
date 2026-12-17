@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "雀一下",
+  "short_name": "雀一下",
+  "lang": "zh-CN",
+  "description": "四人立直麻将。挑选四席雀士，或代表学校参加团体战。",
+  "scope": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "theme_color": "#181620",
+  "background_color": "#191620",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

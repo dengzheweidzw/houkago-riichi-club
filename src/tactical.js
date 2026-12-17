@@ -40,6 +40,31 @@ const Tactical = (() => {
       return {tile,h,shanten,ukeire,improving};
     });
   }
+  // A missed draw can still help plan this discard. Use only the owner's hand
+  // and visible tiles, with the role's specialty breaking efficiency ties.
+  function missAdvice(s,i){
+    const p=s.players[i],seen=seenCounts(s,i),dora=unique(s.dora.map(Rules.nextDora));
+    const copies=(hand,t)=>hand.filter(tile=>tile===t).length;
+    const targets=hand=>{
+      if(p.character==='kuro')return hand.filter(t=>dora.includes(t));
+      return unique(hand).filter(t=>{
+        if(seen[t]===4)return false;
+        if(p.character==='sumiyo')return t>=27&&copies(hand,t)===1;
+        return (t>=27||t%9===0||t%9===8)&&copies(hand,t)===2;
+      });
+    };
+    const rows=choices(s,i);
+    for(const row of rows)row.targets=targets(row.h);
+    const best=rows.sort((a,b)=>a.shanten-b.shanten||b.ukeire-a.ukeire||b.targets.length-a.targets.length)[0];
+    const {tile,shanten,ukeire}=best;
+    const remaining=tiles=>tiles.map(t=>tileName(t)+'×'+(4-seen[t])).join('、');
+    let detail;
+    if(p.character==='kuro')detail='明宝牌未见张数 '+remaining(dora);
+    else if(p.character==='sumiyo')detail=best.targets.length?'字牌配对余张 '+remaining(best.targets):'没有可补对的单张字牌';
+    else detail=best.targets.length?'幺九对子可补刻 '+remaining(best.targets):'没有可补刻的幺九对子';
+    const status=shanten===0?'听牌':shanten+' 向听';
+    return {intel:'建议打'+tileName(tile)+'，'+status+'，有效牌 '+ukeire+' 张。'+detail+'。',hint:{tile,shanten,ukeire}};
+  }
   function tenpaiChoices(s,i,tsumo=true) {
     const p=s.players[i], seen=seenCounts(s,i);
     if(Rules.shanten(p.hand,p.calls)>0) return [];
@@ -136,9 +161,15 @@ const Tactical = (() => {
     const p=s.players[i], encode=(entry,intel)=>({intel,hint:{tile:entry.tile}});
     if(!can(s,i))return {intel:'当前无法发动。',hint:null};
     if(p.character==='hisa'){
-      const e=tenpaiChoices(s,i).sort((a,b)=>a.remaining-b.remaining || +a.furiten-+b.furiten || a.outs.length-b.outs.length)[0];
-      const out=e.outs.map(t=>tileName(t)+'×'+(4-e.seen[t])).join('、');
-      return encode(e,'切'+tileName(e.tile)+'取窄听。待 '+out+'，可见余量 '+e.remaining+' 枚。'+(e.furiten?'此听振听，需自摸。':''));
+      const routes=tenpaiChoices(s,i);
+      const narrow=routes.slice().sort((a,b)=>a.remaining-b.remaining || +a.furiten-+b.furiten || b.highest-a.highest)[0];
+      const wide=routes.sort((a,b)=>+a.furiten-+b.furiten || b.remaining-a.remaining || b.highest-a.highest)[0];
+      const describe=e=>'打'+tileName(e.tile)+'听'+e.outs.map(tileName).join('、')+'（未见 '+e.remaining+' 张'+(e.furiten?'，振听':'')+'）';
+      const canBoost=narrow.remaining<=3 && s.wall.length>0;
+      const advice=canBoost && !narrow.furiten && narrow.remaining*3>=wide.remaining ? narrow : wide;
+      let intel=describe(narrow)+(canBoost?'，下次普通摸牌从山顶三张找自摸。':'。');
+      if(narrow.tile!==wide.tile)intel+='另可'+describe(wide)+'。';
+      return {intel,hint:{tile:advice.tile},narrowTile:canBoost?narrow.tile:null};
     }
     if(p.character==='sera'){
       const e=tenpaiChoices(s,i).sort((a,b)=>b.highest-a.highest || b.remaining-a.remaining || +a.furiten-+b.furiten)[0];
@@ -281,5 +312,5 @@ const Tactical = (() => {
     const e=rows[0];
     return encode(e,'未鸣牌或改变摸牌时，下家将摸'+tileName(next)+'、对家将摸'+tileName(second)+'。建议切'+tileName(e.tile)+'，兼顾向听数与两枚预测牌的关联。');
   }
-  return {can,cast,skillReason};
+  return {can,cast,skillReason,missAdvice};
 })();

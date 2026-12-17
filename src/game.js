@@ -4,7 +4,7 @@ const Game = (() => {
   const titles = Object.fromEntries(ROSTER.map(c=>[c.id,c.skill]));
   const tactical = new Set(['hisa','mako','mihoko','teru','sumire','toki','ryuuka','tomoe','haru','sera','hiroe','kyouko','yuuko',
     'shiromi','kurumi','tomoki','hiroko','miharu']);
-  const drawPowers = {saki:4,yuuki:3,koromo:4,kana:5,kuro:6,yuu:5,komaki:5,hatsumi:3,kasumi:5,arata:5,kinue:4,suzu:4,
+  const drawPowers = {saki:4,hisa:3,yuuki:3,koromo:4,kana:5,kuro:6,yuu:5,komaki:5,hatsumi:3,kasumi:5,arata:5,kinue:4,suzu:4,
     aislinn:4,toyone:4,takami:6,seiko:3,izumi:4,sumiyo:4,seika:5,kaori:3,mutsuki:4};
   const postCallSkills = new Set(['ako','yuuko','kurumi','seiko']);
   const warm = t=>t<9||[9,11,13,14,15,17,18,22,24,26,33].includes(t);
@@ -43,21 +43,78 @@ const Game = (() => {
     if(!m.has(key))m.set(key,fn());
     return m.get(key);
   }
-  function note(s,str){s.log.push(str);if(s.log.length>70)s.log.shift()}
+  function note(s,str){s.log.push(str)}
+  const schools=Object.fromEntries(ROSTER.map(c=>[c.id,c.school]));
+  const stages=['先锋战','次锋战','中坚战','副将战','大将战'];
+  const stageName=s=>s.mode==='team'?stages[s.roundIndex]:'东'+['一','二','三','四'][s.roundIndex]+'局';
+  const school=(s,i)=>schools[s.players[i].character];
+  function teamLineups(teams){
+    if(teams==null){
+      teams=[...new Set(Object.values(schools))].slice(0,4).map(name=>cast.filter(id=>schools[id]===name));
+    }
+    const seen=new Set();
+    if(!Array.isArray(teams)||teams.length!==4)throw Error('请选择四所学校');
+    return teams.map(team=>{
+      const name=Array.isArray(team)&&schools[team[0]];
+      if(!name||seen.has(name)||team.length!==5||new Set(team).size!==5||
+        !team.every(id=>cast.includes(id)&&schools[id]===name))throw Error('每校须安排五名不同的本校雀士，四校不能重复');
+      seen.add(name);
+      return team.slice();
+    });
+  }
+  // Separate match identity from the reproducible shuffle. A seed challenge is a new match.
+  function newId(){
+    return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
+  }
+  function seedHash(text){
+    let hash=2166136261;
+    for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
+    return hash>>>0;
+  }
+  function random(s){
+    if(s.rng==null)return Math.random();
+    s.rng=(s.rng+0x6d2b79f5)>>>0;
+    let n=s.rng;
+    n=Math.imul(n^(n>>>15),n|1);
+    n^=n+Math.imul(n^(n>>>7),n|61);
+    return ((n^(n>>>14))>>>0)/4294967296;
+  }
+  function optionsFor(s){
+    return {mode:s.mode,randomStart:s.randomStart,skills:s.skills,
+      difficulty:s.difficulty||'advanced',skillMode:s.skillMode||(s.skills?'classic':'standard'),
+      seed:s.seed||'',characters:s.players.map(p=>p.character),teams:s.teams?.map(ids=>ids.slice())};
+  }
   function start(opts={}) {
-    const roster=lineup(opts);
-    const mode=opts.mode==='east'?'east':'single';
-    const randomStart=mode==='single' && opts.randomStart===true;
-    const initialDealer=randomStart?Math.floor(Math.random()*4):0;
-    const s={version:1,mode,skills:opts.skills!==false,randomStart,initialDealer,
-      dealer:initialDealer,roundIndex:0,honba:0,sticks:0,players:roster.map(character=>({character,score:25000})),roundHistory:[],log:[]};
+    const mode=['east','team'].includes(opts.mode)?opts.mode:'single';
+    const teams=mode==='team'?teamLineups(opts.teams):undefined;
+    const roster=teams?teams.map(team=>team[0]):lineup(opts);
+    const randomStart=mode!=='east' && opts.randomStart===true;
+    const skillMode=['standard','classic','super'].includes(opts.skillMode)?opts.skillMode:
+      opts.skills===false?'standard':'classic';
+    const difficulty=['casual','advanced','expert'].includes(opts.difficulty)?opts.difficulty:'advanced';
+    const seed=String(opts.seed??'').trim().slice(0,64)||newId();
+    const s={version:1,matchId:newId(),mode,teams,skillMode,skills:skillMode!=='standard',
+      difficulty,seed,rng:seedHash(seed),randomStart,roundIndex:0,honba:0,sticks:0,
+      players:roster.map(character=>({character,score:teams?100000:25000,winStreak:0})),roundHistory:[],log:[]};
+    s.initialDealer=randomStart?Math.floor(random(s)*4):0;
+    s.dealer=s.initialDealer;
     setup(s);return s;
   }
   function setup(s){
     cache.delete(s);
+    s.reviewFrames=[];
+    delete s.manualOrder;
+    if(s.mode==='team'){
+      s.players.forEach((p,i)=>{
+        p.character=s.teams[i][s.roundIndex];
+        p.winStreak=0;
+      });
+    }
     s.handStartScores=s.players.map(p=>p.score);
+    // One shuffle per round, independent of how many skill or AI choices preceded it.
+    if(s.seed)s.rng=seedHash(s.seed+'|'+s.roundIndex+'|'+s.honba);
     const deck=Array.from({length:136},(_,i)=>Math.floor(i/4));
-    for(let i=135;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+    for(let i=135;i>0;i--){const j=Math.floor(random(s)*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
     const dead=deck.splice(-14);
     s.rinshan=dead.slice(0,4); s.ind=[];s.ura=[];
     for(let i=4;i<14;i+=2){s.ind.push(dead[i]);s.ura.push(dead[i+1])}
@@ -66,9 +123,11 @@ const Game = (() => {
     for(const p of s.players){
       Object.assign(p,{hand:sort(deck.splice(-13)),calls:[],river:[],riichi:false,doubleRiichi:false,
         ippatsu:false,furiten:false,riichiFuriten:false,missedWait:null,skillUsed:false,armed:false,drawn:null,
+        passiveIntel:null,passiveHint:null,passiveHits:0,passiveDraw:false,passiveVeil:false,
+        skillStatus:null,junChoice:false,narrowTile:null,
         rinshanDraw:false,drawEffect:null,drawCount:0,hint:null,intel:null,veiled:false,ward:false,wardTarget:null,focusSuit:null,forbid:[]});
     }
-    s.wall=deck;note(s,'东'+['一','二','三','四'][s.roundIndex]+'局开局 · '+names[s.players[s.dealer].character]+'坐庄');
+    s.wall=deck;note(s,stageName(s)+'开局 · '+names[s.players[s.dealer].character]+'坐庄');
   }
   function visible(s,i){
     const v=count(s.players[i].hand);
@@ -117,16 +176,26 @@ const Game = (() => {
     return fillsGap(tile,counts) || (rank>=2 && counts[tile-1]>0 && counts[tile-2]>0) ||
       (rank<=6 && counts[tile+1]>0 && counts[tile+2]>0);
   }
-  function drawPreference(s,i){
+  function drawPreference(s,i,active,rinshan){
     const p=s.players[i],counts=count(p.hand);
     switch(p.character){
+      case 'saki':return rinshan?()=>0:t=>counts[t]===3?0:-1;
+      case 'haru':return t=>counts[t]===1?0:-1;
+      case 'yuuki':{
+        if(active)return ()=>0;
+        const before=Rules.shanten(p.hand,p.calls);
+        return t=>Rules.shanten(p.hand.concat(t),p.calls)<before?0:-1;
+      }
       case 'kuro':{
         const bonuses=s.dora.map(Rules.nextDora);
         return t=>bonuses.includes(t)?0:-1;
       }
       case 'yuu':return t=>warm(t)?0:-1;
       case 'komaki':return t=>terminal(t)&&!counts[t]?0:-1;
-      case 'kasumi':return t=>Math.floor(t/9)===p.focusSuit?0:-1;
+      case 'kasumi':{
+        const suit=active?p.focusSuit:dominantSuit(p);
+        return t=>Math.floor(t/9)===suit?0:-1;
+      }
       case 'kinue':return t=>fillsGap(t,counts)?0:-1;
       case 'aislinn':return t=>finishesSequence(t,counts)?0:-1;
       case 'mutsuki':return t=>finishesRyanmen(t,counts)?0:-1;
@@ -160,14 +229,133 @@ const Game = (() => {
       default:return ()=>0;
     }
   }
-  function usefulDraw(s,i,candidates,rinshan,preference){
+  function dominantSuit(p){
+    const counts=[0,0,0];
+    for(const tile of p.hand.concat(p.calls.flatMap(m=>m.tiles))){
+      if(tile<27)counts[Math.floor(tile/9)]++;
+    }
+    return counts.indexOf(Math.max(...counts));
+  }
+
+  // Passive timing is deterministic, so saving or replaying cannot reroll a perk.
+  // A fired active power uses its own window and takes precedence on that draw.
+  function passiveWindow(s,i,rinshan){
+    const p=s.players[i],turn=p.drawCount+1;
+    if(rinshan)return p.character==='saki'?2:0;
+    switch(p.character){
+      case 'yuuki':return turn===1||turn===3?2:0;
+      case 'koromo':
+        if(s.wall.length>24)return 0;
+        return turn%(s.wall.length<=12?2:3)===0?2:0;
+      case 'teru':
+        if(turn!==1||!p.winStreak)return 0;
+        return p.winStreak>=2?3:2;
+      case 'hisa':{
+        if(turn%3||Rules.shanten(p.hand,p.calls)!==0)return 0;
+        const seen=visible(s,i);
+        const remaining=Rules.waits(p.hand,p.calls).reduce((sum,t)=>sum+4-seen[t],0);
+        return remaining>0&&remaining<=3?2:0;
+      }
+      case 'kana':return turn%4===0&&s.players.some(o=>o.score>=p.score+8000)?2:0;
+      case 'hatsumi':return turn%(seatWind(s,i)===3?2:3)===0?2:0;
+      case 'suzu':return [6,10,14].includes(turn)?2:0;
+      case 'izumi':return turn===2||turn===4?2:0;
+      case 'takami':return [6,9,12,15].includes(turn)?2:0;
+      case 'komaki':return closed(p)&&turn%3===0?2:0;
+      case 'aislinn':return closed(p)&&turn%4===0?2:0;
+      case 'haru':case 'kaori':return !p.calls.length&&turn%4===0?2:0;
+      case 'toyone':return turn%3===0&&s.players.some(o=>o.riichi)?2:0;
+      case 'seiko':return !closed(p)&&turn%4===0?2:0;
+      case 'seika':return turn%3===0&&s.players.some(o=>o.score>p.score)?2:0;
+      case 'kuro':case 'arata':case 'kinue':case 'sumiyo':
+        return turn%3===0?2:0;
+      case 'saki':case 'yuu':case 'kasumi':case 'mutsuki':
+        return turn%4===0?2:0;
+      default:return 0;
+    }
+  }
+  const passiveAdviceTurns={
+    mako:3,mihoko:5,sumire:4,toki:5,ryuuka:6,tomoe:3,sera:3,
+    yuuko:3,hiroe:4,kyouko:4,shiromi:5,tomoki:4,hiroko:4,miharu:3
+  };
+  function passiveAdvice(s,i,afterCall=false){
+    const p=s.players[i],id=p.character,turn=p.drawCount;
+    if(id==='nodoka'){
+      const distance=Rules.shanten(p.hand,p.calls);
+      return {intel:distance<0?'和牌形':distance===0?'听牌':'当前 '+distance+' 向听'};
+    }
+    if(afterCall){
+      if(id==='ako')return openAdvice(s,i);
+      if(id==='kurumi'&&Tactical.can(s,i))return Tactical.cast(s,i);
+      return;
+    }
+    if(id==='momoko'&&turn===6){
+      p.passiveVeil=true;
+      return {intel:'本巡舍牌自动隐身，仍可被荣和。'};
+    }
+    if(id==='touka'&&closed(p)){
+      const dora=s.dora.map(Rules.nextDora);
+      const held=count(p.hand.concat(p.calls.flatMap(m=>m.tiles)));
+      return {intel:'手中明宝牌 '+dora.reduce((total,t)=>total+held[t],0)+' 张'};
+    }
+    if(id==='sae'){
+      const target=sealTarget(s,i);
+      if(target!=null)return {intel:'封印首选 '+names[s.players[target].character]};
+    }
+    if(id==='shizuno'){
+      const ready=s.players.filter(o=>o!==p&&o.armed);
+      if(ready.length)return {intel:'等待技能摸牌的对手有'+ready.map(o=>names[o.character]).join('、')+'。'};
+    }
+    if(id==='yumi'&&turn%3===0){
+      const threats=s.players.filter(o=>o!==p&&o.riichi);
+      if(threats.length){
+        const safe=unique(p.hand).filter(t=>threats.every(o=>o.river.some(d=>d.tile===t)));
+        return {intel:safe.length?'对所有立直家的现物有'+safe.map(nameTile).join('、')+'。':'手中没有对所有立直家都安全的现物。'};
+      }
+    }
+    if(id==='jun'&&turn%4===0&&s.wall.length)return {intel:'下家预计摸到'+nameTile(s.wall.at(-1))+'。'};
+    if(id==='hajime'&&turn%5===0&&s.wall.length)return {intel:'山底是'+nameTile(s.wall[0])+'。'};
+    if(id==='satomi'&&turn%5===0&&s.wall.length>=3)return {intel:'山顶第三张是'+nameTile(s.wall.at(-3))+'。'};
+    if(id==='awai'&&turn<=3&&s.wall.length){
+      const isDora=s.dora.some(t=>Rules.nextDora(t)===s.wall.at(-1));
+      return {intel:isDora?'山顶是明宝牌。':'山顶没有明宝牌。'};
+    }
+    const period=passiveAdviceTurns[id];
+    if(period&&turn%period===0&&Tactical.can(s,i))return Tactical.cast(s,i);
+  }
+  function updatePassive(s,i,afterCall=false){
     const p=s.players[i];
+    p.passiveHint=null;
+    p.passiveIntel=null;
+    if(!s.skills||s.skillMode!=='super')return;
+    const advice=passiveAdvice(s,i,afterCall);
+    if(!advice&&!p.passiveDraw)return;
+    p.passiveHits=(p.passiveHits||0)+1;
+    p.passiveIntel=advice?.intel||'特性生效，摸入'+nameTile(p.drawn)+'。';
+    p.passiveHint=advice?.hint||null;
+  }
+  function drawScore(s,i,t,rinshan){
+    const p=s.players[i];
+    return Rules.score(p.hand.concat(t),p.calls,t,{
+      tsumo:true,rinshan,riichi:p.riichi,doubleRiichi:p.doubleRiichi,ippatsu:p.ippatsu,
+      seat:seatWind(s,i),round:0,last:!rinshan&&s.wall.length===1,dora:s.dora,
+      ura:p.riichi?s.ura.slice(0,s.dora.length):[],
+      firstWin:!s.interrupted&&!p.drawCount&&!p.river.length?(s.dealer===i?'tenhou':'chiihou'):null
+    });
+  }
+  function usefulDraw(s,i,candidates,rinshan,preference){
+    const p=s.players[i],natural=candidates[0];
+    // Never suppress a legal self-draw or give up an immediate improvement.
+    if(drawScore(s,i,natural,rinshan))return 0;
+    const baseline=Math.max(0,Rules.shanten(p.hand.concat(natural),p.calls));
     let best=0,bestPriority=-1,bestVal=-Infinity;
     for(let k=0;k<candidates.length;k++){
       const t=candidates[k],priority=preference(t);
       if(priority<0||priority<bestPriority)continue;
-      const h=[...p.hand,t],distance=Rules.shanten(h,p.calls);
-      const win=distance<0&&Rules.score(h,p.calls,t,{tsumo:true,rinshan,riichi:p.riichi,seat:seatWind(s,i),round:0,last:!rinshan&&s.wall.length===1,dora:s.dora});
+      const h=p.hand.concat(t),distance=Rules.shanten(h,p.calls);
+      if(distance>baseline)continue;
+      const win=distance<0&&drawScore(s,i,t,rinshan);
+      if(p.character==='hisa'&&!win)continue;
       const v=(win?10000+(p.character==='kana'?win.base:0):0)-distance*100+handShape(h);
       if(priority>bestPriority||v>bestVal){best=k;bestPriority=priority;bestVal=v}
     }
@@ -177,30 +365,45 @@ const Game = (() => {
     if(!s.wall.length){finishDraw(s);return}
     cache.delete(s);
     const p=s.players[i],pile=rinshan?s.rinshan:s.wall;
-    let n=1;
+    let windowSize=0;
     p.drawEffect=null;
-    if(p.armed&&(p.character==='saki')===rinshan){
+    p.passiveDraw=false;
+    p.narrowTile=null;
+    const active=p.armed&&(p.character==='saki')===rinshan;
+    if(active){
       p.armed=false;
-      if(blocked(s,i))p.drawEffect='blocked';
-      else{
-        p.drawEffect='applied';
-        n=drawPowers[p.character]||1;
-        if(p.character==='hatsumi'&&seatWind(s,i)===3)n=6;
-        if(p.character==='seiko')n=Math.min(5,2+p.calls.filter(m=>m.type!=='ankan').length);
-        note(s,names[p.character]+'的「'+titles[p.character]+'」生效');
+      if(blocked(s,i)){
+        p.drawEffect='blocked';
+        p.skillStatus='blocked';
+      }else{
+        windowSize=drawPowers[p.character]||1;
+        if(p.character==='hatsumi'&&seatWind(s,i)===3)windowSize=6;
+        if(p.character==='seiko')windowSize=Math.min(5,2+p.calls.filter(m=>m.type!=='ankan').length);
       }
+    }else if(s.skills&&s.skillMode==='super'){
+      windowSize=passiveWindow(s,i,rinshan);
     }
-    const preference=p.drawEffect==='applied'?drawPreference(s,i):null;
-    const offset=n===1?0:usefulDraw(s,i,pile.slice(-n).reverse(),rinshan,preference);
-    const end=pile.length-1;
-    [pile[end],pile[end-offset]]=[pile[end-offset],pile[end]];
-    if(preference&&preference(pile[end])<0)p.drawEffect='ordinary';
+    if(windowSize>0){
+      const candidates=pile.slice(-windowSize).reverse();
+      const offset=usefulDraw(s,i,candidates,rinshan,drawPreference(s,i,active,rinshan));
+      const end=pile.length-1;
+      const changed=pile[end]!==pile[end-offset];
+      [pile[end],pile[end-offset]]=[pile[end-offset],pile[end]];
+      if(active){
+        p.drawEffect=changed?'applied':'ordinary';
+        p.skillStatus=changed?'applied':'missed';
+        note(s,names[p.character]+'的「'+titles[p.character]+'」'+(changed?'生效':'照常摸牌'));
+      }else p.passiveDraw=changed;
+    }
     const tile=pile.pop();
     if(rinshan)s.deadUsed.push(s.wall.shift());
     sort(p.hand);p.hand.push(tile);p.drawn=tile;p.drawCount++;p.rinshanDraw=rinshan;
     p.furiten=false;p.forbid=[];p.hint=null;
     if(!p.ward&&!p.veiled)p.intel=null;
     s.turn=i;s.phase='discard';s.pending=null;
+    if(p.drawEffect==='ordinary'&&!p.riichi&&['kuro','sumiyo','kaori'].includes(p.character)
+      &&!winScore(s,i,tile,true))Object.assign(p,Tactical.missAdvice(s,i));
+    updatePassive(s,i);
   }
   // An empty reason is the game's permission to activate. The table displays the same result.
   function skillReason(s,i){
@@ -208,6 +411,8 @@ const Game = (() => {
       const p=s.players[i],id=p.character,n=s.wall.length;
       if(!s.skills)return '本场未启用技能';
       if(s.result||s.phase==='over')return '本局已结束';
+      if(p.junChoice)return '请选择山顶牌的去留';
+      if(p.passiveVeil)return '特性隐身中 · 待舍牌';
       if(p.ward)return p.wardTarget==null?'结界守护中':'封锁中 · '+names[s.players[p.wardTarget].character];
       if(p.veiled)return '已隐身 · 待舍牌';
       if(p.armed)return id==='saki'?'已发动 · 待开杠':'已发动 · 待摸牌';
@@ -216,6 +421,8 @@ const Game = (() => {
           const status={applied:'生效',ordinary:'照常摸牌',blocked:'被结界抵消'}[p.drawEffect];
           if(status)return status+' · 摸入'+nameTile(p.drawn);
         }
+        if(p.skillStatus==='blocked')return '已被抵消';
+        if(p.skillStatus==='missed')return '已使用 · 未命中';
         return '本局已使用';
       }
       if(p.riichi)return '立直后无法发动';
@@ -250,7 +457,7 @@ const Game = (() => {
           const counts=count(p.hand);
           return counts.some((_,t)=>finishesRyanmen(t,counts))?'':'需有 23 至 78 的同花连续搭子';
         }
-        case 'kana':return s.players.every(o=>o.score>=p.score)?'':'需处于末位或并列末位';
+        case 'kana':return s.players.every(o=>o.score>=p.score)&&s.players.some(o=>o.score>p.score)?'':'需处于末位且有人领先';
         case 'shizuno':return s.players.some((o,j)=>j!==i&&(!o.skillUsed||o.armed))?'':'对手已无可抵消的技能';
         case 'ako':return closed(p)?'需先吃、碰或明杠':'';
         case 'touka':return closed(p)?'':'需保持门前清';
@@ -274,7 +481,7 @@ const Game = (() => {
     const defender=s.players.find(p=>p.ward&&p.wardTarget===i) ??
       s.players.find((p,j)=>j!==i&&p.ward&&p.wardTarget==null);
     if(!defender)return null;
-    defender.ward=false;defender.wardTarget=null;
+    defender.ward=false;defender.wardTarget=null;defender.skillStatus='applied';
     const name=names[s.players[i].character],title=titles[s.players[i].character];
     defender.intel='「'+titles[defender.character]+'」抵消了'+name+'的「'+title+'」。';
     note(s,defender.intel);return defender;
@@ -337,6 +544,14 @@ const Game = (() => {
     const safe=unique(p.hand).filter(t=>!waits.includes(t)),tile=prefer(s,i,safe);
     return {intel:names[threat.character]+'的待牌：'+waits.map(nameTile).join('、')+'。'+(tile===null?'手中每种牌都在待牌内。':'建议打'+nameTile(tile)+'。'),hint:tile===null?null:{tile}};
   }
+  function resolveJun(s,i,bury){
+    const p=s.players[i];
+    if(bury)s.wall.unshift(s.wall.pop());
+    p.junChoice=false;p.skillStatus='applied';
+    p.intel=bury?'已将所见牌移至活牌山底。':'已保留山顶的'+nameTile(s.wall.at(-1))+'。';
+    note(s,names[p.character]+(bury?'将山顶牌移至山底':'保留山顶牌'));
+    cache.delete(s);
+  }
   function activate(s,i){
     const p=s.players[i],id=p.character;
     p.skillUsed=true;
@@ -352,7 +567,10 @@ const Game = (() => {
       note(s,p.intel);
     }
     else if(id==='momoko'){p.veiled=true;p.intel='隐形步已发动，下一张舍牌不会被吃、碰或明杠。'}
-    else if(id==='jun'){s.wall.unshift(s.wall.pop());p.intel='原本位于山顶的牌已移到活牌山底。'}
+    else if(id==='jun'){
+      p.junChoice=true;
+      p.intel='山顶是'+nameTile(s.wall.at(-1))+'。请选择保留或移至山底。';
+    }
     else if(id==='hajime'){
       const end=s.wall.length-1;
       [s.wall[0],s.wall[end]]=[s.wall[end],s.wall[0]];
@@ -372,17 +590,19 @@ const Game = (() => {
       p.intel='星轨所见：当前山顶是'+nameTile(s.wall[end])+'。无人鸣牌或改变牌山时，下家将摸到它。';
     }
     else if(id==='kasumi'){
-      const suits=[0,0,0];
-      for(const tile of p.hand.concat(p.calls.flatMap(m=>m.tiles)))if(tile<27)suits[Math.floor(tile/9)]++;
-      p.focusSuit=suits.indexOf(Math.max(...suits));p.armed=true;
+      p.focusSuit=dominantSuit(p);p.armed=true;
       p.intel='一色结界已锁定'+['万','筒','索'][p.focusSuit]+'子，下次普通摸牌时生效。';
     }
     else p.armed=true;
+    if(defender)p.skillStatus='blocked';
+    else if(p.ward||p.armed||p.junChoice||p.veiled)p.skillStatus='pending';
+    else p.skillStatus='applied';
     cache.delete(s);
   }
   function normalOptions(s,i){
     return memo(s,'own'+i,()=>{
       const p=s.players[i],a=[],drawn=p.drawn;
+      if(p.junChoice)return [{type:'keepTop'},{type:'sendBottom'}];
       if(drawn!==null&&winScore(s,i,drawn,true))a.push({type:'tsumo',tile:drawn});
       const legal=p.riichi?[drawn]:unique(sort(p.hand.slice())).filter(t=>!p.forbid.includes(t));
       for(const tile of legal)a.push(p.riichi?{type:'discard',tile,handIndex:p.hand.length-1}:{type:'discard',tile});
@@ -398,6 +618,20 @@ const Game = (() => {
       return a;
     });
   }
+  function rememberDecision(s,tile,index,declare){
+    const p=s.players[0];
+    const frames=s.reviewFrames??=[];
+    const melds=s.players.map(player=>player.calls.map(m=>({...m,tiles:m.tiles.slice()})));
+    const frame={
+      kind:declare?'riichi':'discard',turn:p.river.length+1,tile,index,locked:p.riichi,
+      hand:p.hand.slice(),forbid:p.forbid.slice(),calls:melds[0],melds,
+      rivers:s.players.map(player=>player.river.map(d=>({...d}))),
+      dora:s.dora.slice(),riichi:s.players.map(player=>player.riichi)
+    };
+    // Keep the declaration and the last decision. Never include another player's hand or the wall.
+    if(frames.at(-1)?.kind==='discard')frames.pop();
+    frames.push(frame);
+  }
   function discard(s,i,t,declare,handIndex){
     const p=s.players[i];
     const drawnIndex=p.drawn===null?-1:p.hand.length-1;
@@ -405,11 +639,23 @@ const Game = (() => {
     const index=handIndex??(drawnIndex>=0&&p.hand[drawnIndex]===t?drawnIndex:p.hand.indexOf(t));
     if(index<0||p.hand[index]!==t)throw Error('缺少牌');
     const tsumogiri=drawnIndex>=0&&index===drawnIndex;
+    if(i===0)rememberDecision(s,t,index,declare);
     p.hand.splice(index,1);sort(p.hand);
+    if(p.drawEffect==='ordinary')p.intel=null;
     p.ippatsu=false;p.drawn=null;p.drawEffect=null;p.forbid=[];p.hint=null;p.rinshanDraw=false;
     p.river.push({tile:t,riichi:declare,called:false,tsumogiri});s.lastDiscard={seat:i,tile:t};
     note(s,names[p.character]+(declare?' 立直 · ':' ')+(tsumogiri?'摸切 ':'手切 ')+nameTile(t));
-    s.pending={seat:i,tile:t,declare,veiled:!!p.veiled};p.veiled=false;s.phase='react';s.turn=i;cache.delete(s);
+    if(p.veiled)p.skillStatus='applied';
+    if(p.narrowTile===t){
+      p.armed=true;
+      p.skillStatus='pending';
+      p.intel='已选窄听，下次普通摸牌优先寻找自摸牌。';
+    }
+    p.narrowTile=null;
+    s.pending={seat:i,tile:t,declare,veiled:!!(p.veiled||p.passiveVeil)};
+    p.veiled=false;p.passiveVeil=false;p.passiveDraw=false;p.passiveHint=null;
+    p.passiveIntel=s.skills&&s.skillMode==='super'&&p.character==='nodoka'?passiveAdvice(s,i).intel:null;
+    s.phase='react';s.turn=i;cache.delete(s);
   }
   function forbidden(tile,group,type){
     const v=[tile];
@@ -476,6 +722,7 @@ const Game = (() => {
     if(action.type==='minkan'){applyKan(s,i,'minkan',q.tile);return}
     p.forbid=forbidden(q.tile,action.tiles,action.type);
     s.phase='discard';s.turn=i;s.pending=null;
+    updatePassive(s,i,true);
     note(s,names[p.character]+(action.type==='chi'?' 吃 ':' 碰 ')+nameTile(q.tile));
   }
   function isFourKanAbort(s){return s.kans.length===4&&new Set(s.kans).size>1}
@@ -495,13 +742,21 @@ const Game = (() => {
       delta=r.delta.map((value,i)=>value-(s.players[i].riichi?1000:0));
     }
     const detail=r.type==='tsumo'&&Number.isInteger(r.tile)?nameTile(r.tile):r.detail;
-    s.roundHistory.push({roundIndex:s.roundIndex,honba:s.honba,dealer:s.dealer,
+    s.roundHistory.push({roundIndex:s.roundIndex,honba:s.honba,dealer:s.dealer,characters:s.players.map(p=>p.character),
       title:r.title,detail,scores,delta,sticks:s.sticks});
   }
   function settle(s,r,repeat){
     const p=s.players;
-    r.repeat=repeat;r.final=s.mode==='single'||p.some(x=>x.score<0)||
+    const team=s.mode==='team';
+    r.repeat=!team&&repeat;
+    r.final=team?s.roundIndex===stages.length-1:s.mode==='single'||p.some(x=>x.score<0)||
       (s.roundIndex===3&&(!repeat||(r.type==='tsumo'||r.type==='ron'||r.type==='nagashi')&&rankOrder(s)[0]===s.dealer));
+    p.forEach((player,i)=>{
+      const won=(r.type==='tsumo'||r.type==='ron')&&r.winner===i;
+      player.winStreak=won?(player.winStreak||0)+1:0;
+    });
+    const last=s.reviewFrames?.at(-1);
+    if(last?.locked&&r.from!==0)s.reviewFrames.pop();
     // At the end of a match any deposits still on the table go to first place (initial seat breaks ties).
     if(r.final&&s.sticks){
       const lead=rankOrder(s)[0];
@@ -548,6 +803,8 @@ const Game = (() => {
     const {delta,breakdown}=winSettlement(s,[i],score.base,tsumo,from,s.sticks*1000);
     s.sticks=0;delta.forEach((d,j)=>s.players[j].score+=d);
     const type=tsumo?'tsumo':'ron';
+    const decision=s.reviewFrames?.at(-1);
+    if(!tsumo&&from===0&&!kan&&decision?.tile===t)decision.kind='dealIn';
     settle(s,{type,winner:i,from:tsumo?null:from,tile:t,scoring:score,delta,breakdown,tenpai:[],
       title:names[s.players[i].character]+' · '+(tsumo?'自摸':'荣和'),detail:(tsumo?'自摸':names[s.players[from].character]+'放铳')+' · '+nameTile(t)},i===s.dealer);
   }
@@ -589,6 +846,8 @@ const Game = (() => {
     const p=s.players[i],ron=a.find(x=>x.type==='ron');if(ron)return ron;
     if(!a.length)return null;
     const old=Rules.shanten(p.hand,p.calls);
+    const threatened=cpuThreats(s,i).length>0;
+    const folding=threatened && lastRound(s) && rankOrder(s)[0]===i;
     let selected=null,best=-Infinity;
     for(const op of a){
       const t=op.tile,rest=minus(p.hand,takeList(op.tiles,t)),calls=[...p.calls,op];
@@ -601,6 +860,10 @@ const Game = (() => {
       const f=forbidden(t,op.tiles,op.type);
       const d=op.type==='minkan'?Rules.shanten(rest,calls):Math.min(...unique(rest).filter(x=>!f.includes(x)).map(x=>Rules.shanten(minus(rest,[x]),calls)));
       if(d>=old&&!(op.type==='minkan'&&d<=old))continue;
+      if(threatened&&(folding||d>0||op.type==='minkan'))continue;
+      // Do not give up a closed hand for a speculative open kan.
+      if(op.type==='minkan'&&closed(p)&&p.character!=='saki'&&d>0)continue;
+      if(op.type==='minkan'&&wouldAbortOnKan(s,i))continue;
       const value=-10*d+(op.type==='minkan'?3:0)+(valued(t)?1:0);
       if(value>best){best=value;selected=op}
     }
@@ -629,7 +892,7 @@ const Game = (() => {
       p.riichi=true;p.doubleRiichi=p.river.length===1&&!s.interrupted;p.ippatsu=true;p.score-=1000;s.sticks++;
       const sealer=s.players.find(o=>o.ward&&o.wardTarget===i);
       if(sealer&&!p.armed){
-        sealer.ward=false;sealer.wardTarget=null;
+        sealer.ward=false;sealer.wardTarget=null;sealer.skillStatus='missed';
         sealer.intel=names[p.character]+'已立直，无法再发动技能，封印解除。';
         note(s,sealer.intel);
       }
@@ -646,12 +909,14 @@ const Game = (() => {
     if(s.phase!=='result')return false;
     if(!Array.isArray(s.roundHistory))recordRound(s);
     if(s.result.final){s.phase='over';cache.delete(s);return true}
-    if(s.result.type==='draw'||s.result.type==='abort'||s.result.repeat)s.honba++;else s.honba=0;
+    if(s.mode!=='team'&&(s.result.type==='draw'||s.result.type==='abort'||s.result.repeat))s.honba++;
+    else s.honba=0;
     if(!s.result.repeat){s.dealer=nextSeat(s.dealer);s.roundIndex++}
     setup(s);return true;
   }
   function execute(s,i,op,handIndex=op.handIndex){
     if(op.type==='skill')activate(s,i);
+    else if(op.type==='keepTop'||op.type==='sendBottom')resolveJun(s,i,op.type==='sendBottom');
     else if(op.type==='tsumo')finishWin(s,i,op.tile,true,null);
     else if(op.type==='kyuushu')finishDraw(s,'九种九牌');
     else if(op.type==='ankan'||op.type==='kakan')declareKan(s,i,op);
@@ -673,7 +938,7 @@ const Game = (() => {
     else execute(s,0,op,handIndex);
     return true;
   }
-  const lastRound=s=>s.mode==='single'||s.roundIndex===3;
+  const lastRound=s=>s.mode==='single'||s.roundIndex===(s.mode==='team'?4:3);
   function expensiveMelds(s,player){
     const open=player.calls.filter(m=>m.type!=='ankan');
     if(open.length<2)return false;
@@ -684,17 +949,86 @@ const Game = (() => {
     const suits=new Set(tiles.filter(t=>t<27).map(t=>Math.floor(t/9)));
     return visibleDora>=3||dragonSets>=2||(open.length>=3&&suits.size<=1);
   }
+  const playstyles=Object.fromEntries(ROSTER.map(c=>[c.id,c.playstyle]));
+  function cpuThreats(s,i){
+    if(s.difficulty==='casual')return [];
+    const checkMelds=s.difficulty==='expert'||lastRound(s);
+    return s.players.filter((other,j)=>j!==i && (other.riichi || s.pending?.seat===j&&s.pending.declare ||
+      checkMelds&&expensiveMelds(s,other)));
+  }
+  function liveWaitCount(hand,calls,seen){
+    return Rules.waits(hand,calls).reduce((total,t)=>total+4-seen[t],0);
+  }
+  function wouldAbortOnKan(s,i){
+    return s.kans.length===3&&s.kans.some(seat=>seat!==i);
+  }
+  function chooseKan(s,i,options){
+    const kans=options.filter(op=>op.type==='ankan'||op.type==='kakan');
+    if(!kans.length||wouldAbortOnKan(s,i))return;
+    const p=s.players[i],seen=visible(s,i),threatened=cpuThreats(s,i).length>0;
+    const before=options.filter(a=>a.type==='discard').map(a=>minus(p.hand,[a.tile]));
+    const nearest=Math.min(...before.map(h=>Rules.shanten(h,p.calls)));
+    const locked=lastRound(s)&&rankOrder(s)[0]===i;
+    const prefersKan=p.character==='saki';
+    if(threatened&&(nearest>0||locked))return;
+    if(!prefersKan&&s.difficulty==='expert'&&nearest>1&&s.wall.length<20)return;
+
+    const currentOuts=nearest===0?Math.max(...before.map(h=>liveWaitCount(h,p.calls,seen))):0;
+    for(const op of kans){
+      if(threatened&&(op.type==='kakan'||!prefersKan))continue;
+      const t=op.tile, quad={type:op.type,tiles:[t,t,t,t]};
+      const concealed=op.type==='ankan';
+      const hand=minus(p.hand,concealed?quad.tiles:[t]);
+      const calls=concealed?p.calls.concat(quad):p.calls.map(m=>m.type==='pon'&&m.tiles[0]===t?quad:m);
+      // Compare the guaranteed shape before drawing an unknown supplement.
+      if(Rules.shanten(hand,calls)>nearest)continue;
+      if(currentOuts>0){
+        const remaining=liveWaitCount(hand,calls,seen);
+        if(!remaining||remaining+(prefersKan?1:0)<currentOuts)continue;
+      }
+      return op;
+    }
+  }
+  function waitValue(s,i,tile,rest,seen){
+    const p=s.players[i],waits=Rules.waits(rest,p.calls);
+    const furiten=waits.includes(tile)||p.river.some(d=>waits.includes(d.tile));
+    const ctx={seat:seatWind(s,i),round:0,dora:s.dora,
+      riichi:closed(p)&&p.score>=1000&&s.wall.length>=4};
+    let live=0,ronOuts=0,points=0;
+    for(const wait of waits){
+      const copies=4-seen[wait];
+      if(!copies)continue;
+      const hand=rest.concat(wait);
+      const ron=!furiten&&Rules.score(hand,p.calls,wait,ctx);
+      const score=ron||Rules.score(hand,p.calls,wait,{...ctx,tsumo:true});
+      if(!score)continue;
+      live+=copies;
+      if(ron)ronOuts+=copies;
+      points+=copies*score.base;
+    }
+    if(!live)return -50;
+    const valuesPoints=['koromo','kana','sera','touka'].includes(p.character);
+    const weight=valuesPoints?2:s.difficulty==='expert'?1:0;
+    const narrow=p.character==='hisa'&&waits.length===1&&terminal(waits[0])&&ronOuts>=2;
+    return live+ronOuts+(ronOuts?0:-6)+weight*Math.min(6,points/live/500)+(narrow?1:0);
+  }
+  function hasDrawTarget(id,hand,seen){
+    const c=count(hand);
+    if(id==='kaori')return c.some((n,t)=>n===2&&terminal(t)&&seen[t]<4);
+    if(id==='sumiyo')return c.some((n,t)=>n===1&&t>=27&&seen[t]<4);
+    if(id==='kinue')return c.some((_,t)=>fillsGap(t,c)&&seen[t]<4);
+    return false;
+  }
   function chooseDiscard(s,i,a){
     const p=s.players[i],base=a.filter(x=>x.type==='discard');
     if(p.riichi||base.length===1)return base[0].tile;
-    if(p.hint&&base.some(op=>op.tile===p.hint.tile))return p.hint.tile;
-    const final=lastRound(s);
-    const threats=s.players.filter((other,j)=>j!==i&&(other.riichi||final&&expensiveMelds(s,other)));
-    const protectLead=threats.length>0&&final&&rankOrder(s)[0]===i;
-    const seen=visible(s,i);
-    // The unrestricted attack uses the same visible-tile calculation as the efficiency hint.
-    if(!threats.length&&!p.forbid.length)return Rules.hint(p.hand,p.calls,seen).tile;
-
+    const threats=cpuThreats(s,i),expert=s.difficulty==='expert',casual=s.difficulty==='casual';
+    const order=rankOrder(s),final=lastRound(s);
+    const protectLead=final&&order[0]===i;
+    const chasing=expert&&final&&order[3]===i&&s.players[order[2]].score>p.score;
+    const seen=visible(s,i),style=playstyles[p.character];
+    const advice=p.hint?.tile??p.passiveHint?.tile;
+    const bonuses=s.dora.map(Rules.nextDora);
     const candidates=base.map(({tile})=>{
       const rest=minus(p.hand,[tile]),distance=Rules.shanten(rest,p.calls);
       return {tile,rest,distance};
@@ -703,17 +1037,32 @@ const Game = (() => {
     let best=-Infinity,bestShape=-Infinity,choice=base[0].tile;
     for(const {tile,rest,distance} of candidates){
       if(!threats.length&&distance>closest)continue;
-      let outs=0;
-      for(let draw=0;draw<34;draw++){
-        if(seen[draw]<4&&Rules.shanten(rest.concat(draw),p.calls)<distance)outs+=4-seen[draw];
+      // In a quiet hand, prefer speed. At tenpai compare live, legal outs.
+      let value=-100*distance;
+      if(distance===0)value+=waitValue(s,i,tile,rest,seen);
+      else if(!casual||p.character==='nodoka'){
+        for(let draw=0;draw<34;draw++){
+          if(seen[draw]<4&&Rules.shanten(rest.concat(draw),p.calls)<distance)value+=(4-seen[draw])/2;
+        }
       }
-      // Four more unseen improving tiles contribute one point against the defensive bonuses.
-      let value=-100*distance+outs/4;
-      if(threats.length&&(distance>0||protectLead)){
-        const safety=protectLead?140:distance>=2?115:18;
-        for(const opponent of threats)if(opponent.river.some(d=>d.tile===tile))value+=safety;
-        if(tile>=27)value+=2*seen[tile];
+      if(threats.length){
+        let safety=distance>=2?115:20;
+        if(protectLead)safety=155;
+        else if(chasing)safety=8;
+        else if(distance===0)safety=4;
+        if(style==='防守控场')safety*=1.25;
+        if(expert&&s.wall.length<=12&&!chasing&&distance>0)safety+=25;
+        const safeAgainst=threats.filter(o=>o.river.some(d=>d.tile===tile)).length;
+        value+=safety*safeAgainst/threats.length;
+        if(tile>=27)value+=seen[tile];
+        if(expert&&safeAgainst<threats.length&&tile<27&&tile%9>=3&&tile%9<=5)value-=2;
       }
+      // A skill can break close decisions; a defensive tip alone cannot dismantle a ready hand.
+      if(tile===advice)value+=p.character==='yumi'&&threats.length?35:2;
+      if(p.armed&&hasDrawTarget(p.character,rest,seen))value+=2;
+      if(bonuses.includes(tile))value-=p.character==='kuro'?5:expert?2:0;
+      if(p.character==='saki'&&rest.filter(t=>t===tile).length===2)value-=4;
+      if(p.character==='hisa'&&distance===0&&p.narrowTile===tile)value+=2;
       const valueHonor=tile>=31||tile===27||tile===27+seatWind(s,i);
       const shape=handShape(rest)-(valueHonor&&rest.includes(tile)?3:0);
       if(value>best||value===best&&shape>bestShape){
@@ -723,15 +1072,21 @@ const Game = (() => {
     return choice;
   }
   function shouldRiichi(s,i,discardTile){
-    if(!lastRound(s))return true;
     const p=s.players[i],hand=minus(p.hand,[discardTile]);
     const waits=Rules.waits(hand,p.calls),seen=visible(s,i);
     const permanentFuriten=waits.includes(discardTile)||p.river.some(d=>waits.includes(d.tile));
+    const live=waits.reduce((total,t)=>total+4-seen[t],0);
+    if(!live||permanentFuriten)return false;
+    if(s.difficulty==='casual')return true;
+    if(!lastRound(s)){
+      if(s.difficulty==='expert'&&live<=2&&cpuThreats(s,i).length)return false;
+      return true;
+    }
     const scores=s.players.map(player=>player.score),place=rankOrder(s,scores).indexOf(i);
     const afterDeposit=scores.slice();afterDeposit[i]-=1000;
     const risksPlace=rankOrder(s,afterDeposit).indexOf(i)>place;
     const context={seat:seatWind(s,i),round:0,dora:s.dora};
-    let live=0,damaRonOuts=0,betterOutcomes=0,outcomes=0,damaCanClimb=false;
+    let damaRonOuts=0,betterOutcomes=0,outcomes=0,damaCanClimb=false;
     // Each possible payment is projected from public scores. A successful declarer
     // recovers their own stick, so the net winning delta uses the existing pot.
     function placeAfterWin(base,tsumo,from){
@@ -741,10 +1096,8 @@ const Game = (() => {
     for(const tile of waits){
       const copies=4-seen[tile];
       if(copies<=0)continue;
-      live+=copies;
       const complete=hand.concat(tile);
       for(const tsumo of [false,true]){
-        if(!tsumo&&permanentFuriten)continue;
         const dama=Rules.score(complete,p.calls,tile,{...context,tsumo});
         if(!tsumo&&dama)damaRonOuts+=copies;
         const declared=Rules.score(complete,p.calls,tile,{...context,tsumo,riichi:true});
@@ -758,32 +1111,58 @@ const Game = (() => {
         }
       }
     }
-    if(!live)return false;
-    if(!permanentFuriten && !damaRonOuts)return true;
+    if(!damaRonOuts)return true;
     // A placement lost to the deposit needs more than a single unlikely payer/wait.
     if(betterOutcomes && (!risksPlace||betterOutcomes*4>=outcomes))return true;
-    if(!permanentFuriten && damaRonOuts*2<live && !risksPlace)return true;
+    if(damaRonOuts*2<live && !risksPlace)return true;
     // Fourth with no ordinary route up can still gain from ippatsu or unknown ura.
-    return place===3&&!damaCanClimb&&!permanentFuriten;
+    return place===3&&!damaCanClimb;
   }
-  function step(s){
+  function timeForSkill(s,i,kan){
+    const p=s.players[i],id=p.character,turn=p.river.length;
+    if(id==='saki')return !!kan||!wouldAbortOnKan(s,i)&&count(p.hand).some((n,t)=>n===3&&visible(s,i)[t]<4);
+    if(id==='sae'||id==='shizuno'||id==='awai')return true;
+    const danger=cpuThreats(s,i).length>0;
+    if(id==='mako'||id==='sumire'||id==='tomoe')return danger||turn>=7;
+    if(id==='yuuki'||id==='izumi')return turn>=1||Rules.shanten(p.hand,p.calls)<=1;
+    if(id==='kuro'&&!s.dora.some(t=>visible(s,i)[Rules.nextDora(t)]<4))return false;
+    if(id==='kaori')return Rules.shanten(p.hand,p.calls)===0||hasDrawTarget(id,p.hand,visible(s,i));
+    if(id==='kinue'&&!hasDrawTarget(id,p.hand,visible(s,i)))return false;
+    if(danger||turn>=4||Rules.shanten(p.hand,p.calls)<=1)return true;
+    if(['jun','teru','mihoko','momoko','ryuuka','touka','nodoka','kana'].includes(id))return false;
+    return turn>=2||['kinue','yuuko','toki','komaki'].includes(id);
+  }
+  function shouldBury(s,i){
+    // Jun only sees the revealed tile and public information about the next seat.
+    const top=s.wall.at(-1),next=nextSeat(i),other=s.players[next];
+    if(s.dora.some(t=>Rules.nextDora(t)===top))return true;
+    if(other.riichi)return !other.river.some(d=>d.tile===top);
+    if(top>=27)return top>=31||top===27||top===27+seatWind(s,next);
+    return !terminal(top)||other.calls.some(c=>Math.floor(c.tiles[0]/9)===Math.floor(top/9));
+  }
+  function step(s,auto=false){
     if(s.phase==='draw'){draw(s,s.turn);return true}
     if(s.phase==='react'){
-      if(reactionOptions(s,0).length)return false;
-      resolve(s,null);return true;
+      const options=reactionOptions(s,0);
+      if(options.length&&!auto)return false;
+      resolve(s,auto?chooseReact(s,0,options):null);return true;
     }
-    if(s.phase!=='discard'||s.turn===0)return false;
+    if(s.phase!=='discard'||(s.turn===0&&!auto))return false;
     const i=s.turn,p=s.players[i],a=normalOptions(s,i);
-    let op=a.find(x=>x.type==='tsumo')||a.find(x=>x.type==='kyuushu'&&Rules.shanten(p.hand,p.calls)>=3);
-    const delay=['nodoka','teru','mihoko','jun','touka','momoko','ryuuka'].includes(p.character);
-    if(!op&&a.some(x=>x.type==='skill')&&(!delay||p.river.length>=4||s.players.some(o=>o.riichi)))activate(s,i);
-    if(!op)op=a.find(x=>x.type==='ankan'||x.type==='kakan');
-    if(!op){
-      const tile=chooseDiscard(s,i,a);
-      const declaration=a.find(x=>x.type==='riichi'&&x.tile===tile);
-      op=declaration&&shouldRiichi(s,i,tile)?declaration:a.find(x=>x.type==='discard'&&x.tile===tile);
+    if(p.junChoice){resolveJun(s,i,shouldBury(s,i));return true}
+    const win=a.find(x=>x.type==='tsumo')||a.find(x=>x.type==='kyuushu'&&Rules.shanten(p.hand,p.calls)>=3);
+    if(win){execute(s,i,win);return true}
+    const kan=chooseKan(s,i,a);
+    if(a.some(x=>x.type==='skill')&&timeForSkill(s,i,kan)){
+      activate(s,i);
+      if(p.junChoice)resolveJun(s,i,shouldBury(s,i));
     }
+    if(kan){execute(s,i,kan);return true}
+    const tile=chooseDiscard(s,i,a);
+    const declaration=a.find(x=>x.type==='riichi'&&x.tile===tile);
+    const op=declaration&&shouldRiichi(s,i,tile)?declaration:a.find(x=>x.type==='discard'&&x.tile===tile);
     execute(s,i,op);return true;
   }
-  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown,restoreWinScoring};
+  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown,restoreWinScoring,
+    stageName,school,optionsFor};
 })();

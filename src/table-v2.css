@@ -1,0 +1,81 @@
+/* Table actions and persistent preferences. */
+#game .m-header .m-quick-on {
+  position:relative; color:#c5ffed; border-color:#a3e7d4; background:#214353;
+}
+.m-quick-on::after {
+  content:""; position:absolute; top:4px; right:4px; width:5px; height:5px;
+  background:#baffea; border-radius:50%;
+}
+#game .m-auto-label { display:flex; align-items:center; gap:5px; color:#c5ffed; font-size:12px; }
+#game .m-auto-label>span:last-child { display:none; }
+#game .m-human .m-school { display:block; margin-top:1px; font-size:10px; font-weight:500; color:#bbd6e6; }
+.m-tuning .m-toggle {
+  width:100%; min-height:66px; display:flex; align-items:center; justify-content:space-between;
+  padding:12px 4px; gap:15px; text-align:left; background:transparent;
+  color:var(--dialog-ink); border:0; border-bottom:1px solid var(--dialog-line);
+}
+.m-toggle b { display:block; font-size:15px; }
+.m-toggle small { display:block; margin-top:3px; color:var(--dialog-muted); font-size:13px; line-height:1.5; }
+.m-toggle i { display:block; position:relative; flex:none; width:42px; height:24px; border-radius:12px; background:#505e75; }
+.m-toggle i::after {
+  content:""; position:absolute; inset:3px auto auto 3px; width:18px; height:18px;
+  border-radius:50%; background:#e8ebf8;
+}
+.m-toggle[aria-checked=true] i { background:#a1ead5; }
+.m-toggle[aria-checked=true] i::after { transform:translateX(18px); background:#172d39; }
+.m-shortcuts { margin-top:16px; padding:10px 12px; color:var(--dialog-muted); background:#172037; border-radius:4px; }
+.m-shortcuts h3 { margin:0; font-size:14px; color:var(--dialog-gold); }
+.m-shortcuts p { margin:6px 0 0; font-size:13px; line-height:1.45; }
+#game .m-rack .m-buttons [data-ui=arrange][aria-pressed=true] {
+  background:#b7eadb; border-color:#dbfff1; color:#172737!important;
+}
+#game .m-rack .m-handtile.m-skill-drawn:not(.m-selected) {
+  border:2px solid #ffd1ec; box-shadow:0 0 0 1px #fff8,0 0 12px var(--actor-color);
+}
+#game .m-skill-tools[data-status=pending] .m-skill-why { color:#ffe4af; }
+#game .m-skill-tools[data-status=applied] .m-skill-why { color:#bbf6e0; }
+#game .m-skill-tools[data-status=blocked] .m-skill-why,
+#game .m-skill-tools[data-status=missed] .m-skill-why { color:#ffd4dd; }
+#game .m-passive-info,#game .m-passive-alert {
+  display:flex; align-items:baseline; gap:7px; color:#f5e0fa;
+  font-size:13px; line-height:1.5; overflow-wrap:anywhere;
+}
+#game .m-passive-info { margin:9px 0 0; }
+#game .m-seat-skill .m-passive-info { margin:0; }
+#game .m-ability-note .m-passive-info { font-size:12px; }
+#game .m-passive-alert {
+  margin-top:6px; padding:5px 8px; border-left:2px solid var(--actor-color);
+  background:#383650; border-radius:3px;
+}
+.m-passive-info b,.m-passive-alert b {
+  flex:none; color:#27213e; background:#f1cef3; font-size:11px;
+  border-radius:3px; padding:0 4px;
+}
+#game.m-threat .m-felt { box-shadow:inset 0 0 20px #e158753d, inset 0 0 0 1px #ee9bae; }
+#game.m-threat .m-opp .m-badge:has(.m-declared) { border-color:#ffacba; box-shadow:0 0 12px #ff697f40; }
+#game.m-final-draws .m-table .m-compass {
+  border-color:#f4c78d; background:linear-gradient(140deg,#553449,#382e44 80%);
+}
+#game.m-final-draws .m-compass>span,#game.m-final-draws .m-compass>span b { color:#ffe4b5; }
+#game .m-recap-school { display:block; color:var(--dialog-muted); font-size:11px; }
+#game .m-result .m-dialogbuttons .m-btn { flex:1 1 auto; padding-inline:10px; }
+#game .m-result .m-dialogbuttons .m-play { flex-grow:2; }
+@media(max-width:520px) {
+  #game .m-result .m-dialogbuttons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #game .m-result .m-dialogbuttons .m-play { grid-column:1/-1; }
+  #game .m-header { gap:5px; }
+  #game .m-header .m-speed { padding-inline:6px; gap:3px; }
+  #game .m-header .m-tools { gap:4px; }
+  #game .m-auto-label>span:first-child { display:none; }
+  #game .m-auto-label>span:last-child { display:grid; white-space:nowrap; font-size:11px; text-shadow:0 1px 2px #091428; }
+}
+@media(max-width:363px) {
+  #game .m-header .m-logo,#game .m-human .m-school,#game .m-auto-label { display:none; }
+  #game .m-header .m-speed svg { display:none; }
+  #game .m-header .m-tools button { padding-inline:6px; }
+}
+.m-first-yaku {
+  margin:9px 0; padding:7px 9px; border-left:2px solid var(--dialog-gold);
+  color:#f6edfb; background:#3a3650; font-size:13px; line-height:1.5;
+}
+.m-first-yaku b { display:inline-block; margin-right:8px; color:var(--dialog-gold); }

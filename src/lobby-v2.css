@@ -1,0 +1,199 @@
+/* Keep the current game and the next lineup visually separate. */
+.save-summary {
+ margin-top:10px;padding:5px 10px;border-left:2px solid #ffc779;border-radius:0 6px 6px 0;
+ color:#ffe5b7;background:linear-gradient(90deg,#2c1a29df,#2c1a299c);
+ font-size:13px;line-height:1.5;font-weight:650;font-variant-numeric:tabular-nums;
+}
+.club-nav {
+ display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;
+ margin:14px auto 0;padding:4px;border:1px solid #ffffff16;border-radius:11px;
+ background:linear-gradient(102deg,#302433cc,#262431db);
+}
+.club-nav button {
+ display:flex;align-items:center;justify-content:center;gap:10px;position:relative;
+ background:transparent;color:#f7e6ed;font-size:14px;font-weight:650;letter-spacing:.04em;
+ border:0;border-radius:7px;min-height:44px;padding:0;
+}
+.club-nav button+button::before {
+ content:'';position:absolute;left:-1px;height:42%;width:1px;background:#73536880;
+}
+.club-nav i {color:#ffafbc}
+.club-nav button:nth-child(even) i {color:#ffda98}
+.club-nav button:is(:hover,:focus-visible) {background:#ffffff0d;color:#ffdb9e}
+.roster {margin-top:20px}
+.section-head {gap:14px;margin-bottom:11px}
+.section-name {margin-right:auto}
+.section-head #rosterPlay {
+ display:flex;align-items:center;justify-content:center;width:auto;min-height:38px;gap:6px;padding:0 12px;
+ color:#ffe1a6;border:1px solid #806359;border-radius:7px;background:#44323a;
+}
+.section-head #rosterPlay:is(:hover,:focus-visible) {background:#5a4041;border-color:#dca77d}
+.next-match {margin:-2px 0 12px;color:#e8c9d3;font-size:12px;overflow-wrap:anywhere}
+.passive-desc,.brief-body .passive-desc {display:block;margin:2px 0 0;color:#ffb6cb}
+.brief-body .passive-desc {font-size:inherit}
+.brief-body {font-size:13px}
+.guide-entry .replace-warning {color:#ffb3c6}
+body:has(#overlay:not([hidden])) {overflow:hidden}
+.app-sheet {overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#8c7388 #2a2330}
+.is-rules .sheet-tabs {gap:0}
+.is-rules #guide-panel:focus-visible {outline:2px solid #ffd690;outline-offset:4px}
+.is-rules .sheet-tab {flex:1;min-height:40px;padding-inline:3px;font-size:14px}
+.is-rules .guide-hand {max-width:100%}
+.is-rules .guide-set {min-width:0}
+.is-rules .guide-tile {min-width:0}
+.is-rules .guide-tile svg {max-width:100%}
+.draft-toolbar button {white-space:nowrap}
+
+/* Compact new-game controls. The destructive confirmation belongs to the start action. */
+.app-sheet:is(.is-settings,.is-team) {
+ width:min(550px,100%);padding:18px 22px 0;
+ max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);
+ scroll-padding-block:12px 83px;
+ background:linear-gradient(150deg,#34283a,#26212e 50%);
+}
+.app-sheet:is(.is-settings,.is-team) .sheet-heading {margin-bottom:12px}
+.is-settings .setup-group {margin-block:11px}
+.setup-group h3,.seed-row label,.team-picker label {margin:0 0 7px;font-size:13px;font-weight:700;color:#ffe4df}
+.is-settings .mode-options {grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.is-settings .mode-options button,.team-picker button,.seed-row button,#teamSeats button,#teamLineup button {
+ text-align:center;padding:5px 8px;border:1px solid #695769;border-radius:7px;
+ background:#372e3d;color:#f0dfeb;font-weight:650;font-size:13px;min-height:40px;
+}
+.is-settings .mode-options button[aria-pressed=true],#teamSeats button[aria-pressed=true] {
+ border-color:#efc581;color:#ffdd9e;background:linear-gradient(115deg,#604349,#49383a);
+ box-shadow:inset 0 0 0 1px #ffda951c;
+}
+.is-settings .mode-options button:hover,.team-picker button:hover,.seed-row button:hover,
+#teamSeats button:hover,#teamLineup button:enabled:hover {border-color:#ffb7c7}
+.is-settings .sheet-note,.team-note {margin:5px 0 0;font-size:12px;color:#cdbfce;line-height:1.5}
+.is-settings .option-row {padding:5px 0;gap:8px}
+.is-settings .option-row strong {font-size:13px}
+.is-settings #dealerOption .option-row {padding-top:0}
+.seed-row,.team-picker {
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;
+}
+.seed-row {margin-top:15px}
+.seed-row label,.team-picker label {margin:0}
+.seed-row input,.team-picker select {
+ margin:0;min-width:0;width:100%;height:40px;padding:0 9px;border:1px solid #715a71;
+ border-radius:7px;background:#211c2a;color:#fff0e9;font-size:14px;
+}
+.seed-row input::placeholder {color:#b2a4b7}
+.seed-row input:focus-visible,.team-picker select:focus-visible {outline:2px solid #ffd690}
+.draft-keyboard .app-sheet.is-settings {max-height:100%;scroll-padding-block:12px}
+.draft-keyboard .is-settings .lineup-actions {position:static}
+.feedback-settings {margin-top:13px;border-top:1px solid #ffffff1a}
+.feedback-settings summary {padding:12px 0;color:#f4d2de;font-weight:650;font-size:13px;cursor:pointer}
+.lineup-actions {
+ position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;
+ gap:8px;background:#26212e;border-top:1px solid #564558;
+ padding:13px 0 17px;color:#cdbfce;font-size:12px;line-height:1.5;
+}
+.lineup-actions button {flex-shrink:0;min-width:116px}
+
+/* Team editor shows one school in detail, keeping the other three within reach. */
+.app-sheet.is-team {width:min(648px,100%)}
+.team-format {margin:0 0 13px;color:#e7d7e3;font-size:13px;line-height:1.6}
+#teamSeats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#teamSeats button {display:flex;align-items:center;flex-direction:column;gap:3px;min-height:59px;padding:8px 3px}
+#teamSeats small {color:#d6bbca;font-weight:500;font-size:11px}
+#teamSeats strong {font-size:13px;line-height:1.35}
+#teamSeats button[aria-pressed=true] small {color:#ffe1b3}
+.team-picker {margin:15px 0 0}
+.team-note {min-height:1.5em}
+#teamLineup {display:grid;gap:5px;list-style:none;padding:0;margin:11px 0 13px}
+#teamLineup li {
+ display:grid;grid-template-columns:34px 48px minmax(0,1fr) 42px 42px;
+ align-items:center;gap:8px;padding:6px 8px;border-radius:9px;
+ background:linear-gradient(105deg,#453240cc,#372d41a3);border:1px solid #ffffff0d;
+}
+#teamLineup li>span {color:#ffdeaa;font-weight:700;font-size:13px;text-align:center}
+#teamLineup li>img {width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 25%;border-radius:6px}
+#teamLineup summary,#teamLineup strong {font-weight:700;font-size:14px}
+#teamLineup summary {cursor:pointer;padding:4px 0}
+#teamLineup details {min-width:0}
+#teamLineup summary::marker {color:#f9aabb;font-size:.8em}
+#teamLineup small {display:inline-block;font-weight:500;font-size:12px;color:#dfbecf;margin-left:9px}
+#teamLineup p {margin:4px 0;color:#f6e9f0;font-size:12px;line-height:1.55}
+#teamLineup button {display:grid;place-items:center;min-height:42px;padding:0}
+#teamLineup button:disabled {opacity:.3;cursor:default}
+
+@media(min-width:831px) and (max-height:960px) {
+ .main-shell {padding-top:18px}
+ .head-row {height:64px}
+ .hero {min-height:285px;height:clamp(285px,37vh,350px)}
+ .hero-in {padding-block:15px}
+ .hero h1 {font-size:clamp(55px,4.9vw,72px)}
+ .pick {height:clamp(170px,23vh,220px)}
+}
+@media(max-width:700px) {
+ .club-nav button {font-size:13px;gap:7px}
+ #teamLineup small {display:block;margin:1px 0 0 13px}
+}
+@media(max-width:600px) {
+ .hero {height:clamp(276px,36svh,310px)}
+ .hero-sign {display:none}
+ .hero-shade {
+  background:linear-gradient(0deg,#231925f7 1%,#271829e0 18%,#39233572 43%,transparent 73%),
+   linear-gradient(90deg,#27192b94,transparent 70%);
+ }
+ .save-summary {margin-top:7px;font-size:11px;padding:3px 7px}
+ .hero-actions {margin-top:11px}
+ .club-nav {margin-top:10px;padding:2px;border-radius:9px}
+ .club-nav button {flex-direction:column;gap:3px;font-size:11px;min-height:56px;letter-spacing:.03em}
+ .club-nav button+button::before {height:55%}
+ .club-nav .ico {width:18px;height:18px}
+ .roster {margin-top:13px}
+ .section-head {gap:7px;margin-bottom:9px}
+ .section-head #rosterPlay {min-height:37px;padding:0 9px;gap:4px;font-size:12px}
+ .section-name small {display:none}
+ .section-tip span {display:none}
+ .brief-body {font-size:11px}
+ .app-overlay:has(.is-settings,.is-team,.is-rules) {padding:7px}
+ .app-sheet:is(.is-settings,.is-team,.is-rules) {
+  max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);padding:12px 13px 0;
+ }
+ .app-sheet.is-rules {padding-bottom:12px}
+ .is-settings .mode-options {gap:6px}
+ .is-settings .mode-options button {padding-inline:3px}
+ .is-settings .setup-group {margin-block:10px}
+ .is-settings .sheet-note,.team-note {font-size:11px}
+ .is-settings .seed-row input,.team-picker select {font-size:16px}
+ .team-picker,.seed-row {gap:7px}
+ .team-format {font-size:12px;margin-bottom:9px}
+ #teamSeats {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ #teamSeats button {flex-direction:row;justify-content:center;gap:7px;min-height:42px;padding:4px}
+ #teamSeats button small {font-size:10px}
+ #teamSeats button strong {font-size:12px}
+ #teamLineup {margin-block:8px}
+ #teamLineup li {grid-template-columns:29px 40px minmax(0,1fr) 39px 39px;gap:5px;padding:5px}
+ #teamLineup summary,#teamLineup strong {font-size:13px}
+ #teamLineup small {font-size:11px}
+ #teamLineup li>span {font-size:12px}
+ #teamLineup button {min-height:40px}
+ .lineup-actions {padding:10px 0 max(14px,env(safe-area-inset-bottom));font-size:11px}
+ .lineup-actions button {min-width:103px}
+}
+@media(max-width:385px) {
+ #teamSeats button {flex-direction:column;gap:1px}
+ #teamLineup li {grid-template-columns:25px 33px minmax(0,1fr) 36px 36px;gap:4px}
+ #teamLineup summary,#teamLineup strong {font-size:12px}
+ .app-sheet:is(.is-settings,.is-team) {padding-inline:9px}
+ .is-rules .sheet-tab {font-size:13px}
+}
+@media(max-width:600px) and (max-height:679px) {
+ .app-sheet:is(.is-team,.is-settings) {padding-top:6px}
+ .app-sheet:is(.is-team,.is-settings) .sheet-heading {margin-bottom:5px}
+ .team-format {font-size:11px;margin-bottom:6px}
+ .team-picker,.seed-row {margin-top:7px}
+ #teamSeats,#teamLineup {gap:3px}
+ #teamLineup li {padding-block:2px}
+ #teamLineup summary {padding:0}
+ #teamLineup button {min-height:38px}
+ .is-settings .setup-group {margin-block:6px}
+ .feedback-settings {margin-top:7px}
+ .lineup-actions {padding-block:8px 10px}
+}
+@media(max-height:510px) {
+ .lineup-actions {position:static}
+}

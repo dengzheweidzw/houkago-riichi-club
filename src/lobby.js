@@ -23,6 +23,11 @@ const app=(()=>{
   shuffle:'M3 7h3c4 0 8 10 12 10h3m-4-4 4 4-4 4M3 17h3c2 0 4-3 6-6m2-2c2-2 3-2 6-2m-3-4 4 4-4 4',
   book:'M3 5.5c3-1.2 6-.6 9 1.5 3-2.1 6-2.7 9-1.5V19c-3-1.2-6-.6-9 1.5-3-2.1-6-2.7-9-1.5ZM12 7v13',
   play:'M7 3.8 20 12 7 20.2Z',
+  stats:'M4 20V10h4v10m2 0V4h4v16m2 0v-7h4v7M2 20h20',
+  tiles:'M8 18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v1m-3 1h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm4 4 2 3-2 3-2-3Z',
+  review:'M3 4v5h5M3.6 9a9 9 0 1 1-.1 6M10 8l6 4-6 4Z',
+  archive:'M3 4h18v5H3ZM5 9v11h14V9m-9 4h4',
+  up:'M5 15l7-7 7 7',down:'M5 9l7 7 7-7',
   sliders:'M3 7h5m5 0h8M3 17h10m5 0h3M8 4v6m5-3h-5m5 7v6m0-3h5',
   sound:'M3 9h4l5-4v14l-5-4H3ZM16 8a6 6 0 0 1 0 8m2.5-11a10 10 0 0 1 0 14',
   mute:'M3 9h4l5-4v14l-5-4H3ZM16 9l5 6m0-6-5 6',
@@ -51,7 +56,45 @@ const app=(()=>{
   for(const id of candidates)if(lookup(id)&&!ids.includes(id)){ids.push(id);if(ids.length===4)break}
   return ids;
  }
- const cfg={lineup:normalizeSeats(storedPrefs.lineup || (Array.isArray(saved?.players)?saved.players.map(p=>p?.character):null),storedPrefs.character),mode:storedPrefs.mode==='single'?'single':'east',randomStart:storedPrefs.randomStart!==false,skills:storedPrefs.skills!==false,sfx:storedPrefs.sfx===true,haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false};
+ const modes={single:'一局战',east:'东风战',team:'团体战'};
+ const skillModes={standard:'标准',classic:'经典',super:'超能力'};
+ const difficulties={casual:'休闲',advanced:'进阶',expert:'专家'};
+ const roles=['先锋','次锋','中坚','副将','大将'];
+ // School membership comes from the roster. The initial order is independent of card release order.
+ const startingOrders=[
+  ['yuuki','mako','hisa','nodoka','saki'],['jun','tomoki','hajime','touka','koromo'],
+  ['mihoko','miharu','seika','sumiyo','kana'],['kuro','yuu','ako','arata','shizuno'],
+  ['teru','takami','sumire','seiko','awai'],['toki','izumi','sera','hiroko','ryuuka'],
+  ['mutsuki','kaori','satomi','momoko','yumi'],['komaki','tomoe','haru','hatsumi','kasumi'],
+  ['suzu','yuuko','hiroe','kinue','kyouko'],['shiromi','aislinn','kurumi','sae','toyone']
+ ];
+ function schoolOf(team){return lookup(team?.[0])?.school}
+ function validTeam(team,school){
+  return !!school&&Array.isArray(team)&&team.length===roles.length&&new Set(team).size===roles.length&&
+   team.every(id=>lookup(id)?.school===school);
+ }
+ function validTeams(teams){
+  return Array.isArray(teams)&&teams.length===4&&new Set(teams.map(schoolOf)).size===4&&
+   teams.every(team=>validTeam(team,schoolOf(team)));
+ }
+ function defaultTeam(school){
+  return startingOrders.find(team=>validTeam(team,school))?.slice()||
+   CHARS.filter(c=>c.school===school).slice(0,roles.length).map(c=>c.id);
+ }
+ const pickOption=(choices,value,fallback)=>Object.keys(choices).includes(value)?value:fallback;
+ const skillModeFor=s=>pickOption(skillModes,s.skillMode,s.skills===false?'standard':'classic');
+ const difficultyFor=s=>pickOption(difficulties,s.difficulty,'advanced');
+ const cleanSeed=value=>typeof value==='string'?value.trim().slice(0,64):'';
+ const lineup=normalizeSeats(storedPrefs.lineup || (Array.isArray(saved?.players)?saved.players.map(p=>p?.character):null),storedPrefs.character);
+ const defaultSchools=[...new Set([...lineup.map(id=>lookup(id).school),...schools])].slice(0,4);
+ const skillMode=skillModeFor(storedPrefs);
+ const cfg={
+  lineup,mode:pickOption(modes,storedPrefs.mode,'east'),
+  teams:validTeams(storedPrefs.teams)?storedPrefs.teams:defaultSchools.map(defaultTeam),
+  skillMode,skills:skillMode!=='standard',difficulty:difficultyFor(storedPrefs),seed:cleanSeed(storedPrefs.seed),
+  randomStart:storedPrefs.randomStart!==false,sfx:storedPrefs.sfx===true,
+  haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false
+ };
  const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
  const motionEnabled=()=>cfg.motion&&!reducedMotion?.matches;
  const canVibrate=()=>typeof navigator.vibrate==='function';
@@ -83,19 +126,32 @@ const app=(()=>{
  else reducedMotion?.addListener?.(syncMotion);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVibration()});
  window.addEventListener('pagehide',stopVibration);
- function valid(s){return s&&s.version===1&&['single','east'].includes(s.mode)&&['draw','discard','react','result'].includes(s.phase)&&s.players?.length===4&&Array.isArray(s.wall)&&s.players.every(p=>Array.isArray(p.hand)&&Array.isArray(p.calls)&&Array.isArray(p.river)&&CHARS.some(c=>c.id===p.character))}
+ function valid(s){
+  return !!s&&s.version===1&&Object.keys(modes).includes(s.mode)&&['draw','discard','react','result'].includes(s.phase)&&
+   Number.isInteger(s.roundIndex)&&s.roundIndex>=0&&s.roundIndex<(s.mode==='team'?5:4)&&
+   Array.isArray(s.players)&&s.players.length===4&&Array.isArray(s.wall)&&
+   (s.mode!=='team'||validTeams(s.teams))&&
+   s.players.every((p,i)=>Array.isArray(p?.hand)&&Array.isArray(p.calls)&&Array.isArray(p.river)&&Number.isFinite(p.score)&&
+    lookup(p.character)&&(s.mode!=='team'||s.teams[i][s.roundIndex]===p.character));
+ }
  if(!valid(saved))saved=null;
  function remember(){try{localStorage.setItem(prefKey,JSON.stringify(cfg))}catch{}}
  function saveGame(s){if(s.phase==='over'){clearSave();return}saved=s;try{localStorage.setItem(saveKey,JSON.stringify(s));storageOK=true}catch{storageOK=false}}
  function clearSave(){saved=null;try{localStorage.removeItem(saveKey)}catch{}}
- function sound(kind='tap'){
+ function sound(kind='tap',tier=0){
   if(!cfg.sfx)return;
   try{
    const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
    audio ||= new Audio();if(audio.state==='suspended')audio.resume().catch(()=>{});
    const t=audio.currentTime;
    const tone=(freq,end,delay,tail,wave,vol)=>{const o=audio.createOscillator(),g=audio.createGain();o.type=wave;o.frequency.setValueAtTime(freq,t+delay);o.frequency.exponentialRampToValueAtTime(end,t+delay+tail);g.gain.setValueAtTime(.0001,t+delay);g.gain.exponentialRampToValueAtTime(vol,t+delay+.004);g.gain.exponentialRampToValueAtTime(.0001,t+delay+tail);o.connect(g).connect(audio.destination);o.start(t+delay);o.stop(t+delay+tail+.008)};
-   if(kind==='win'||kind==='skill'){(kind==='win'?[523,659,784,1046]:[523,784]).forEach((f,i)=>tone(f,f,.06*i,.18,'sine',.075))}
+   if(kind==='win'){
+    const rank=Math.max(0,Math.min(5,Math.trunc(tier)||0));
+    const melody=[523,659,784,1046,1318,1046,1318,1568,2093].slice(0,4+rank);
+    melody.forEach((f,i)=>tone(f,f,.065*i,i===melody.length-1 ? .3+.045*rank : .2,'sine',.065));
+    if(rank>=2)tone(261,261,0,.48+.06*rank,'triangle',.042);
+    if(rank===5)[523,659,784].forEach(f=>tone(f,f,.53,.62,'sine',.03));
+   }else if(kind==='skill'){[523,784].forEach((f,i)=>tone(f,f,.06*i,.18,'sine',.075))}
    else if(kind==='discard'){tone(820,230,0,.047,'triangle',.13);tone(1020,650,.018,.035,'sine',.055)}
    else tone(490,670,0,.055,'sine',.06);
   }catch{}
@@ -105,45 +161,84 @@ const app=(()=>{
   b.innerHTML=icon(cfg.sfx?'sound':'mute');
   b.setAttribute('aria-pressed',String(cfg.sfx));b.setAttribute('aria-label',cfg.sfx?'关闭音效':'开启音效');b.title=b.getAttribute('aria-label');
  }
+ const activeLineup=()=>cfg.mode==='team'?cfg.teams.map(team=>team[0]):cfg.lineup;
+ const skillLabel=s=>({standard:'标准规则',classic:'经典技能',super:'超能力'})[skillModeFor(s)];
+ const matchLabel=s=>[modes[s.mode],skillLabel(s),difficulties[difficultyFor(s)]+'对手'].join(' · ');
+ const passiveDescription=c=>c.passive?'<span class="passive-desc">被动 · '+c.passive+'</span>':'';
+ function paintSeed(){
+  const note=$('nextMatch');
+  note.textContent=(saved?matchLabel(cfg):'')+(cfg.seed?(saved?' · ':'')+'固定种子 '+cfg.seed:'');
+  note.hidden=!saved&&!cfg.seed;
+  if(!saved){
+   $('saveSummary').hidden=!cfg.seed;
+   $('saveSummary').textContent=cfg.seed?'已固定牌山种子':'';
+  }
+ }
  function paintCards(){
-  $('cards').innerHTML=cfg.lineup.map((id,i)=>{
-   const c=lookup(id);
-   return '<button class="pick seat-preview" data-edit-seat="'+i+'" style="--accent:'+c.color+'" aria-label="配置'+seatNames[i]+'的角色，目前是'+c.name+'">'+characterPortrait(c)+'<span class="pick-seat '+(!i?'is-me':'')+'">'+(i?'电脑 · '+seatNames[i]:'我的雀士')+'</span><span class="pick-copy"><span class="pick-name">'+c.name+'</span><span class="pick-skill">'+icon(c.icon)+c.skill+'</span></span></button>';
+  const team=cfg.mode==='team',ids=activeLineup();
+  $('rosterTitle').textContent=saved?'新局阵容':team?'先锋阵容':'本桌阵容';
+  $('rosterCount').innerHTML=team?schools.length+' 所学校<span> · 五人接力</span>':CHARS.length+' 位雀士<span> · 点击席位换人</span>';
+  $('rosterPlay').querySelector('span').textContent=team?'配置校队':'配置四席';
+  $('cards').innerHTML=ids.map((id,i)=>{
+   const c=lookup(id),name=team?c.school:c.name;
+   const subtitle=team?'先锋 · '+c.name:cfg.skills?icon(c.icon)+c.skill:c.school;
+   const seatLabel=i?'电脑 · '+seatNames[i]:team?'我的校队':'我的雀士';
+   return '<button class="pick seat-preview" data-edit-seat="'+i+'" style="--accent:'+c.color+'" aria-label="配置'+seatNames[i]+'，目前是'+name+(team?'，先锋'+c.name:'')+'">'+characterPortrait(c)+'<span class="pick-seat '+(!i?'is-me':'')+'">'+seatLabel+'</span><span class="pick-copy"><span class="pick-name">'+name+'</span><span class="pick-skill">'+subtitle+'</span></span></button>';
   }).join('');
-  const c=lookup(cfg.lineup[0]),brief=$('skillBrief');
+  const c=lookup(ids[0]),brief=$('skillBrief');
   brief.style.setProperty('--accent',c.color);
-  brief.innerHTML='<span class="brief-icon">'+icon(c.icon)+'</span><div class="brief-body"><strong>'+c.name+' · '+c.skill+'</strong><span>'+c.desc+'</span></div><button class="brief-play" id="rosterPlay">配置四席 '+icon('arrow')+'</button>';
-  $('rosterPlay').onclick=e=>openDraft(0,e.currentTarget);
+  const title=team?c.school+' · 出场顺序':c.name+' · '+(cfg.skills?c.skill:'标准规则');
+  const info=team?cfg.teams[0].map(id=>lookup(id).name).join(' → '):
+   cfg.skills?c.desc:'四家均不发动主动或被动技能。';
+  brief.innerHTML='<span class="brief-icon">'+icon(team?'tiles':cfg.skills?c.icon:'book')+'</span><div class="brief-body"><strong>'+title+'</strong><span>'+info+'</span>'+(!team&&cfg.skillMode==='super'?passiveDescription(c):'')+'</div>';
  }
  function summary(){
-  $('play').querySelector('span').textContent=saved?'继续对局':'准备对局';
-  const mode=saved?saved.mode:cfg.mode;$('modeText').textContent=mode==='east'?'东风战':'一局战';
-  paintSound();paintCards();
+  const current=saved||cfg;
+  $('play').querySelector('span').textContent=saved?'继续对局':'快速开局';
+  $('modeText').textContent=modes[current.mode];
+  $('skillText').textContent=skillLabel(current);
+  $('levelText').textContent=difficulties[difficultyFor(current)]+'对手';
+  const note=$('saveSummary');
+  if(saved){
+   note.hidden=false;
+   const p=saved.players[0],name=saved.mode==='team'?Game.school(saved,0):lookup(p.character).name;
+   const stage=Game.stageName(saved)+(saved.honba?' '+saved.honba+' 本场':'');
+   note.textContent=[stage,name,p.score.toLocaleString('zh-CN')+' 点',saved.phase==='result'?'结算中':''].filter(Boolean).join(' · ');
+  }
+  paintSeed();paintSound();paintCards();
  }
  function goLobby(){
   $('lobby').hidden=false;$('lobby').classList.remove('hidden');$('game').hidden=true;$('game').classList.add('hidden');summary();window.scrollTo(0,0);
  }
- function fitDraftViewport(){
+ function fitSheetViewport(){
   const view=window.visualViewport, overlay=$('overlay');
-  const keyboard=sheetType==='draft' && view && view.width<=600 && Math.abs(view.scale-1)<0.05 && window.innerHeight-view.height>100;
+  const keyboard=(sheetType==='draft'||sheetType==='settings')&&view&&(view.width<=600||view.height<=480)&&
+   Math.abs(view.scale-1)<0.05&&window.innerHeight-view.height>100;
   overlay.classList.toggle('draft-keyboard',!!keyboard);
   if(keyboard){
    overlay.style.setProperty('--draft-height',view.height+'px');
    overlay.style.setProperty('--draft-top',view.offsetTop+'px');
+   if(sheetType==='settings'&&document.activeElement?.id==='seed'){
+    document.activeElement.scrollIntoView({block:'nearest'});
+   }
   }
  }
- window.visualViewport?.addEventListener('resize',fitDraftViewport);
- window.visualViewport?.addEventListener('scroll',fitDraftViewport);
+ window.visualViewport?.addEventListener('resize',fitSheetViewport);
+ window.visualViewport?.addEventListener('scroll',fitSheetViewport);
  function showSheet(title,body,type,opener){
   stopDraftObserver();
   if($('overlay').hidden)focusReturn=opener||document.activeElement;
-  sheetType=type;document.querySelector('.app-sheet').classList.toggle('is-draft',type==='draft');$('sheet-title').textContent=title;$('sheet-body').innerHTML=body;
+  const sheet=document.querySelector('.app-sheet');
+  sheetType=type;
+  for(const kind of ['draft','team','records','settings','install','rules'])sheet.classList.toggle('is-'+kind,type===kind);
+  $('sheet-title').textContent=title;$('sheet-body').innerHTML=body;
+  $('lobby').inert=true;
   if(!$('game').hidden&&!$('game').classList.contains('hidden'))$('game').inert=true;
-  $('overlay').hidden=false;fitDraftViewport();document.querySelector('.app-sheet').focus({preventScroll:true});
+  $('overlay').hidden=false;fitSheetViewport();sheet.scrollTop=0;sheet.focus({preventScroll:true});
  }
  function closeSheet(){
   stopDraftObserver();
-  $('overlay').hidden=true;sheetType='';fitDraftViewport();$('game').inert=false;
+  $('overlay').hidden=true;sheetType='';fitSheetViewport();$('game').inert=false;$('lobby').inert=false;
   let opener=focusReturn;
   if(opener && !opener.isConnected){
    if(opener.dataset.ui)opener=$('game').querySelector('[data-ui="'+opener.dataset.ui+'"]');
@@ -192,7 +287,7 @@ const app=(()=>{
   const schools=draftGroups.map(group=>'<button type="button" data-school="'+group.key+'" aria-pressed="false">'+
    (group.key==='0'?'全部学校':group.label)+'</button>').join('');
   const styles=playstyles.map(style=>'<option>'+style+'</option>').join('');
-  $('sheet-body').innerHTML='<div class="draft-surface"><div class="draft-toolbar"><span>'+ (cfg.mode==='east'?'东风战':'一局战')+' · '+(cfg.skills?'技能开启':'通常规则')+'</span><button id="shuffleTeam">'+icon('shuffle')+' 随机三位对手</button></div>'+
+  $('sheet-body').innerHTML='<div class="draft-surface"><div class="draft-toolbar"><span>'+matchLabel(cfg)+'</span><button id="shuffleTeam">'+icon('shuffle')+' 随机三位对手</button></div>'+
    '<div class="draft-seats" id="draftSeats" aria-label="四个席位"></div><p class="draft-instruction">先选席位，再点头像查看技能，确认后入座。</p>'+
    '<div class="draft-filters"><label class="draft-search">'+icon('search')+'<input type="search" id="draftSearch" aria-label="搜索雀士姓名或技能" aria-controls="draftPool" placeholder="搜姓名或技能" autocomplete="off" spellcheck="false"></label>'+
    '<button type="button" id="draftSchoolToggle" aria-expanded="false" aria-controls="draftSchools"><span></span><i aria-hidden="true"></i></button>'+
@@ -233,7 +328,8 @@ const app=(()=>{
   const confirmLabel=occupied<0?'确认入座':'确认换位';
   const pendingNote=occupied<0?'将由'+c.name+'替换'+lookup(cfg.lineup[editSeat]).name:
    c.name+'在'+seatNames[occupied]+'席，确认后与'+lookup(cfg.lineup[editSeat]).name+'换位';
-  $('draftFooter').innerHTML='<div class="draft-intel" aria-live="polite"><span class="draft-emblem" style="--accent:'+c.color+'">'+icon(c.icon)+'</span><div><small>'+(pending?'预览':'已入座')+' · '+c.school+' · '+c.playstyle+'</small><strong id="draftSkillName">'+c.name+' <i>/</i> '+c.skill+'</strong><p id="draftSkillDesc">'+c.desc+'</p></div></div>'+
+  const detail=cfg.skills?c.desc+(cfg.skillMode==='super'?passiveDescription(c):''):'标准模式下四家均不使用技能。';
+  $('draftFooter').innerHTML='<div class="draft-intel" aria-live="polite"><span class="draft-emblem" style="--accent:'+c.color+'">'+icon(c.icon)+'</span><div><small>'+(pending?'预览':'已入座')+' · '+c.school+' · '+c.playstyle+'</small><strong id="draftSkillName">'+c.name+' <i>/</i> '+c.skill+'</strong><p id="draftSkillDesc">'+detail+'</p></div></div>'+
    '<div class="draft-ready"><span role="status">'+(pending?pendingNote:message || (saved?'开新局会替换已保存的牌局。':'四席已就绪'))+'</span><div class="draft-actions">'+
    (pending?'<button id="keepPick">保留原人选</button><button id="assignPick">'+confirmLabel+'</button>':'')+
    '<button id="deal" class="btn-gold"'+(pending?' disabled':'')+'>'+icon('play')+(saved?'开始新对局':'开始对局')+'</button></div></div>';
@@ -242,6 +338,7 @@ const app=(()=>{
   if(focusSelector)$('sheet-body').querySelector(focusSelector)?.focus({preventScroll:true});
  }
  function openDraft(seat=0,opener){
+  if(cfg.mode==='team'){openTeams(seat,opener);return}
   editSeat=seat;draftGroup=draftGroups[0];draftStyle='';draftQuery='';previewId=cfg.lineup[seat];showSheet('赛前选人','', 'draft',opener);renderDraft();
  }
  function assignPreview(){
@@ -260,23 +357,85 @@ const app=(()=>{
   cfg.lineup=[self,...pool.slice(0,3)];previewId=cfg.lineup[editSeat];
   remember();paintCards();sound();renderDraft('已随机分配三位电脑对手',true,'#shuffleTeam');
  }
- function start(){
-  closeSheet();sound('skill');Table.start(cfg.lineup.slice(),cfg.mode,cfg.skills,cfg.randomStart);
+ function openTeams(seat,opener){
+  editSeat=seat;
+  showSheet('校际团体战',
+   '<p class="team-format">四校各持 100,000 点，五人每人打一局，点数与供托由队友接力。每局轮庄，无连庄或击飞。</p>'+
+   '<div id="teamSeats" role="group" aria-label="选择要编辑的校队"></div>'+
+   '<div class="team-picker"><label for="teamSchool">参赛学校</label><select id="teamSchool"></select><button id="resetTeam">恢复顺序</button></div>'+
+   '<p class="team-note" role="status" id="teamNote"></p>'+
+   '<ol id="teamLineup" aria-label="出场顺序"></ol>'+
+   '<div class="lineup-actions"><span>'+matchLabel(cfg)+'</span><button id="deal" class="btn-gold">'+icon('play')+(saved?'开始新对局':'开始对局')+'</button></div>',
+   'team',opener);
+  renderTeams();
  }
- function requestStart(){
-  if(!saved){start();return}
-  showSheet('开始新对局','<div class="guide-entry"><p>当前四席为'+cfg.lineup.map(id=>lookup(id).name).join('、')+'。开局会替换之前的进度。</p></div><div class="sheet-row-buttons"><button class="btn-glass sheet-cta" id="keepGame">返回选人</button><button class="btn-gold sheet-cta" id="newGame">确认开局</button></div>','confirm');
-  $('keepGame').onclick=()=>openDraft(editSeat);$('newGame').onclick=start;
+ function renderTeams(message='',focusSelector=''){
+  const current=cfg.teams[editSeat],assigned=cfg.teams.map(schoolOf);
+  $('teamSeats').innerHTML=assigned.map((name,i)=>
+   '<button data-team-seat="'+i+'" aria-pressed="'+(editSeat===i)+'"><small>'+(i?'电脑 · '+seatNames[i]:'我的校队')+'</small><strong>'+name+'</strong></button>'
+  ).join('');
+  $('teamSchool').innerHTML=schools.map((school,i)=>{
+   const seat=assigned.indexOf(school);
+   return '<option value="'+i+'"'+(seat===editSeat?' selected':'')+'>'+school+(seat>=0&&seat!==editSeat?'（与'+seatNames[seat]+'交换）':'')+'</option>';
+  }).join('');
+  $('teamNote').textContent=message||'选择已上场的学校会互换席位。用箭头调整下方出场顺序。';
+  $('teamLineup').innerHTML=current.map((id,i)=>{
+   const c=lookup(id);
+   const image=window.onlineArt?'<img src="assets/'+id+'-mini.webp" alt="" draggable="false">':characterPortrait(c);
+   const info=cfg.skills?'<details><summary>'+c.name+'<small>'+c.skill+'</small></summary><p>'+c.desc+(cfg.skillMode==='super'?passiveDescription(c):'')+'</p></details>':'<strong>'+c.name+'</strong>';
+   const move=(amount,iconName,label)=>'<button data-team-move="'+amount+'" data-role="'+i+'" aria-label="'+label+c.name+'"'+
+    (i+amount<0||i+amount>=roles.length?' disabled':'')+'>'+icon(iconName)+'</button>';
+   return '<li><span>'+roles[i]+'</span>'+image+info+move(-1,'up','上移')+move(1,'down','下移')+'</li>';
+  }).join('');
+  $('deal').disabled=!validTeams(cfg.teams);
+  if(focusSelector)$('sheet-body').querySelector(focusSelector)?.focus({preventScroll:true});
  }
- const settingLabels={randomStart:'随机起家',skills:'角色技能',sfx:'牌桌音效',motion:'牌桌动效',haptics:'操作震动'};
+ function applyTeamEdit(message,focusSelector){
+  remember();paintCards();sound();renderTeams(message,focusSelector);
+ }
+ function chooseSchool(school){
+  const other=cfg.teams.findIndex(team=>schoolOf(team)===school);
+  if(!schools.includes(school)||editSeat===other)return;
+  if(other>=0){
+   [cfg.teams[other],cfg.teams[editSeat]]=[cfg.teams[editSeat],cfg.teams[other]];
+  }else cfg.teams[editSeat]=defaultTeam(school);
+  applyTeamEdit(seatNames[editSeat]+'已选'+school+(other>=0?'，与'+seatNames[other]+'交换席位。':'。'),'#teamSchool');
+ }
+ function moveMember(index,step){
+  const team=cfg.teams[editSeat],next=index+step;
+  if(!team[index]||!team[next])return;
+  [team[index],team[next]]=[team[next],team[index]];
+  const direction=team[next+step]?step:-step;
+  applyTeamEdit(lookup(team[next]).name+'已调整为'+roles[next]+'。','[data-role="'+next+'"][data-team-move="'+direction+'"]');
+ }
+ function gameOptions(){
+  const {mode,randomStart,skillMode,skills,difficulty,seed}=cfg;
+  return {characters:activeLineup().slice(),mode,randomStart,skillMode,skills,difficulty,seed,
+   teams:mode==='team'?cfg.teams.map(team=>team.slice()):undefined};
+ }
+ function start(options){
+  if(!$('overlay').hidden)closeSheet();
+  sound('skill');Table.start(options);
+ }
+ function requestStart(options=gameOptions(),challenge=false){
+  if(!saved&&!challenge){start(options);return}
+  const names=options.mode==='team'?options.teams.map(schoolOf):options.characters.map(id=>lookup(id).name);
+  showSheet(challenge?'重打同一牌山':'开始新对局',
+   '<div class="guide-entry"><strong>'+matchLabel(options)+'</strong><p>'+names.join('、')+'</p>'+
+   (challenge?'<p>按原对局设置和种子重新开局。起始牌山相同，之后的选择会改变牌局走向。</p>':'')+
+   (saved?'<p class="replace-warning">确认开局将替换当前保存的对局进度。</p>':'')+'</div>'+
+   '<div class="sheet-row-buttons"><button class="btn-glass sheet-cta" id="keepGame">'+(challenge?'取消':'返回阵容')+'</button><button class="btn-gold sheet-cta" id="newGame">确认开局</button></div>','confirm');
+  $('keepGame').onclick=()=>challenge?closeSheet():openDraft(editSeat);
+  $('newGame').onclick=()=>start(options);
+ }
+ const settingLabels={randomStart:'随机起家',sfx:'牌桌音效',motion:'牌桌动效',haptics:'操作震动'};
  function settingRow(key){
   const label=settingLabels[key];
   return '<div class="option-row"><div><strong>'+label+'</strong><small id="pref-note-'+key+'"></small></div><button type="button" class="switch" role="switch" aria-label="'+label+'" aria-describedby="pref-note-'+key+'" data-switch="'+key+'"><span></span></button></div>';
  }
  function refreshSwitches(){
   const descriptions={
-   randomStart:cfg.randomStart?'每次开新的一局战，随机决定由谁坐庄。':'每次开新的一局战，都由你坐庄。',
-   skills:'每位雀士每局可主动发动一次。',
+   randomStart:cfg.randomStart?'首局随机决定庄家。':'首局由你坐庄。',
    sfx:'触牌、舍牌和技能提示音。',
    motion:reducedMotion?.matches?'系统已启用减弱动态效果，直接显示出牌结果和静态提示。':'显示四家出牌的手部动作、鸣牌动效和技能演出。关闭后直接显示结果。',
    haptics:canVibrate()?'选牌轻振，出牌、鸣牌与和牌各有节奏。':'当前浏览器未提供震动，牌桌保留视觉提示。'
@@ -293,23 +452,66 @@ const app=(()=>{
   refreshSwitches();
   $('backToPause').onclick=closeSheet;
  }
- function showSettings(){
-  const dealerOption=cfg.mode==='single'?settingRow('randomStart'):'';
-  showSheet('对局设置','<h3 class="sheet-sub">赛制</h3><div class="mode-options">'+[['single','一局战','只打一局，适合随手练习'],['east','东风战','东一局至东四局，可连庄']].map(([k,l,d])=>'<button data-mode="'+k+'" aria-pressed="'+(cfg.mode===k)+'"><strong>'+l+'</strong><small>'+d+'</small></button>').join('')+'</div>'+dealerOption+settingRow('skills')+settingRow('sfx')+settingRow('motion')+settingRow('haptics')+'<div class="sheet-note">每人 25,000 点起。赛制、起家及技能设置在新对局生效。</div><button class="btn-gold sheet-cta" id="applySetup">前往赛前选人</button>','settings');
+ const choiceGroups=[
+  {key:'mode',label:'赛制',attribute:'data-mode',choices:modes,notes:{
+   single:'每人 25,000 点，只打一局。',east:'每人 25,000 点，从东一局打到东四局，可连庄。',
+   team:'每校 100,000 点。四所学校各派五人，每人打一局。'}},
+  {key:'skillMode',label:'角色技能',attribute:'data-skill-mode',choices:skillModes,notes:{
+   standard:'四家均不使用主动或被动技能。',classic:'每名雀士每局有一次主动发动技能的机会。',
+   super:'保留主动技能，并在满足条件时自动触发角色被动。'}},
+  {key:'difficulty',label:'电脑难度',attribute:'data-difficulty',choices:difficulties,notes:{
+   casual:'电脑偏好进攻，适合练习做牌。',advanced:'电脑兼顾牌效与防守，遇到立直会判断安全牌。',
+   expert:'电脑会结合点差、巡目与副露威胁调整攻守。'}}
+ ];
+ function choicesRow({key,label,attribute,choices}){
+  return '<div class="setup-group"><h3 id="'+key+'-title">'+label+'</h3>'+
+   '<div class="mode-options" role="group" aria-labelledby="'+key+'-title" aria-describedby="'+key+'-note">'+
+   Object.entries(choices).map(([value,name])=>'<button type="button" '+attribute+'="'+value+'">'+name+'</button>').join('')+
+   '</div><p class="sheet-note" id="'+key+'-note"></p></div>';
+ }
+ function refreshSettings(){
+  for(const {key,attribute,notes} of choiceGroups){
+   for(const button of $('sheet-body').querySelectorAll('['+attribute+']')){
+    button.setAttribute('aria-pressed',String(button.getAttribute(attribute)===cfg[key]));
+   }
+   $(key+'-note').textContent=notes[cfg[key]];
+  }
+  $('dealerOption').hidden=cfg.mode==='east';
+  $('applySetup').textContent=cfg.mode==='team'?'配置校队':'前往选人';
   refreshSwitches();
+ }
+ function showSettings(opener){
+  showSheet('对局设置',
+   choicesRow(choiceGroups[0])+'<div id="dealerOption">'+settingRow('randomStart')+'</div>'+
+   choiceGroups.slice(1).map(choicesRow).join('')+
+   '<div class="seed-row"><label for="seed">牌山种子</label><input id="seed" type="text" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="seed-tip" placeholder="留空随机"><button type="button" id="clearSeed">清空</button></div>'+
+   '<p class="sheet-note" id="seed-tip">同规则、同种子可重现起始牌山。后续摸牌受出牌和鸣牌等选择影响。</p>'+
+   '<details class="feedback-settings"><summary>音效、动效与震动</summary>'+settingRow('sfx')+settingRow('motion')+settingRow('haptics')+'</details>'+
+   '<div class="lineup-actions"><span>'+(saved?'仅对新局生效，存档保留至开局。':'设置自动保存')+'</span><button class="btn-gold" id="applySetup"></button></div>','settings',opener);
+  const seedInput=$('seed');
+  seedInput.value=cfg.seed;
+  seedInput.oninput=()=>{
+   cfg.seed=cleanSeed(seedInput.value);remember();paintSeed();
+  };
+  $('clearSeed').onclick=()=>{seedInput.value='';seedInput.oninput();seedInput.focus()};
+  refreshSettings();
   $('applySetup').onclick=()=>{sound();openDraft(0)};
  }
  const entry=(heading,paragraph)=>'<div class="guide-entry"><strong>'+heading+'</strong><p>'+paragraph+'</p></div>';
  const group=(tiles)=>'<span class="guide-set">'+tiles.map(t=>'<span class="guide-tile">'+tileSVG(t)+'</span>').join('')+'</span>';
- function showRules(index=0){
+ function showRules(index=0,opener){
   guidePage=index;
   let body='';
   if(index===0){
-   body=entry('每回合做什么？','摸一张，打一张。点手牌将它选中，再点一次，或点「出牌」确认。上家是左手边，下家是右手边。')
+   body=entry('怎样开局？','点「快速开局」直接上桌。想换人时，点大厅的任一席位。已有进度时可选「继续对局」，或从下方新局阵容另开一局。')
+   +entry('每回合做什么？','摸一张，打一张。点手牌将它选中，再点一次，或点「出牌」确认。上家是左手边，下家是右手边。')
    +entry('怎样和牌？','基本牌形是四组面子加一对雀头。面子可以是同花色的三张连号，也可以是三张相同牌。和牌至少需要一役。')+'<div class="wait-row"><div class="guide-hand">'+[[0,1,2],[11,12,13],[24,25,26],[33,33,33],[31,31]].map(group).join('')+'</div></div><div class="rule-example">例：三组顺子、红中刻子、白板作雀头，以「役牌·中」和牌。</div>'
    +entry('先从立直入手','门前清听牌时，点「立直」再选宣言牌，可预览打出后听哪些牌。「未见」是扣除自己手牌和桌面公開牌后的枚数。确认宣言后支付 1,000 点供托，立直和牌时可翻里宝牌。')
    +entry('查看自己的听口','听牌后可展开手牌下方的「我的听口」，查看待牌、未见张数和振听原因。选中一张能打入听牌的牌，也能先预览再决定是否打出。')
-   +entry('自摸与荣和','自己摸到和牌张选「自摸」。他人打出和牌张可选「荣和」，由放铳者付款。');
+   +entry('自摸与荣和','自己摸到和牌张选「自摸」。他人打出和牌张可选「荣和」，由放铳者付款。')
+   +entry('操作设置','在牌桌或暂停菜单里可开启「自动和牌」或「不鸣牌」。不鸣牌时仍可荣和。关闭「自动理牌」后，出牌时可手动交换手牌位置。')
+   +entry('键盘操作','用 ← → 选牌，Enter 确认，Esc 取消选择或暂停。R 立直，S 技能，W 和牌。P 跳过鸣牌，有荣和机会时此快捷键无效。')
+   +entry('复盘与重赛','在大厅查看「个人战绩」和「役种图鉴」。用「牌谱复盘」回看牌局，或按原规则和种子重新挑战同一副起始牌山。不同选择会改变后续进程。');
   }else if(index===1){
    body=entry('吃、碰、杠','吃只可用上家的舍牌凑顺子。碰可用任一家舍牌凑刻子。四张同牌可杠，开杠后翻新宝牌指示牌，并摸一张岭上牌。')
    +entry('役与宝牌','本作支持食断。役牌刻子、断幺九、立直等可提供役。宝牌按指示牌的下一张计算，单靠宝牌无法和牌。')
@@ -317,13 +519,17 @@ const app=(()=>{
    +entry('振听','如果自己打过当前任意一种待牌，所有待牌都只能自摸。见逃会进入临时振听；立直后见逃则持续到本局结束。')
    +entry('结算与流局','点数按番、符和亲子关系结算。每本场增加 300 点荣和支付或每家 100 点自摸支付。荒牌时，听牌者与未听者之间分配 3,000 点。')
    +entry('双倍与复合役满','国士无双十三面、四暗刻单骑、纯正九莲宝灯、大四喜各计 2 倍役满。独立役满的倍数相加，例如大四喜加字一色共 3 倍役满。')
-   +entry('本桌约定','四人 136 张，无赤五；多人荣和采用头跳，距舍牌者摸牌顺序最近者优先。东风战无南入，有击飞。支持流局满贯和四类途中流局。未采用包牌或切上满贯。');
+   +entry('赛制与起家','一局战和东风战每人 25,000 点。东风战由你起家，无南入，有击飞。一局战与团体战可选择随机起家。')
+   +entry('团体战','选择四所不同的学校，每校 100,000 点。你依次操作本校的先锋、次锋、中坚、副将和大将，各打一局。每局轮庄，继承本校点数与桌上供托，无连庄或击飞，大将战结束后按学校排名。')
+   +entry('本桌约定','四人 136 张，无赤五。多人荣和采用头跳，距舍牌者摸牌顺序最近者优先。支持流局满贯和四类途中流局。未采用包牌或切上满贯。');
   }else{
-   body=entry('本作改编技能','技能根据角色的打牌特色改编。启用后每人每局各有一次机会。通常在自己摸牌后、立直前，点手牌区的技能按钮发动。部分技能也可在吃碰后、舍牌前使用，具体条件见下方说明。')+[...new Set(CHARS.map(c=>c.school))].map(school=>'<details class="guide-school" '+(school===lookup(cfg.lineup[0]).school?'open':'')+'><summary>'+school+'</summary>'+CHARS.filter(c=>c.school===school).map(c=>entry(c.name+' · '+c.skill,c.desc)).join('')+'</details>').join('');
+   const currentId=!$('game').hidden&&!$('game').classList.contains('hidden')&&saved?saved.players[0].character:activeLineup()[0];
+   body=entry('三种技能规则','标准模式关闭全部技能。经典模式中，每人每局可主动发动一次。超能力模式再加入被动效果，满足条件时自动触发，不消耗主动技能次数。')
+    +entry('如何发动主动技能？','通常在自己摸牌后、立直前，点手牌区的技能按钮发动。部分技能也可在吃碰后、舍牌前使用。下方按学校列出主动技能和仅在超能力模式生效的被动效果。')
+    +schools.map(school=>'<details class="guide-school" '+(school===lookup(currentId).school?'open':'')+'><summary>'+school+'</summary>'+CHARS.filter(c=>c.school===school).map(c=>entry(c.name+' · '+c.skill,c.desc+passiveDescription(c))).join('')+'</details>').join('');
   }
-  showSheet('规则手册','<div class="sheet-tabs" role="tablist">'+['快速上手','牌桌规则','角色技能'].map((s,i)=>'<button class="sheet-tab" role="tab" data-rule="'+i+'" aria-selected="'+(guidePage===i)+'">'+s+'</button>').join('')+'</div>'+body,'rules');
+  showSheet('规则手册','<div class="sheet-tabs" role="tablist" aria-label="手册章节">'+['快速上手','牌桌规则','角色技能'].map((s,i)=>'<button class="sheet-tab" role="tab" id="guide-tab-'+i+'" data-rule="'+i+'" aria-controls="guide-panel" tabindex="'+(guidePage===i?0:-1)+'" aria-selected="'+(guidePage===i)+'">'+s+'</button>').join('')+'</div><div role="tabpanel" id="guide-panel" tabindex="0" aria-labelledby="guide-tab-'+guidePage+'">'+body+'</div>','rules',opener);
  }
- $('rosterCount').textContent=CHARS.length;
  document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));$('sheet-close').innerHTML=icon('close');$('sheet-close').onclick=closeSheet;
  function updateDraftFilter(focusSelector){
   if(!draftMembers().some(c=>c.id===previewId))previewId=cfg.lineup[editSeat];
@@ -344,6 +550,7 @@ const app=(()=>{
   if(sheetType==='draft' && e.target.id==='draftStyle'){
    draftStyle=e.target.value;sound();updateDraftFilter('#draftStyle');
   }
+  if(sheetType==='team'&&e.target.id==='teamSchool')chooseSchool(schools[Number(e.target.value)]);
  });
  $('overlay').addEventListener('click',e=>{
   if(e.target===$('overlay')){closeSheet();return}
@@ -377,9 +584,28 @@ const app=(()=>{
     draftGroup=draftGroups[0];draftStyle='';draftQuery='';sound();updateDraftFilter('#draftSearch');return;
    }
   }
-  if(b.dataset.rule!==undefined){sound();showRules(Number(b.dataset.rule))}
-  if(b.dataset.mode){cfg.mode=b.dataset.mode;remember();summary();showSettings();$('sheet-body').querySelector('[data-mode="'+cfg.mode+'"]')?.focus({preventScroll:true});sound()}
-  if(b.dataset.switch&&!b.disabled){
+  if(sheetType==='team'){
+   if(b.id==='deal'){if(validTeams(cfg.teams))requestStart();return}
+   if(b.dataset.teamSeat!==undefined){
+    editSeat=Number(b.dataset.teamSeat);sound();renderTeams('','[data-team-seat="'+editSeat+'"]');return;
+   }
+   if(b.dataset.teamMove!==undefined){moveMember(Number(b.dataset.role),Number(b.dataset.teamMove));return}
+   if(b.id==='resetTeam'){
+    cfg.teams[editSeat]=defaultTeam(schoolOf(cfg.teams[editSeat]));
+    applyTeamEdit('已恢复本校默认出场顺序。','#resetTeam');return;
+   }
+  }
+  if(sheetType==='rules'&&b.dataset.rule!==undefined){
+   sound();showRules(Number(b.dataset.rule));$('sheet-body').querySelector('[aria-selected=true]')?.focus({preventScroll:true});
+  }
+  if(sheetType==='settings'){
+   const group=choiceGroups.find(item=>b.hasAttribute(item.attribute));
+   if(group){
+    cfg[group.key]=b.getAttribute(group.attribute);cfg.skills=cfg.skillMode!=='standard';
+    remember();summary();refreshSettings();sound();return;
+   }
+  }
+  if((sheetType==='settings'||sheetType==='feedback')&&b.dataset.switch&&!b.disabled){
    const key=b.dataset.switch;cfg[key]=!cfg[key];remember();
    if(key==='haptics'){if(cfg.haptics)feedback('selection');else stopVibration()}
    if(key==='motion')syncMotion();else refreshSwitches();
@@ -390,17 +616,38 @@ const app=(()=>{
  document.addEventListener('keydown',e=>{
   if($('overlay').hidden)return;
   if(e.isComposing||e.keyCode===229)return;
+  if(sheetType==='rules'&&e.target.matches?.('[data-rule]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+   e.preventDefault();
+   const index=({Home:0,End:2,ArrowLeft:(guidePage+2)%3,ArrowRight:(guidePage+1)%3})[e.key];
+   $('guide-tab-'+index).click();
+   return;
+  }
   if(e.key==='Escape'){
    e.preventDefault();
    if(sheetType==='draft'&&!$('draftSchools').hidden){setSchoolMenu(false);$('draftSchoolToggle').focus();return}
    if(sheetType==='draft'&&e.target.id==='draftSearch'&&draftQuery){draftQuery='';updateDraftFilter('#draftSearch');return}
    closeSheet();
   }
-  if(e.key==='Tab'){const focusables=[...$('overlay').querySelectorAll('button:enabled,select:enabled,input:enabled')].filter(el=>el.getClientRects().length),first=focusables[0],last=focusables.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===document.querySelector('.app-sheet'))){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}
+  if(e.key==='Tab'){
+   const items=[...$('overlay').querySelectorAll('button:enabled,select:enabled,input:enabled,textarea:enabled,a[href],summary,[tabindex="0"]')]
+    .filter(el=>el.tabIndex>=0&&el.getClientRects().length);
+   const first=items[0],last=items.at(-1);
+   if(e.shiftKey&&(document.activeElement===first||document.activeElement===document.querySelector('.app-sheet'))){
+    e.preventDefault();last?.focus();
+   }else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
+  }
  });
  $('cards').onclick=e=>{const b=e.target.closest('[data-edit-seat]');if(b){sound();openDraft(Number(b.dataset.editSeat),b)}};
- $('play').onclick=e=>{if(saved){sound();Table.resume(saved)}else{sound();openDraft(0,e.currentTarget)}};
- $('setup').onclick=()=>{sound();showSettings()};$('openGuide').onclick=()=>{sound();showRules()};
+ $('rosterPlay').onclick=e=>{sound();openDraft(0,e.currentTarget)};
+ $('play').onclick=()=>{if(saved){sound();Table.resume(saved)}else requestStart()};
+ $('setup').onclick=e=>{sound();showSettings(e.currentTarget)};$('openGuide').onclick=e=>{sound();showRules(0,e.currentTarget)};
+ for(const button of document.querySelectorAll('[data-records]')){
+  button.onclick=()=>{sound();Records.open(button.dataset.records,button)};
+ }
  $('toggleSound').onclick=()=>{cfg.sfx=!cfg.sfx;remember();paintSound();sound()};
- summary();return{goLobby,saveGame,clearSave,sound,feedback,showFeedback,showRules,get motionEnabled(){return motionEnabled()},get storageOK(){return storageOK}};
+ summary();
+ return {goLobby,saveGame,clearSave,sound,feedback,showFeedback,showRules,showSheet,closeSheet,
+  startSeeded:options=>requestStart(options,true),validSave:valid,
+  get savedGame(){return saved},get preferences(){return cfg},
+  get motionEnabled(){return motionEnabled()},get storageOK(){return storageOK}};
 })();

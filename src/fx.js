@@ -74,6 +74,14 @@ const TableFX = (() => {
     shizuno:'seal',komaki:'seal',kasumi:'seal',
     aislinn:'whiteboard',sae:'monocle',toyone:'stars'};
   const wins = new Set(['ron','tsumo','nagashi']);
+  function winTier(result){
+    const base=result?.scoring?.base||0;
+    if(base>=8000)return 5;
+    if(base>=6000)return 4;
+    if(base>=4000)return 3;
+    if(base>=3000)return 2;
+    return base>=2000?1:0;
+  }
   const inbox = [];
   let active = null, timeout = 0;
   const announce = document.createElement('div');
@@ -85,7 +93,7 @@ const TableFX = (() => {
   function snapshot(state,sourceTile){
     const source=sourceTile && app.motionEnabled ? sourceTile.getBoundingClientRect() : null;
     return {originX:source?source.left+source.width/2:null,result:!!state.result,players:state.players.map(p=>({
-      discards:p.river.length,used:!!p.skillUsed,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
+      discards:p.river.length,draws:p.drawCount,used:!!p.skillUsed,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
     }))};
   }
 
@@ -93,7 +101,7 @@ const TableFX = (() => {
     const result=state.result;
     if(before.result)return [];
     if(result && wins.has(result.type))
-      return [{kind:result.type,seat:result.winner,human:(result.winners||[result.winner]).includes(0)}];
+      return [{kind:result.type,seat:result.winner,tier:winTier(result),human:(result.winners||[result.winner]).includes(0)}];
     const events=[];
     state.players.forEach((p,seat)=>{
       const prev=before.players[seat];
@@ -209,7 +217,11 @@ const TableFX = (() => {
     node.dataset.family=family;
     if(victory){
       // The current result heading already contains the name, type and winning tile.
-      if(motion)node.appendChild(particles('victory'));
+      node.dataset.tier=String(cue.tier);
+      if(motion){
+        node.appendChild(particles('victory'));
+        if(cue.tier>=3)node.appendChild(particles('victory fx-echo'));
+      }
     }else if(motion && skill){
       const ribbon=element('div','fx-ribbon');
       const copy=element('div','fx-title');
@@ -229,18 +241,29 @@ const TableFX = (() => {
     active={node,victory,cue,impact:motion?impact(kind,victory):null};
     document.body.appendChild(node);
     layOut();
-    timeout=setTimeout(showNext,victory?1020:skill?1280:770);
+    timeout=setTimeout(showNext,victory?1020+cue.tier*80:skill?1280:770);
   }
 
   function present(before,state,speed){
     if(!document.hidden)DiscardFX.present(before,state,speed);
+    const p=state.players[0];
+    if(!document.hidden&&app.motionEnabled&&p.drawn!=null&&p.drawCount!==before.players[0].draws){
+      const tile=document.querySelector('#game .m-handtile.m-drawn');
+      tile?.animate?.([
+        {transform:'translateY(-5px)',filter:'brightness(1.25)'},
+        {transform:'translateY(0)',filter:'brightness(1)'}
+      ],{duration:300,easing:'ease-out'});
+    }
     const events=changes(before,state);
     if(!events.length || document.hidden)return;
     const spoken=[];
     for(const event of events){
       const character=CHARS.find(c=>c.id===state.players[event.seat].character)||CHARS[0];
       const {kind}=event;
-      if(wins.has(kind))reset();
+      if(wins.has(kind)){
+        reset();
+        if(event.human)app.sound('win',event.tier);
+      }
       if(event.human??(event.seat===0))app.feedback(kind==='nagashi'?'win':
         ['ankan','minkan','kakan'].includes(kind)?'kan':kind);
       // An accepted fourth riichi can end the hand immediately in an abortive draw.
@@ -266,5 +289,5 @@ const TableFX = (() => {
       showNext();
     }
   }).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
-  return {snapshot,present,reset,refresh};
+  return {snapshot,present,reset,refresh,winTier};
 })();

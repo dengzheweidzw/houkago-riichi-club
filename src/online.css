@@ -21,3 +21,24 @@
 .foot .offline-download:is(:hover, :focus-visible) {
   color: #ffd778;
 }
+.foot {flex-wrap:wrap;gap:4px 12px}
+.offline-links {display:flex;gap:8px;align-items:center}
+.foot .offline-install {
+  background:none;
+  border:0;
+  padding:0 6px;
+  min-height:36px;
+  color:#dbc9d8;
+  font-size:12px;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.foot .offline-install:is(:hover,:focus-visible),#offlinePanel a {color:#ffddab}
+#offlinePanel .guide-entry:not(:first-child) {margin-top:24px}
+#offlinePanel button[hidden] {display:none}
+#offlinePanel a {display:block;text-align:center;font-size:13px;padding:18px}
+#offlinePanel button:disabled {opacity:.7;cursor:default}
+#cacheStatus {color:#b8ebdb}
+@media(max-width:480px) {
+  .offline-links {width:100%;justify-content:center}
+}

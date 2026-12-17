@@ -1,14 +1,14 @@
 const Table = (() => {
   const winds = ['东','南','西','北'];
-  const rounds = ['一','二','三','四'];
   const honors = ['东','南','西','北','白','发','中'];
-  const labels = {chi:'吃',pon:'碰',minkan:'明杠',ankan:'暗杠',kakan:'加杠',kyuushu:'九种九牌',tsumo:'自摸',ron:'荣和',pass:'跳过'};
+  const labels = {chi:'吃',pon:'碰',minkan:'明杠',ankan:'暗杠',kakan:'加杠',kyuushu:'九种九牌',tsumo:'自摸',ron:'荣和',pass:'跳过',keepTop:'留在山顶',sendBottom:'送到山底'};
   const paths = {
     back:'m14 5-7 7 7 7',play:'m9 5 10 7-10 7Z',pause:'M8 5v14m8-14v14',
     log:'M6 6h12M6 12h12M6 18h8',fast:'m4 6 6 6-6 6m9-12 6 6-6 6',
     skill:'m14 2-9 12h6l-2 8 10-14h-7Z',dora:'m12 2 8 10-8 10-8-10Z',
     flag:'M5 21V4m0 1c5-6 9 6 15 0l-2 8c-4 4-9-5-13-1',close:'m6 6 12 12m0-12L6 18',
     help:'M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4m0 3h.01',feedback:'M3 8h3l3-5 3 18 3-12 2 5h4',
+    tuning:'M4 7h6m4 0h6M4 17h3m4 0h9M10 5h4v4h-4zM7 15h4v4H7z',
     crown:'m3 7 4 3 5-6 5 6 4-3-2 11H5Z',seat:'M3 17h18M6 14v-2a6 6 0 0 1 12 0v2'
   };
   const icon = (name,size=18) => '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>';
@@ -21,12 +21,59 @@ const Table = (() => {
   const faceCache = [];
   const face = t => faceCache[t] || (faceCache[t] = tileSVG(t));
   const small = (t,extra='') => '<span class="m-tile m-small '+extra+'" title="'+name(t)+'">'+face(t)+'</span>';
-  const roundName = () => '东'+(rounds[state.roundIndex]||'四')+'局';
+  const roundName = () => Game.stageName(state);
+  const school = i => state.mode==='team'?Game.school(state,i):'';
   const sound = kind => { if (app.sound) app.sound(kind); };
   let state=null, timer=0, active=false, modal='', selected=-1, declaring=false, speed=1, actions=[];
-  let dialogOpener='',waitsOpen=false;
+  let dialogOpener='',waitsOpen=false,arranging=false;
+  const tableKey='saki.after.school.table.v2';
+  const options={autoWin:false,noCalls:false,autoSort:true};
+  try{
+    const stored=JSON.parse(localStorage.getItem(tableKey));
+    for(const key of Object.keys(options))if(typeof stored?.[key]==='boolean')options[key]=stored[key];
+  }catch{}
+  function changeOption(key){
+    if(!Object.hasOwn(options,key))return;
+    options[key]=!options[key];
+    try{localStorage.setItem(tableKey,JSON.stringify(options))}catch{}
+    if(key==='autoSort')resetChoice();
+    save();
+  }
+  // Keep display order independent of the engine's hand indices and drawn tile.
+  function handSlots(player){
+    const indices=player.hand.map((_,i)=>i);
+    if(options.autoSort||!Array.isArray(state.manualOrder)||!state.manualOrder.length)return indices;
+    const drawn=player.drawn!=null?indices.pop():null;
+    const ordered=[];
+    for(const tile of state.manualOrder){
+      const k=indices.findIndex(i=>player.hand[i]===tile);
+      if(k>=0)ordered.push(...indices.splice(k,1));
+    }
+    ordered.push(...indices);
+    if(drawn!=null)ordered.push(drawn);
+    return ordered;
+  }
+  function saveOrder(){
+    if(options.autoSort){delete state.manualOrder;return}
+    const p=state.players[0], slots=handSlots(p);
+    if(p.drawn!=null)slots.pop();
+    state.manualOrder=slots.map(j=>p.hand[j]);
+  }
+  function swapSlot(index){
+    if(selected===-1){selected=index;return}
+    const order=state.manualOrder, slots=handSlots(state.players[0]);
+    const a=slots.indexOf(selected),b=slots.indexOf(index);
+    [order[a],order[b]]=[order[b],order[a]];
+    selected=-1;
+    save();
+  }
   function stopClock(){ clearTimeout(timer); timer=0; }
-  function save(){ if(state && state.phase!=='over') app.saveGame(state); }
+  function save(){
+    if(!state||state.phase==='over')return;
+    saveOrder();
+    app.saveGame(state);
+    if(state.phase==='result')Records.capture(state);
+  }
   function setActive(view){
     active=view;
     root().classList.toggle('hidden',!view);
@@ -35,12 +82,13 @@ const Table = (() => {
     if(lobby){lobby.classList.toggle('hidden',view);lobby.hidden=view;}
   }
   function enter(s){
-    stopClock(); TableFX.reset(); waitsOpen=false; state=s; modal=''; selected=-1; declaring=false; setActive(true); save(); render();
+    stopClock(); TableFX.reset(); waitsOpen=false; state=s; modal=''; resetChoice(); setActive(true); save(); render();
     window.scrollTo(0,0);
   }
-  function start(lineup,mode='single',skills=true,randomStart=false){
+  function start(lineup,mode='single',skills=true,randomStart=false,settings={}){
+    if(lineup && !Array.isArray(lineup) && typeof lineup==='object')return enter(Game.start(lineup));
     const roster=Array.isArray(lineup)?{characters:lineup}:{character:lineup};
-    enter(Game.start({...roster,mode,skills,randomStart}));
+    enter(Game.start({...roster,mode,skills,randomStart,...settings}));
   }
   function resume(s){
     if(s?.players?.length===4){
@@ -58,6 +106,11 @@ const Table = (() => {
   }
   function sealed(i){
     return !state.result && state.players.some(p=>p.ward && p.wardTarget===i);
+  }
+  function riverLabel(i,selectedTile,matches){
+    const p=state.players[i];
+    const count=selectedTile==null?'':'，其中'+name(selectedTile)+' '+matches+' 张';
+    return '放大'+char(p.character).name+'的牌河'+(p.riichi?'，已立直':'')+'，共 '+p.river.length+' 张'+count;
   }
   function badge(i){
     const p=state.players[i], c=char(p.character), seat=['自己','下家','对家','上家'][i];
@@ -84,8 +137,7 @@ const Table = (() => {
       rows.push('<span class="m-river-row">'+faces+'</span>');
     }
     const marker=player.riichi?'<span class="m-riichi-mark" aria-hidden="true">立直</span>':'';
-    const matchSummary=selectedTile==null?'':'，其中'+name(selectedTile)+' '+matches+' 张';
-    return '<button type="button" class="m-river" data-inspect="'+i+'" aria-label="放大'+esc(char(player.character).name)+'的牌河'+(player.riichi?'，已立直':'')+'，共 '+pile.length+' 张'+matchSummary+'" title="放大牌河">'+marker+rows.join('')+'</button>';
+    return '<button type="button" class="m-river" data-inspect="'+i+'" aria-label="'+esc(riverLabel(i,selectedTile,matches))+'" title="放大牌河">'+marker+rows.join('')+'</button>';
   }
   function renderMeld(seat,meld,detail=false){
     const type=meld.type, tiles=meld.tiles.slice();
@@ -157,14 +209,23 @@ const Table = (() => {
   }
   function skillText(){
     const reason=Game.skillReason(state,0);
-    if(sealed(0) && (!reason || state.players[0].armed))return '已被臼泽塞锁定 · 技能将被抵消';
+    const p=state.players[0];
+    if(p.junChoice)return '已发动 · 选择牌山顺序';
+    if(sealed(0) && (!reason || p.armed))return '已被臼泽塞锁定 · 技能将被抵消';
+    if(p.skillStatus==='applied'&&reason==='本局已使用')return '本局已生效';
+    if(p.skillStatus==='missed')return '已使用 · 未命中';
+    if(p.skillStatus==='blocked')return '已使用 · 被抵消';
     return reason||'可发动';
+  }
+  function passiveInfo(c){
+    return state.skillMode==='super'&&c.passive?
+      '<p class="m-passive-info"><b>被动</b>'+esc(c.passive)+'</p>':'';
   }
   function skillInfo(){
     const c=char(state.players[0].character);
     return dialog('<div class="m-modalhead"><h2>'+esc(c.skill)+'</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
       '<p class="m-kicker">'+esc(c.name)+' · '+esc(c.school)+'</p><p class="m-skill-desc">'+esc(c.desc)+'</p>'+
-      '<p class="m-skill-state">'+icon('skill',16)+' '+esc(skillText())+'</p>','m-skill-info-sheet');
+      '<p class="m-skill-state">'+icon('skill',16)+' '+esc(skillText())+'</p>'+passiveInfo(c),'m-skill-info-sheet');
   }
   function waitShape(player, index=-1){
     let hand=player.hand;
@@ -243,11 +304,13 @@ const Table = (() => {
     const riichi=actions.some(a=>a.type==='riichi'), sk=actions.findIndex(a=>a.type==='skill');
     const allowed=actions.filter(a=>a.type===(declaring?'riichi':'discard'));
     const legalAt=index=>allowed.some(a=>a.tile===p.hand[index] && (a.handIndex===undefined || a.handIndex===index));
-    const chosen=selected>=0 && legalAt(selected);
+    const chosen=!arranging && selected>=0 && legalAt(selected);
     const currentWaits=waitShape(p);
     const shownWaits=chosen?waitShape(p,selected):currentWaits;
     const preview=declaring && chosen ? riichiPreview(p,shownWaits) : '';
-    const skillDisabled = sk<0;
+    const skillDisabled = sk<0 || arranging;
+    const choosingTop=p.junChoice && actions.some(a=>a.type==='keepTop');
+    const suggested=p.hint?.tile??p.passiveHint?.tile;
     const reacting=state.phase==='react' && actions.length>0 && !!state.pending;
     const warnPass=reacting && actions.some(a=>a.type==='ron');
     const restricted=hasDiscard ? (p.forbid||[]).filter(t=>p.hand.includes(t)) : [];
@@ -257,7 +320,9 @@ const Table = (() => {
       passNote='<p id="m-pass-note" class="m-choice-note">'+effect+'</p>';
     }
     let guide='';
-    if(declaring)guide=chosen?'确认宣言牌':'点选宣言牌查看听口';
+    if(arranging)guide=selected<0?'点两张手牌交换位置':'再点一张牌交换位置';
+    else if(choosingTop)guide='<span aria-hidden="true">'+small(state.wall.at(-1))+'</span> 山顶 · '+name(state.wall.at(-1));
+    else if(declaring)guide=chosen?'确认宣言牌':'点选宣言牌查看听口';
     else if(reacting){
       const q=state.pending;
       guide='<span aria-hidden="true">'+small(q.tile)+'</span><span>'+
@@ -274,40 +339,48 @@ const Table = (() => {
     else if(state.phase==='result'||state.phase==='over')guide='本局结束';
     else guide=esc(char(state.players[state.turn].character).name)+' 的回合';
     let hint='';
-    if(p.intel){
+    if(p.intel && !p.junChoice){
       hint='<div class="m-hint m-intel">'+icon('skill',13)+'<span>'+esc(p.intel)+'</span></div>';
     }else if(p.hint && typeof p.hint.tile==='number' && hasDiscard && typeof p.hint.shanten==='number' && typeof p.hint.ukeire==='number'){
       const h=p.hint;
       hint='<div class="m-hint">'+icon('skill',13)+' 建议打 '+name(h.tile)+' · '+(h.shanten===0?'听牌':h.shanten+' 向听')+' · 有效牌 '+h.ukeire+' 枚</div>';
     }
-    const decisionButtons=declaring?'':actions.map((a,i)=>['riichi','discard','skill','next'].includes(a.type)?'':actionButton(i,a,warnPass)).join('');
+    if(state.skillMode==='super'&&p.passiveIntel&&!state.result){
+      hint+='<div class="m-passive-alert" role="status"><b>被动</b><span>'+esc(p.passiveIntel)+'</span></div>';
+    }
+    const decisionButtons=declaring||autoPass()?'':actions.map((a,i)=>['riichi','discard','skill','next'].includes(a.type)?'':actionButton(i,a,warnPass)).join('');
     const riichiButton=riichi?'<button type="button" class="m-btn m-riichi '+(declaring?'m-choosing':'')+'" data-ui="riichi" aria-pressed="'+declaring+'">'+(declaring?'取消立直':'立直')+'</button>':'';
     const discardButton=hasDiscard?'<button type="button" class="m-btn m-play" data-ui="discard" '+(preview?'aria-describedby="m-riichi-preview" ':'')+(!chosen?'disabled':'')+'>'+(declaring?'宣言立直':chosen?'打出 '+name(p.hand[selected]):'出牌')+'</button>':'';
-    return '<section class="m-rack'+(reacting?' m-rack-reacting':'')+'" aria-label="我的手牌与操作"><div class="m-rackhead"><button type="button" class="m-human" data-inspect="0" aria-label="查看我的牌河与副露" title="查看我的牌河" style="--mc:'+c.color+'">'+
-      '<span class="m-avatar">'+imageOf(c)+'</span><b>'+esc(c.name)+'</b><span class="m-wind '+(state.dealer===0?'m-dealer':'')+'">'+winds[Game.seatWind(state,0)]+'</span>'+
+    const arrangeButton=!options.autoSort&&hasDiscard&&!p.riichi&&!declaring?
+      '<button type="button" class="m-btn m-quiet" data-ui="arrange" aria-pressed="'+arranging+'">'+(arranging?'完成':'理牌')+'</button>':'';
+    const commands=arranging?'<button type="button" class="m-btn" data-ui="sort">按花色排</button>'+arrangeButton:
+      arrangeButton+decisionButtons+(preview?discardButton+riichiButton:riichiButton+discardButton);
+    return '<section class="m-rack'+(reacting||choosingTop?' m-rack-reacting':'')+'" aria-label="我的手牌与操作" style="--actor-color:'+c.color+'"><div class="m-rackhead"><button type="button" class="m-human" data-inspect="0" aria-label="查看我的牌河与副露" title="查看我的牌河" style="--mc:'+c.color+'">'+
+      '<span class="m-avatar">'+imageOf(c)+'</span><b>'+esc(c.name)+(school(0)?'<small class="m-school">'+esc(school(0))+'</small>':'')+'</b><span class="m-wind '+(state.dealer===0?'m-dealer':'')+'">'+winds[Game.seatWind(state,0)]+'</span>'+
       '<strong>'+points(p.score)+'</strong>'+(p.riichi?'<em>立直</em>':'')+(currentWaits.furiten?'<em class="m-furiten" title="振听期间仅可自摸">振听</em>':'')+'</button>'+
-      '<div class="m-skill-tools"><button type="button" class="m-skill '+((p.armed||p.ward||p.veiled)?'m-armed':'')+'" data-act="'+sk+'" '+(skillDisabled?'disabled':'')+' aria-describedby="m-skill-why" title="'+esc(c.desc)+'">'+icon('skill',15)+'<span>'+esc(c.skill)+'</span></button>'+
+      '<div class="m-skill-tools" data-status="'+esc(p.skillStatus||'')+'"><button type="button" class="m-skill '+((p.armed||p.ward||p.veiled||p.junChoice)?'m-armed':'')+'" data-act="'+sk+'" '+(skillDisabled?'disabled':'')+' aria-describedby="m-skill-why" title="'+esc(c.desc)+'">'+icon('skill',15)+'<span>'+esc(c.skill)+'</span></button>'+
       '<button type="button" class="m-skill-info" data-ui="skill-info" aria-label="查看'+esc(c.skill)+'的技能说明" title="技能说明">?</button>'+
       '<small id="m-skill-why" class="m-skill-why">'+esc(skillText())+'</small></div></div>'+
-      '<div class="m-hand" role="group" aria-label="手牌">'+p.hand.map((t,j)=>{
-        const legal=legalAt(j), drawn=p.drawn!==null && j===p.hand.length-1;
-        const skillDraw=drawn && p.drawEffect==='applied';
+      '<div class="m-hand" role="group" aria-label="手牌">'+handSlots(p).map(j=>{
+        const t=p.hand[j],drawn=p.drawn!=null && j===p.hand.length-1;
+        const legal=arranging?!drawn:legalAt(j);
+        const skillDraw=drawn && (p.drawEffect==='applied'||p.passiveDraw);
         const kuikae=restricted.includes(t);
         return '<button type="button" class="m-tile m-handtile '+(j===selected?'m-selected ':'')+(drawn?'m-drawn ':'')+
-          (skillDraw?'m-skill-drawn ':'')+(declaring&&!legal?'m-dim ':'')+(kuikae?'m-kuikae ':'')+(p.hint && p.hint.tile===t && hasDiscard?'m-suggest':'')+'" data-hand="'+j+'" aria-label="'+name(t)+(kuikae?'，食替，本巡禁打':'')+(skillDraw?'，'+esc(c.skill)+'摸牌':drawn?'，摸牌':'')+'" aria-pressed="'+(j===selected)+'" '+(kuikae?'aria-describedby="m-kuikae-note" ':'')+(legal?'':'disabled')+'>'+face(t)+
+          (skillDraw?'m-skill-drawn ':'')+(declaring&&!legal?'m-dim ':'')+(kuikae?'m-kuikae ':'')+(suggested===t && hasDiscard?'m-suggest':'')+'" data-hand="'+j+'" aria-label="'+name(t)+(kuikae?'，食替，本巡禁打':'')+(skillDraw?p.passiveDraw?'，被动摸牌':'，'+esc(c.skill)+'摸牌':drawn?'，摸牌':'')+'" aria-pressed="'+(j===selected)+'" '+(kuikae?'aria-describedby="m-kuikae-note" ':'')+(legal?'':'disabled')+'>'+face(t)+
           (kuikae?'<span class="m-forbid-mark" aria-hidden="true">禁</span>':'')+
-          (drawn?'<span class="m-draw-mark" aria-hidden="true">'+(skillDraw?'技摸':'摸')+'</span>':'')+'</button>';
+          (drawn?'<span class="m-draw-mark" aria-hidden="true">'+(p.passiveDraw?'被动':skillDraw?'技摸':'摸')+'</span>':'')+'</button>';
       }).join('')+calls(0,false)+'</div>'+
       '<div class="m-decision'+(preview?' m-decision-preview':'')+'">'+preview+'<div class="m-command">'+
       (preview?'':'<span class="m-guide '+(actions.length?'m-yourturn':'')+'" role="status"><i></i><span>'+guide+'</span></span>')+
-      '<div class="m-buttons">'+decisionButtons+(preview?discardButton+riichiButton:riichiButton+discardButton)+'</div></div>'+passNote+'</div>'+hint+waitsPanel(p,shownWaits,currentWaits)+'</section>';
+      '<div class="m-buttons">'+commands+'</div></div>'+passNote+'</div>'+hint+waitsPanel(p,shownWaits,currentWaits)+'</section>';
   }
   function scores(delta,ranked){
     const seats=ranked?Game.rankOrder(state):[0,1,2,3];
     return '<div class="m-score-sheet"><div class="m-score-columns" aria-hidden="true"><span>'+(ranked?'顺位':'席位')+'</span>'+(delta?'<span>结算变动</span>':'')+'<span>持点</span></div><div class="m-scores">'+seats.map((i,j)=>{
       const p=state.players[i], c=char(p.character), change=delta?delta[i]:0;
       return '<div class="'+(i===0?'m-you':'')+'">'+(ranked?'<small>'+String(j+1).padStart(2,'0')+'</small>':'')+
-        '<span class="m-wind">'+winds[Game.seatWind(state,i)]+'</span><b>'+esc(c.name)+(i===0?' <i>你</i>':'')+'</b>'+
+        '<span class="m-wind">'+winds[Game.seatWind(state,i)]+'</span><b>'+esc(school(i)||c.name)+(i===0?' <i>你</i>':'')+'</b>'+
         (delta?'<em class="'+(change<0?'m-loss':change>0?'m-gain':'')+'">'+signed(change)+'</em>':'')+'<strong>'+points(p.score)+'</strong></div>';
     }).join('')+'</div></div>';
   }
@@ -387,12 +460,13 @@ const Table = (() => {
   function matchRecap(){
     const history=state.roundHistory||[];
     const hands=history.map(hand=>{
-      const round='东'+rounds[hand.roundIndex]+'局';
+      const round=Game.stageName({mode:state.mode,roundIndex:hand.roundIndex});
       const own=hand.delta?'你 '+signed(hand.delta[0]):'';
       const rows=hand.scores.map((score,i)=>{
-        const player=char(state.players[i].character);
+        const player=char(hand.characters?.[i]||state.players[i].character);
         const change=hand.delta?.[i];
-        return '<tr><th scope="row">'+winds[(i+4-hand.dealer)%4]+'家 · '+esc(player.name)+(i===0?'（你）':'')+'</th>'+
+        const team=state.mode==='team'?'<small class="m-recap-school">'+esc(player.school)+'</small>':'';
+        return '<tr><th scope="row">'+team+winds[(i+4-hand.dealer)%4]+'家 · '+esc(player.name)+(i===0?'（你）':'')+'</th>'+
           '<td>'+ (change==null?'—':signed(change))+'</td><td>'+points(score)+'</td></tr>';
       }).join('');
       const endPot=1000*hand.sticks;
@@ -407,22 +481,30 @@ const Table = (() => {
     return '<section class="m-recap"><h3>逐局回顾</h3><p>展开查看四家得失。本局净变动包含本局投入的立直棒。</p>'+legacy+hands+'</section>';
   }
   function results(){
+    const review='<button class="m-btn" data-ui="review">牌谱复盘</button>';
     if(state.phase==='over'){
       const rank=Game.rankOrder(state).indexOf(0)+1;
       const me=state.players[0];
       return dialog(resultHeading(icon('crown',16)+' 终场顺位','第'+['一','二','三','四'][rank-1]+'位',
-        char(me.character).name+' · '+points(me.score)+' 点',me.character)+scores(null,true)+matchRecap()+
-        '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button><button class="m-btn m-play" data-ui="replay">再来一场</button></div>','m-result');
+        (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+scores(null,true)+matchRecap()+
+        '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button>'+review+
+        '<button class="m-btn m-play" data-ui="replay">再来一场</button></div>','m-result');
     }
     const r=state.result; if(!r)return '';
     const scored=r.scoring && r.winner!=null?scoredHand(r):'';
     const character=r.winner!=null&&(r.winners?.length||1)===1?state.players[r.winner].character:null;
-    return dialog(resultHeading(icon('flag',15)+' '+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+scores(r.delta,false)+
-      '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(app.storageOK===false?'返回大厅':'保存退出')+'</button><button class="m-btn m-play" data-ui="next">'+(r.final?'查看最终顺位':'进入下一局')+'</button></div>','m-result');
+    const tier=TableFX.winTier(r);
+    const unlocked=Records.unlocked(state);
+    const achievement=unlocked.length?'<p class="m-first-yaku"><b>图鉴首次达成</b>'+esc(unlocked.join(' · '))+'</p>':'';
+    const next=r.final?'查看最终顺位':state.mode==='team'?'交棒给'+char(state.teams[0][state.roundIndex+1]).name:'进入下一局';
+    return dialog(resultHeading(icon('flag',15)+' '+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+scores(r.delta,false)+
+      '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(app.storageOK===false?'返回大厅':'保存退出')+'</button>'+review+
+      '<button class="m-btn m-play" data-ui="next">'+esc(next)+'</button></div>','m-result m-tier-'+tier);
   }
   function inspectSeat(i){
     const p=state.players[i],c=char(p.character);
-    const skillStatus=state.skills?(p.skillUsed?'本局已发动':'本局未发动'):'本桌关闭';
+    const used={pending:'已发动 · 待触发',applied:'本局已生效',blocked:'已被抵消',missed:'已使用 · 未命中'};
+    const skillStatus=state.skills?(p.skillUsed?used[p.skillStatus]||'本局已发动':'本局未发动'):'本桌关闭';
     const tabs=state.players.map((player,j)=>{
       const seat=char(player.character);
       return '<button class="m-insp-tab" data-inspect="'+j+'" aria-pressed="'+(i===j)+'"><span class="m-insp-portrait">'+imageOf(seat)+'</span>'+
@@ -442,14 +524,29 @@ const Table = (() => {
     return dialog('<div class="m-modalhead"><h2>牌河与副露</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
       '<div class="m-insp-tabs">'+tabs+'</div>'+
       '<details class="m-seat-skill"><summary>'+icon('skill',15)+'<strong>'+esc(c.skill)+'</strong><small>'+skillStatus+'</small></summary>'+
-      '<p>'+esc(c.desc)+'</p></details>'+
+      '<p>'+esc(c.desc)+'</p>'+passiveInfo(c)+'</details>'+
       (sealed(i)?'<p class="m-skill-state">臼泽塞已锁定'+esc(c.name)+'。下次发动技能或摸牌技能生效时，将被抵消。</p>':'')+
-      '<h3 class="m-insp-h">'+esc(c.name)+'的牌河 <small>'+p.river.length+' 张</small></h3>'+
+      '<h3 class="m-insp-h">'+(school(i)?esc(school(i))+' · ':'')+esc(c.name)+'的牌河 <small>'+p.river.length+' 张</small></h3>'+
       (grid?'<div class="m-check-grid">'+grid+'</div>':'<p class="m-empty">还没有舍牌</p>')+
       (legacy?'<p class="m-cut-legacy">— 表示该张牌的出牌方式未记录。</p>':'')+
       '<h3 class="m-insp-h">副露与暗杠 <small>'+p.calls.length+' 组</small></h3>'+(melds||'<p class="m-empty">暂无鸣牌或暗杠</p>'),'m-inspect');
   }
+  const settings=[
+    ['autoWin','自动和牌','可自摸或荣和时自动确认。'],
+    ['noCalls','不鸣牌','自动跳过吃、碰、明杠。仍可荣和。'],
+    ['autoSort','自动理牌','关闭后，出牌时可点「理牌」交换手牌位置。']
+  ];
+  function tuningPanel(){
+    const rows=settings.map(([key,title,help])=>
+      '<button type="button" class="m-toggle" role="switch" aria-checked="'+options[key]+'" data-option="'+key+'">'+
+        '<span><b>'+title+'</b><small>'+help+'</small></span><i aria-hidden="true"></i></button>'
+    ).join('');
+    return dialog('<div class="m-modalhead"><h2>操作设置</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
+      rows+'<div class="m-shortcuts"><h3>键盘操作</h3><p>← → 选牌，Enter 确认，Esc 取消。</p>'+
+      '<p>R 立直　S 技能　W 和牌　P 跳过鸣牌</p></div>','m-tuning');
+  }
   function panel(){
+    if(modal==='tuning')return tuningPanel();
     if(modal==='skill-info')return skillInfo();
     if(modal.startsWith('river'))return inspectSeat(Number(modal.slice(5)));
     if(modal==='log') return dialog('<div class="m-modalhead"><h2>对局记录</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
@@ -457,6 +554,7 @@ const Table = (() => {
     if(modal==='pause')return dialog('<div class="m-kicker">'+icon('pause',14)+' 对局暂停</div><h2>'+roundName()+'</h2><div class="m-pause-round">'+state.honba+' 本场<span>·</span>余牌 '+state.wall.length+' 枚</div>'+
       '<p class="m-detail">'+(app.storageOK===false?'进度仅在本次会话内保留。':'牌局进度已自动保存。')+'</p><div class="m-menubtns">'+
       '<button class="m-btn m-play" data-ui="close">'+icon('play',15)+' 继续对局</button>'+
+      '<button class="m-btn" data-ui="tuning">'+icon('tuning',15)+' 操作设置</button>'+
       '<button class="m-btn" data-ui="feedback">'+icon('feedback',15)+' 牌桌反馈</button>'+
       '<button class="m-btn" data-ui="rules">'+icon('help',15)+' 对局规则</button>'+
       '<button class="m-btn m-quiet" data-ui="lobby">'+icon('back',15)+(app.storageOK===false?' 返回大厅':' 保存并返回大厅')+'</button></div>','m-pause');
@@ -473,16 +571,19 @@ const Table = (() => {
     return '';
   }
   function tableHeader(){
-    const mode=state.mode==='east'?'东风战':'一局战';
-    const myDecision=actions.length>0 && !['result','over'].includes(state.phase);
+    const mode=state.mode==='team'?'团体战':state.mode==='east'?'东风战':'一局战';
+    const enabled=settings.filter(([key])=>options[key]&&key!=='autoSort').map(([,title])=>title).join('、');
+    const compact=(options.autoWin?'<span>自和</span>':'')+(options.noCalls?'<span>不鸣</span>':'');
+    const myDecision=actions.length>0 && !autoPass() && !['result','over'].includes(state.phase);
     let status;
     if(state.phase==='result'||state.phase==='over')status='本局结束';
-    else if(state.phase==='react')status=myDecision?'等你应答':'等待应答';
+    else if(state.phase==='react')status=autoPass()?'自动跳过':myDecision?'等你应答':'等待应答';
     else if(state.turn===0)status=state.phase==='draw'?'你摸牌':state.players[0].riichi&&actions.every(a=>a.type==='discard')?'自动摸切':'你的回合';
     else status=['','下家','对家','上家'][state.turn]+(state.phase==='draw'?'摸牌':'行动中');
     return '<header class="m-header"><div class="m-heading"><span class="m-logo" aria-hidden="true">'+face(33)+'</span>'+
       '<div><strong>雀一下</strong><small>'+mode+' <i></i><span'+(myDecision?' class="m-turn-now"':'')+'>'+status+'</span></small></div></div>'+
-      '<div class="m-tools"><button class="m-speed" data-ui="speed" title="切换电脑速度" aria-label="电脑速度 '+speed+' 倍，点击切换">'+icon('fast',16)+'<span>'+speed+'×</span></button>'+
+      '<div class="m-tools">'+(enabled?'<span class="m-auto-label" aria-hidden="true"><span>'+enabled+'</span><span>'+compact+'</span></span>':'')+'<button class="m-speed" data-ui="speed" title="切换电脑速度" aria-label="电脑速度 '+speed+' 倍，点击切换">'+icon('fast',16)+'<span>'+speed+'×</span></button>'+
+      '<button class="m-iconbtn m-quick'+(enabled?' m-quick-on':'')+'" data-ui="tuning" aria-label="操作设置'+(enabled?'，已开启'+enabled:'')+'" title="操作设置">'+icon('tuning')+'</button>'+
       '<button class="m-iconbtn" data-ui="log" aria-label="对局记录" title="对局记录">'+icon('log')+'</button>'+
       '<button class="m-iconbtn" data-ui="pause" aria-label="暂停菜单" title="暂停菜单">'+icon('pause')+'</button></div></header>';
   }
@@ -492,7 +593,7 @@ const Table = (() => {
     const seat=play?play.seat:state.dealer;
     const player=state.players[seat], actor=char(player.character);
     const discard=play&&!kan?player.river.at(-1):null;
-    const title=kan?'杠牌宣言':play?'最近舍牌':'本局庄家';
+    const title=(kan?'杠牌宣言':play?'最近舍牌':'本局庄家')+(school(seat)?' · '+school(seat):'');
     const marks=[winds[Game.seatWind(state,seat)]+'家'];
     if(kan)marks.push(labels[kan.kan]||'杠');
     else if(discard){
@@ -507,31 +608,64 @@ const Table = (() => {
     const entries=state.log.slice(-5).reverse().map(line=>'<li>'+esc(line)+'</li>').join('');
     return '<aside class="m-live" aria-label="牌桌动态">'+
       '<button class="m-spot'+(play?'':' m-opening')+'" style="--spot-color:'+actor.color+'" type="button" data-inspect="'+seat+'" title="查看'+esc(actor.name)+'的牌河" aria-label="'+esc(title+'，'+subject+'，'+caption+'，查看牌河')+'">'+characterPortrait(actor,'m-spot-portrait')+
-      '<span class="m-spot-caption"><span class="m-spot-label">'+title+'</span>'+
+      '<span class="m-spot-caption"><span class="m-spot-label">'+esc(title)+'</span>'+
       '<span class="m-spot-main">'+(play?small(play.tile):'')+'<span><strong>'+esc(subject)+'</strong><span>'+esc(caption)+'</span></span></span></span></button>'+
       '<section class="m-feed"><div class="m-feed-head"><h2>本局记录</h2><button class="m-feed-open" data-ui="log" aria-label="查看完整对局记录">查看全部 <span aria-hidden="true">›</span></button></div>'+
       '<ol>'+entries+'</ol></section>'+
       '<section class="m-ability-note" style="--spot-color:'+c.color+'"><div class="m-ability-head"><span>'+icon('skill',15)+' 我的技能</span><small>'+esc(status)+'</small></div>'+
-      '<h2>'+esc(c.skill)+'</h2><p>'+esc(c.desc)+'</p></section></aside>';
+      '<h2>'+esc(c.skill)+'</h2><p>'+esc(c.desc)+'</p>'+passiveInfo(c)+'</section></aside>';
   }
   function announceDecision(){
     const region=document.getElementById('table-announce');
     let notice='';
-    if(!modal && state.phase==='react' && actions.length){
+    if(!modal && state.phase==='react' && actions.length && !autoPass()){
       const q=state.pending;
       notice=char(state.players[q.seat].character).name+(q.kan?'宣告杠牌':'打出')+name(q.tile)+'。可以'+actions.map(actionLabel).join('、')+'。';
+    }else if(!modal && actions.some(a=>a.type==='keepTop')){
+      notice='山顶是'+name(state.wall.at(-1))+'。请决定保留或送到山底。';
     }else if(!modal && state.phase==='discard' && state.turn===0 && !state.players[0].riichi){
       const p=state.players[0];
       notice='你的回合。'+(p.drawn==null?'请选择舍牌。':'摸入'+name(p.drawn)+'。')+
-        (actions.some(a=>a.type==='tsumo')?'可以自摸。':'');
+        (actions.some(a=>a.type==='tsumo')?'可以自摸。':'')+
+        (state.skillMode==='super'&&p.passiveIntel?'被动，'+p.passiveIntel:'');
     }
     if(region.textContent!==notice)region.textContent=notice;
+  }
+  function restoreFocus(target){
+    if(target && !document.hidden && !document.querySelector('#overlay:not([hidden])'))target.focus({preventScroll:true});
+  }
+  // Selecting and previewing a tile never changes the engine state. Reuse the
+  // board, portraits and live discard animations, and patch just the rack and matches.
+  function updateChoice(){
+    const focused=focusSelector(document.activeElement);
+    root().querySelector('.m-shell').classList.toggle('m-declaring',declaring);
+    root().querySelector('.m-rack').outerHTML=handPanel();
+    const tile=state.players[0].hand[selected];
+    for(const river of root().querySelectorAll('.m-river')){
+      const seat=Number(river.dataset.inspect),entries=state.players[seat].river;
+      let matches=0;
+      for(const slot of river.querySelectorAll('[data-river-index].m-discard')){
+        const same=entries[Number(slot.dataset.riverIndex)].tile===tile;
+        slot.classList.toggle('m-hand-match',same);
+        if(same)matches++;
+      }
+      river.setAttribute('aria-label',riverLabel(seat,tile,matches));
+    }
+    if(focused)restoreFocus(root().querySelector(focused+':enabled'));
+    TableFX.refresh('',state.phase);
+  }
+  function decisionOptions(){
+    const available=Game.actions(state);
+    if(options.noCalls && state.phase==='react')return available.filter(a=>a.type==='ron'||a.type==='pass');
+    return available;
   }
   function render(){
     if(!active||!state)return;
     const previousDialog=root().querySelector('.m-dialog');
     const previouslyFocused=focusSelector(document.activeElement);
-    stopClock(); actions=Game.actions(state)||[];
+    stopClock(); actions=decisionOptions();
+    root().classList.toggle('m-threat',!state.result&&state.players.slice(1).some(p=>p.riichi));
+    root().classList.toggle('m-final-draws',!state.result&&state.wall.length<=12);
     root().innerHTML='<div class="m-shell'+(declaring?' m-declaring':'')+'">'+tableHeader()+stage()+handPanel()+tableRail()+panel()+'</div>';
     const currentDialog=root().querySelector('.m-dialog');
     let target=null;
@@ -546,34 +680,44 @@ const Table = (() => {
     }else if(previouslyFocused){
       target=root().querySelector(previouslyFocused+':enabled');
     }
-    if(target && !document.hidden && !document.querySelector('#overlay:not([hidden])'))target.focus({preventScroll:true});
+    restoreFocus(target);
     announceDecision();
     TableFX.refresh(modal,state.phase);
     schedule();
+  }
+  function autoPass(){
+    return options.noCalls && state.phase==='react' && actions.length===1 && actions[0].type==='pass';
   }
   function schedule(){
     if(modal||document.hidden||!active||['result','over'].includes(state.phase))return;
     const autoRiichi=state.players[0].riichi && state.phase==='discard' && state.turn===0 &&
       actions.length && actions.every(a=>a.type==='discard');
-    if(actions.length && !autoRiichi)return;
+    const win=actions.find(a=>a.type==='ron'||a.type==='tsumo');
+    const automatic=autoRiichi||autoPass()?actions[0]:options.autoWin&&win;
+    if(actions.length && !automatic)return;
     const wait=state.phase==='draw'?225:state.phase==='react'?340:550;
     timer=setTimeout(()=>{
       if(!active||modal||document.hidden)return;
-      const before=TableFX.snapshot(state,autoRiichi && root().querySelector('.m-handtile.m-drawn'));
-      const ok=autoRiichi? Game.act(state,actions[0]) : Game.step(state);
+      if(automatic){act(automatic,true);return}
+      const before=TableFX.snapshot(state);
+      const ok=Game.step(state);
       if(ok===false)return;
       resetChoice();save();render();
       TableFX.present(before,state,speed);
     },Math.round(wait/speed));
   }
-  function resetChoice(){selected=-1; declaring=false;}
-  function act(action){
+  function resetChoice(){selected=-1; declaring=false;arranging=false;}
+  function act(action,automatic=false){
     if(!action)return;
     const discarding=action.type==='discard'||action.type==='riichi';
     const source=discarding&&Number.isInteger(action.handIndex)&&root().querySelector('[data-hand="'+action.handIndex+'"]');
     const before=TableFX.snapshot(state,source);
+    if(!options.autoSort && discarding){
+      const p=state.players[0];
+      state.manualOrder=handSlots(p).filter(j=>j!==action.handIndex).map(j=>p.hand[j]);
+    }
     if(Game.act(state,action)===false){render();return;}
-    if(!discarding)sound(action.type==='skill'?'skill':state.result?.winner===0?'win':'tap');
+    if(!automatic&&!discarding&&!state.result)sound(action.type==='skill'?'skill':'tap');
     resetChoice(); save(); render();
     TableFX.present(before,state,speed);
   }
@@ -596,18 +740,29 @@ const Table = (() => {
   }
   function onClick(e){
     const b=e.target.closest('button');if(!active||!b||!root().contains(b)||b.disabled)return;
-    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
+    if((state.result||modal)&&!b.closest('.m-dialog'))return;
+    if(b.dataset.option){
+      changeOption(b.dataset.option);
+      b.setAttribute('aria-checked',String(options[b.dataset.option]));
+      sound('tap');return;
+    }
+    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info','tuning'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
     if(b.hasAttribute('data-inspect')){modal='river'+b.dataset.inspect;sound('tap');render();return;}
     if(b.hasAttribute('data-hand')){
       const j=Number(b.dataset.hand);
-      if(selected===j){discardSelected();}
-      else {selected=j; app.feedback('selection');sound('tap');render();revealDecision();} return;
+      if(arranging)swapSlot(j);
+      else if(selected===j){discardSelected();return}
+      else selected=j;
+      app.feedback('selection');sound('tap');updateChoice();revealDecision();return;
     }
     if(b.hasAttribute('data-act')){act(actions[Number(b.dataset.act)]);return;}
     switch(b.dataset.ui){
       case 'discard':discardSelected();return;
-      case 'waits':waitsOpen=!waitsOpen;break;
-      case 'riichi':declaring=!declaring;selected=-1;break;
+      case 'waits':waitsOpen=!waitsOpen;sound('tap');updateChoice();return;
+      case 'riichi':declaring=!declaring;selected=-1;sound('tap');updateChoice();return;
+      case 'arrange':arranging=!arranging;selected=-1;sound('tap');updateChoice();return;
+      case 'sort':delete state.manualOrder;selected=-1;save();sound('tap');updateChoice();return;
+      case 'tuning':modal='tuning';break;
       case 'pause':modal='pause';save();break;
       case 'skill-info':modal='skill-info';break;
       case 'log':modal='log';break;
@@ -617,14 +772,68 @@ const Table = (() => {
       case 'feedback':app.showFeedback(b);return;
       case 'lobby':leave();return;
       case 'next':waitsOpen=false;TableFX.reset();Game.next(state);resetChoice();save();break;
-      case 'replay':start(state.players.map(p=>p.character),state.mode,state.skills,state.randomStart);return;
+      case 'review':Records.open('review',b,state);return;
+      case 'replay':{
+        const settings=Game.optionsFor(state);
+        delete settings.seed;
+        start(settings);
+        return;
+      }
       default:return;
     }
     sound('tap');render();
   }
   document.addEventListener('click',onClick);
+  function shortcut(e){
+    if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+    const key=e.key.toLowerCase();
+    if(key==='escape'){
+      if(arranging||declaring||selected!==-1){resetChoice();updateChoice();}
+      else root().querySelector('[data-ui="pause"]').click();
+      return;
+    }
+    if(key==='arrowleft'||key==='arrowright'){
+      const tiles=[...root().querySelectorAll('.m-handtile:enabled')];
+      if(!tiles.length)return;
+      e.preventDefault();
+      const i=tiles.indexOf(document.activeElement);
+      const step=key==='arrowleft'?-1:1;
+      const next=i<0?(step<0?tiles.length-1:0):(i+step+tiles.length)%tiles.length;
+      const target=tiles[next];
+      restoreFocus(target);
+      if(!arranging){
+        selected=Number(target.dataset.hand);
+        updateChoice();
+        revealDecision();
+      }
+      return;
+    }
+    if(e.repeat){
+      if(key==='enter'||key===' ')e.preventDefault();
+      return;
+    }
+    if(key==='enter' && document.activeElement?.matches('#game .m-handtile:enabled')){
+      e.preventDefault();
+      document.activeElement.click();
+      return;
+    }
+    if(arranging)return;
+    const keys={r:'[data-ui="riichi"]',s:'.m-skill'};
+    let selector=keys[key];
+    if(key==='p'||key==='w'){
+      const win=actions.findIndex(a=>a.type==='ron'||a.type==='tsumo');
+      if(key==='p'&&win>=0)return;
+      const index=key==='w'?win:actions.findIndex(a=>a.type==='pass');
+      if(index<0)return;
+      selector='[data-act="'+index+'"]';
+    }
+    if(!selector)return;
+    const button=root().querySelector(selector+':enabled');
+    if(button){e.preventDefault();button.click();}
+  }
   document.addEventListener('keydown',e=>{
     if(!active||e.defaultPrevented||document.querySelector('#overlay:not([hidden])'))return;
+    if(!modal&&!state.result){shortcut(e);return}
     if(e.key==='Escape' && modal){e.preventDefault();modal='';render();}
     else if((e.key==='Tab'||e.code==='Tab') && (modal||state.phase==='result'||state.phase==='over')){
       const items=[...root().querySelectorAll('.m-dialog button:enabled, .m-dialog summary')].filter(el=>el.getClientRects().length);

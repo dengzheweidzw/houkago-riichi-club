@@ -1,55 +1,55 @@
 window.onlineArt=true;
 const ROSTER = [
-  {id:'saki',playstyle:'摸牌强化',name:'宫永咲',jp:'宮永 咲',rom:'SAKI',skill:'岭上之花',school:'清澄高校',desc:'发动后，下次开杠时从剩余岭上牌中优先摸取可和牌或更有利的一张。',color:'#ffa2ac',icon:'flower'},
-  {id:'nodoka',playstyle:'牌效进攻',name:'原村和',jp:'原村 和',rom:'NODOKA',skill:'数字演算',school:'清澄高校',desc:'分析手牌与明牌，指出推荐舍牌，并显示打出后的向听数和有效牌张数。',color:'#8addf1',icon:'scan'},
-  {id:'yuuki',playstyle:'摸牌强化',name:'片冈优希',jp:'片岡 優希',rom:'YUUKI',skill:'东场速攻',school:'清澄高校',desc:'在自己的前三次舍牌前发动，下一次普通摸牌时从牌山顶三张中优先摸取有利牌。',color:'#ffcf75',icon:'bolt'},
-  {id:'koromo',playstyle:'摸牌强化',name:'天江衣',jp:'天江 衣',rom:'KOROMO',skill:'海底月影',school:'龙门渕高校',desc:'牌山剩余 24 张以内时发动，下一次普通摸牌时从牌山顶至多四张中优先摸取有利牌。',color:'#c3a8fc',icon:'moon'},
-  {id:'hisa',playstyle:'牌效进攻',name:'竹井久',jp:'竹井 久',rom:'HISA',skill:'恶待奇袭',school:'清澄高校',desc:'能打入听牌时，寻找尚有进张且剩余张数最少的待牌，显示对应的舍牌与待牌。',color:'#f193ad',icon:'flower'},
-  {id:'mako',playstyle:'防守控场',name:'染谷真子',jp:'染谷 まこ',rom:'MAKO',skill:'牌谱追忆',school:'清澄高校',desc:'手中出现对手舍过的牌时，比较三家牌河，推荐对最多家属现物的舍牌。',color:'#82d7a8',icon:'scan'},
-  {id:'mihoko',playstyle:'读牌情报',name:'福路美穗子',jp:'福路 美穂子',rom:'MIHOKO',skill:'开眼观局',school:'风越女子高校',desc:'观察领先对手手牌中最多的数牌花色及张数，建议避开该花色的高效率舍牌。',color:'#7ed3ef',icon:'scan'},
-  {id:'kana',playstyle:'摸牌强化',name:'池田华菜',jp:'池田 華菜',rom:'KANA',skill:'逆境反击',school:'风越女子高校',desc:'点数处于末位（含并列）时发动。下次普通摸牌从山顶五张寻找最高打点的和牌，否则取较有利牌。',color:'#ffc486',icon:'bolt'},
-  {id:'shizuno',playstyle:'防守控场',name:'高鸭稳乃',jp:'高鴨 穏乃',rom:'SHIZUNO',skill:'深山结界',school:'阿知贺女子学院',desc:'余牌不超过 56 张，且对手仍有技能可用或待生效时布下结界。抵消下一次对手发动的技能，或即将生效的对手摸牌技能。',color:'#8ad598',icon:'moon'},
-  {id:'ako',playstyle:'牌效进攻',name:'新子憧',jp:'新子 憧',rom:'AKO',skill:'鸣牌连携',school:'阿知贺女子学院',desc:'已有吃、碰或明杠时，分析合法舍牌和食断、役牌、染手等进攻路线；若能打入有役听牌，列出待牌。',color:'#f5a4bb',icon:'bolt'},
-  {id:'kuro',playstyle:'摸牌强化',name:'松实玄',jp:'松実 玄',rom:'KURO',skill:'龙之宝库',school:'阿知贺女子学院',desc:'下次普通摸牌从山顶六张吸引当前宝牌。有多张时优先选择有利牌，没有宝牌则照常摸牌。',color:'#ffc467',icon:'flower'},
-  {id:'yuu',playstyle:'摸牌强化',name:'松实宥',jp:'松実 宥',rom:'YUU',skill:'暖色之风',school:'阿知贺女子学院',desc:'下次普通摸牌从山顶五张选取有利的暖牌。暖牌为万子、中、135679筒与1579索。没有暖牌时照常摸牌。',color:'#ffaf89',icon:'flower'},
-  {id:'teru',playstyle:'读牌情报',name:'宫永照',jp:'宮永 照',rom:'TERU',skill:'照魔镜',school:'白糸台高校',desc:'照见三位对手此刻的向听数，找出最接近和牌的一家，获得针对其牌河的舍牌建议。',color:'#f4879f',icon:'scan'},
-  {id:'sumire',playstyle:'防守控场',name:'弘世堇',jp:'弘世 菫',rom:'SUMIRE',skill:'精准瞄准',school:'白糸台高校',desc:'锁定点数刚好领先自己的对手，若无人领先则锁定分数最高的对手。列出手中对她的现物并推荐一张。',color:'#abaffb',icon:'scan'},
-  {id:'toki',playstyle:'读牌情报',name:'园城寺怜',jp:'園城寺 怜',rom:'TOKI',skill:'一巡先见',school:'千里山女子高校',desc:'余牌至少四张时，预看无人鸣牌或改变牌山时自己下一巡的摸牌，并据此规划舍牌。',color:'#9ccdf2',icon:'moon'},
-  {id:'ryuuka',playstyle:'读牌情报',name:'清水谷龙华',jp:'清水谷 竜華',rom:'RYUUKA',skill:'双巡读势',school:'千里山女子高校',desc:'预览此刻牌山顶两张，推演接下来两家将摸到的牌，在同向听下建议切出与它们关联较少的牌。',color:'#a7e3d7',icon:'scan'},
-  {id:'touka',playstyle:'读牌情报',name:'龙门渕透华',jp:'龍門渕 透華',rom:'TOUKA',skill:'聚光舞台',school:'龙门渕高校',desc:'门前清时提前查看第一张里宝牌指示牌，并获得兼顾牌效与保留潜在里宝牌的舍牌建议。',color:'#ffce81',icon:'flower'},
-  {id:'momoko',playstyle:'防守控场',name:'东横桃子',jp:'東横 桃子',rom:'MOMOKO',skill:'隐形步',school:'鹤贺学园',desc:'隐藏自己的下一张舍牌，使对手无法对它吃、碰或明杠。对手仍可正常荣和。',color:'#a7a9f2',icon:'moon'},
-  {id:'yumi',playstyle:'防守控场',name:'加治木由美',jp:'加治木 ゆみ',rom:'YUMI',skill:'破局读听',school:'鹤贺学园',desc:'对手立直后，读出按摸牌顺序最近的立直者此刻全部待牌，并推荐手中避开这些待牌的舍牌。',color:'#94c8db',icon:'scan'},
-  {id:'jun',playstyle:'防守控场',name:'井上纯',jp:'井上 純',rom:'JUN',skill:'流势逆转',school:'龙门渕高校',desc:'余牌至少两张时，将当前牌山顶的一张移至牌山底，改变此后摸牌顺序。王牌不受影响。',color:'#91d5b7',icon:'bolt'},
-  {id:'komaki',playstyle:'摸牌强化',name:'神代小莳',jp:'神代 小蒔',rom:'KOMAKI',skill:'梦中神降',school:'永水女子高校',desc:'门前清且持有至少五种幺九牌时发动。下次普通摸牌，从山顶至多五张中寻找自己手牌里还没有的幺九牌；没有则照常摸牌。',color:'#f4a6aa',icon:'moon'},
-  {id:'tomoe',playstyle:'防守控场',name:'狩宿巴',jp:'狩宿 巴',rom:'TOMOE',skill:'祓禊观河',school:'永水女子高校',desc:'对手有明副露时，查看明副露组数最多的一家，优先推荐对其安全的现物，并在同向听下避开其副露的主要花色。',color:'#95c9e1',icon:'scan'},
-  {id:'haru',playstyle:'牌效进攻',name:'泷见春',jp:'滝見 春',rom:'HARU',skill:'黑糖成双',school:'永水女子高校',desc:'无副露或暗杠，且手牌里至少两种牌各有两张以上时发动。比较七对子向听和未见的配对进张，推荐舍牌并列出可配成对子的单张。',color:'#d0ab82',icon:'flower'},
-  {id:'hatsumi',playstyle:'摸牌强化',name:'薄墨初美',jp:'薄墨 初美',rom:'HATSUMI',skill:'北席风祭',school:'永水女子高校',desc:'下次普通摸牌在山顶至多三张中寻找客风牌，北家扩大为六张。优先把手里的客风对子凑成刻子，其次把单张凑成对子；没有客风则照常摸牌。',color:'#b9a1e9',icon:'moon'},
-  {id:'kasumi',playstyle:'摸牌强化',name:'石户霞',jp:'石戸 霞',rom:'KASUMI',skill:'一色结界',school:'永水女子高校',desc:'锁定当前手牌与副露中张数最多的数牌花色，并列按万、筒、索顺序。下次普通摸牌从山顶至多五张中优先摸取该花色的有利牌。',color:'#9bc8b5',icon:'flower'},
-  {id:'arata',playstyle:'摸牌强化',name:'鹭森灼',jp:'鷺森 灼',rom:'ARATA',skill:'球道全中',school:'阿知贺女子学院',desc:'下次普通摸牌从山顶至多五张寻找能与两张手牌新组成顺子或刻子的筒子。若有多张则优先有利牌，找不到时照常摸牌。',color:'#c9abd0',icon:'bolt'},
-  {id:'sera',playstyle:'牌效进攻',name:'江口夕',jp:'江口 セーラ',rom:'SERA',skill:'火力全开',school:'千里山女子高校',desc:'能打入还有未见自摸和牌张的听牌时，比较各听口含明宝牌的最高自摸打点。打点相同时优先进张更多的听法，并提示舍牌振听。',color:'#edab75',icon:'bolt'},
-  {id:'awai',playstyle:'防守控场',name:'大星淡',jp:'大星 淡',rom:'AWAI',skill:'星轨偏转',school:'白糸台高校',desc:'自己的前三次舍牌前，若山顶两张让下家的向听数不同，将对下家较不利的一张放到顶端并预看它。相同时保持原顺序；之后的鸣牌可能改变摸牌者。',color:'#efc978',icon:'moon'},
-  {id:'suzu',playstyle:'摸牌强化',name:'上重漫',jp:'上重 漫',rom:'SUZU',skill:'热浪爆发',school:'姬松高校',desc:'自己已舍过四张牌时可发动。下次普通摸牌从山顶至多四张中优先选能降低向听数的牌；没有进张则照常摸牌。',color:'#ffa882',icon:'bolt'},
-  {id:'yuuko',playstyle:'读牌情报',name:'真濑由子',jp:'真瀬 由子',rom:'YUUKO',skill:'役牌策应',school:'姬松高校',desc:'手中有役牌对子，且同种牌仍有未见张数时，列出可碰的役牌及未见枚数，并推荐保留役牌对子的舍牌。吃碰后也可发动。',color:'#e8a9a6',icon:'scan'},
-  {id:'hiroe',playstyle:'牌效进攻',name:'爱宕洋榎',jp:'愛宕 洋榎',rom:'HIROE',skill:'浪速直取',school:'姬松高校',desc:'能打入通常有役、未振听且仍有未见荣和张的听牌时，推荐未见荣和张数最多的舍牌并列出听口。门前和副露手都可用。',color:'#fac26f',icon:'bolt'},
-  {id:'kinue',playstyle:'摸牌强化',name:'爱宕绢惠',jp:'愛宕 絹恵',rom:'KINUE',skill:'补位接应',school:'姬松高校',desc:'手中有同花色的两张数牌，中间隔一张时可发动。下次普通摸牌从山顶至多四张中优先选能填入嵌张的有利牌；没有则照常摸牌。',color:'#92cdaa',icon:'flower'},
-  {id:'kyouko',playstyle:'防守控场',name:'末原恭子',jp:'末原 恭子',rom:'KYOUKO',skill:'攻守算盘',school:'姬松高校',desc:'对手立直后，比较牌效舍牌与立直者本人牌河里的现物，显示两种打法的向听数和未见进张。有现物时优先推荐对更多立直者安全的一张。',color:'#91bbda',icon:'scan'},
-  {id:'shiromi',playstyle:'牌效进攻',name:'小濑川白望',jp:'小瀬川 白望',rom:'SHIROMI',skill:'迷手择路',school:'宫守女子高校',desc:'手里有两种以上可打的牌时，比较牌效最好的两种舍牌，分别显示向听数和未见进张枚数。',color:'#a9c6d6',icon:'moon'},
-  {id:'aislinn',playstyle:'摸牌强化',name:'爱丝琳·威夏尔特',jp:'エイスリン・ウィッシュアート',rom:'AISLINN',skill:'白板绘局',school:'宫守女子高校',desc:'门前清时可发动。下次普通摸牌，从山顶至多四张中优先摸取能与手里两张数牌组成顺子的一张。没有则照常摸牌。',color:'#f5d68c',icon:'flower'},
-  {id:'kurumi',playstyle:'防守控场',name:'鹿仓胡桃',jp:'鹿倉 胡桃',rom:'KURUMI',skill:'直言截断',school:'宫守女子高校',desc:'下家已有舍牌或面子时，根据手牌和明牌找出下家一定无法吃的舍牌，有候选才可发动。吃碰后也可用，仍须提防碰、杠和荣和。',color:'#f2acac',icon:'bolt'},
-  {id:'sae',playstyle:'防守控场',name:'臼泽塞',jp:'臼沢 塞',rom:'SAE',skill:'独眼封印',school:'宫守女子高校',desc:'优先锁定有摸牌技能待生效的对手，其次选还未立直、未用技能的对手。同条件按下家、对家、上家选取，仅抵消此人的下一次技能发动或摸牌技能生效。',color:'#b7b4e0',icon:'scan'},
-  {id:'toyone',playstyle:'摸牌强化',name:'姊带丰音',jp:'姉帯 豊音',rom:'TOYONE',skill:'先负追立',school:'宫守女子高校',desc:'有对手立直后可发动。下次普通摸牌，从山顶至多四张中优先摸取能降低向听数的牌，有和牌优先。没有进张则照常摸牌。',color:'#a9a2dc',icon:'moon'},
-  {id:'hajime',playstyle:'防守控场',name:'国广一',jp:'国広 一',rom:'HAJIME',skill:'掌中变奏',school:'龙门渕高校',desc:'活牌山至少剩两张时，查看并交换山顶和山底各一张牌。原来的山底牌会成为下一张普通摸牌。',color:'#e5a4d0',icon:'flower'},
-  {id:'tomoki',playstyle:'读牌情报',name:'泽村智纪',jp:'沢村 智紀',rom:'TOMOKI',skill:'终端检索',school:'龙门渕高校',desc:'按向听数和进张枚数推荐舍牌，并列出打出后能推进手牌的每一种牌及其未见枚数。',color:'#9fbdde',icon:'scan'},
-  {id:'takami',playstyle:'摸牌强化',name:'涩谷尧深',jp:'渋谷 尭深',rom:'TAKAMI',skill:'收获之时',school:'白糸台高校',desc:'自己已舍过三张牌时可发动。下次普通摸牌从山顶至多六张中寻找与自己前三张舍牌同种的牌，多种命中时优先有利牌。没有则照常摸牌。',color:'#d5b588',icon:'flower'},
-  {id:'seiko',playstyle:'摸牌强化',name:'亦野诚子',jp:'亦野 誠子',rom:'SEIKO',skill:'垂钓连携',school:'白糸台高校',desc:'已有明副露时可发动，吃碰后也可用。下次普通摸牌时从山顶优先摸取有利牌。当时有一组明副露可看三张，两组可看四张，三组以上可看五张。',color:'#83cbd3',icon:'bolt'},
-  {id:'izumi',playstyle:'摸牌强化',name:'二条泉',jp:'二条 泉',rom:'IZUMI',skill:'抢先一步',school:'千里山女子高校',desc:'在自己的前三次舍牌前可发动。下次普通摸牌时，从山顶至多四张中优先摸取能降低向听数的二至八数牌。没有则照常摸牌。',color:'#8ed0be',icon:'bolt'},
-  {id:'hiroko',playstyle:'读牌情报',name:'船久保浩子',jp:'船久保 浩子',rom:'HIROKO',skill:'对手档案',school:'千里山女子高校',desc:'有对手已舍过三张牌时，统计舍牌最多那家的手切和摸切次数。有该家的现物就优先推荐，并在候选中比较牌效。',color:'#b9b2dc',icon:'scan'},
-  {id:'miharu',playstyle:'防守控场',name:'吉留未春',jp:'吉留 未春',rom:'MIHARU',skill:'现物笔记',school:'风越女子高校',desc:'读领先对手的牌河，找出既能在手里留下该家现物、又兼顾牌效的舍牌，并列出留下的现物。',color:'#a6d3eb',icon:'scan'},
-  {id:'sumiyo',playstyle:'摸牌强化',name:'深堀纯代',jp:'深堀 純代',rom:'SUMIYO',skill:'稳手留字',school:'风越女子高校',desc:'手里有单张字牌且同种牌仍有未见张数时可发动。下次普通摸牌从山顶至多四张中优先摸取能把单张字牌凑成对子的一张。没有则照常摸牌。',color:'#b8ce9b',icon:'flower'},
-  {id:'seika',playstyle:'摸牌强化',name:'文堂星夏',jp:'文堂 星夏',rom:'SEIKA',skill:'逐级上攀',school:'风越女子高校',desc:'点数低于场上最高分时可发动。下次普通摸牌从山顶至多五张中寻找能把手中单张配成对子、同时降低向听数的牌。没有则照常摸牌。',color:'#ebba90',icon:'bolt'},
-  {id:'satomi',playstyle:'防守控场',name:'蒲原智美',jp:'蒲原 智美',rom:'SATOMI',skill:'车窗巡游',school:'鹤贺学园',desc:'活牌山至少剩三张时，将山顶第一张移到第三位，再查看调整后的三张牌及其顺序。',color:'#e8aa98',icon:'flower'},
-  {id:'kaori',playstyle:'摸牌强化',name:'妹尾佳织',jp:'妹尾 佳織',rom:'KAORI',skill:'新手奇运',school:'鹤贺学园',desc:'手牌无副露、无暗杠时可发动。下次普通摸牌先在山顶至多三张中找可和牌的一张，再找能将幺九牌对子凑成刻子的一张。都没有则照常摸牌。',color:'#edc792',icon:'flower'},
-  {id:'mutsuki',playstyle:'摸牌强化',name:'津山睦月',jp:'津山 睦月',rom:'MUTSUKI',skill:'静候两面',school:'鹤贺学园',desc:'手里有两面搭子时可发动。下次普通摸牌从山顶至多四张中寻找能让两面搭子成顺的牌，例如手持三、四万可找二万或五万。没有则照常摸牌。',color:'#91b8d1',icon:'moon'}
+  {id:'saki',playstyle:'摸牌强化',name:'宫永咲',jp:'宮永 咲',rom:'SAKI',skill:'岭上之花',school:'清澄高校',desc:'发动后，下次开杠时从剩余岭上牌中优先摸取可和牌或更有利的一张。',passive:'每次开杠补牌优选前两张岭上牌。每第 4 摸也有机会把暗刻补成四张。',color:'#ffa2ac',icon:'flower'},
+  {id:'nodoka',playstyle:'牌效进攻',name:'原村和',jp:'原村 和',rom:'NODOKA',skill:'数字演算',school:'清澄高校',desc:'分析手牌与明牌，指出推荐舍牌，并显示打出后的向听数和有效牌张数。',passive:'自己出牌时持续显示手牌向听数。',color:'#8addf1',icon:'scan'},
+  {id:'yuuki',playstyle:'摸牌强化',name:'片冈优希',jp:'片岡 優希',rom:'YUUKI',skill:'东场速攻',school:'清澄高校',desc:'在自己的前三次舍牌前发动，下一次普通摸牌时从牌山顶三张中优先摸取有利牌。',passive:'第 1、3 摸优先从山顶两张中找进张。',color:'#ffcf75',icon:'bolt'},
+  {id:'koromo',playstyle:'摸牌强化',name:'天江衣',jp:'天江 衣',rom:'KOROMO',skill:'海底月影',school:'龙门渕高校',desc:'牌山剩余 24 张以内时发动，下一次普通摸牌时从牌山顶至多四张中优先摸取有利牌。',passive:'余牌 24 张以内每第 3 摸、12 张以内每第 2 摸优选山顶两张。',color:'#c3a8fc',icon:'moon'},
+  {id:'hisa',playstyle:'牌效进攻',name:'竹井久',jp:'竹井 久',rom:'HISA',skill:'恶待奇袭',school:'清澄高校',desc:'比较窄听与宽听。按提示打成仅余 1 至 3 张未见的窄听时，下次普通摸牌从山顶三张中找自摸牌。',passive:'自摸待牌仅余 1 至 3 张未见时，每第 3 摸从山顶两张中找和牌。',color:'#f193ad',icon:'flower'},
+  {id:'mako',playstyle:'防守控场',name:'染谷真子',jp:'染谷 まこ',rom:'MAKO',skill:'牌谱追忆',school:'清澄高校',desc:'手中出现对手舍过的牌时，比较三家牌河，推荐对最多家属现物的舍牌。',passive:'每第 3 摸提示对最多家安全的现物。',color:'#82d7a8',icon:'scan'},
+  {id:'mihoko',playstyle:'读牌情报',name:'福路美穗子',jp:'福路 美穂子',rom:'MIHOKO',skill:'开眼观局',school:'风越女子高校',desc:'观察领先对手手牌中最多的数牌花色及张数，建议避开该花色的高效率舍牌。',passive:'每第 5 摸侦察领先对手的主要花色。',color:'#7ed3ef',icon:'scan'},
+  {id:'kana',playstyle:'摸牌强化',name:'池田华菜',jp:'池田 華菜',rom:'KANA',skill:'逆境反击',school:'风越女子高校',desc:'处于末位且至少有一人领先时发动，允许并列末位。下次普通摸牌从山顶五张寻找最高打点的和牌，否则取较有利牌。',passive:'落后首位至少 8,000 点时，每第 4 摸优选山顶两张。',color:'#ffc486',icon:'bolt'},
+  {id:'shizuno',playstyle:'防守控场',name:'高鸭稳乃',jp:'高鴨 穏乃',rom:'SHIZUNO',skill:'深山结界',school:'阿知贺女子学院',desc:'余牌不超过 56 张，且对手仍有技能可用或待生效时布下结界。抵消下一次对手发动的技能，或即将生效的对手摸牌技能。',passive:'每次摸牌后识别已蓄势、等待摸牌技能生效的对手。',color:'#8ad598',icon:'moon'},
+  {id:'ako',playstyle:'牌效进攻',name:'新子憧',jp:'新子 憧',rom:'AKO',skill:'鸣牌连携',school:'阿知贺女子学院',desc:'已有吃、碰或明杠时，分析合法舍牌和食断、役牌、染手等进攻路线；若能打入有役听牌，列出待牌。',passive:'吃、碰后立即分析副露的做役路线。',color:'#f5a4bb',icon:'bolt'},
+  {id:'kuro',playstyle:'摸牌强化',name:'松实玄',jp:'松実 玄',rom:'KURO',skill:'龙之宝库',school:'阿知贺女子学院',desc:'下次普通摸牌从山顶六张吸引当前宝牌。有多张时优先选择有利牌，没有宝牌则照常摸牌。照常摸牌且可自由舍牌时，若未自摸则提示牌效和明宝牌余张。',passive:'每第 3 摸从山顶两张中寻找明宝牌。',color:'#ffc467',icon:'flower'},
+  {id:'yuu',playstyle:'摸牌强化',name:'松实宥',jp:'松実 宥',rom:'YUU',skill:'暖色之风',school:'阿知贺女子学院',desc:'下次普通摸牌从山顶五张选取有利的暖牌。暖牌为万子、中、135679筒与1579索。没有暖牌时照常摸牌。',passive:'每第 4 摸从山顶两张中优选暖牌。',color:'#ffaf89',icon:'flower'},
+  {id:'teru',playstyle:'读牌情报',name:'宫永照',jp:'宮永 照',rom:'TERU',skill:'照魔镜',school:'白糸台高校',desc:'照见三位对手此刻的向听数，找出最接近和牌的一家，获得针对其牌河的舍牌建议。',passive:'上局和牌后，开局首摸优选山顶两张。连和两局后再多看一张。',color:'#f4879f',icon:'scan'},
+  {id:'sumire',playstyle:'防守控场',name:'弘世堇',jp:'弘世 菫',rom:'SUMIRE',skill:'精准瞄准',school:'白糸台高校',desc:'锁定点数刚好领先自己的对手，若无人领先则锁定分数最高的对手。列出手中对她的现物并推荐一张。',passive:'每第 4 摸查找最接近的领先对手的现物，无人领先时查得分最高的对手。',color:'#abaffb',icon:'scan'},
+  {id:'toki',playstyle:'读牌情报',name:'园城寺怜',jp:'園城寺 怜',rom:'TOKI',skill:'一巡先见',school:'千里山女子高校',desc:'余牌至少四张时，预看无人鸣牌或改变牌山时自己下一巡的摸牌，并据此规划舍牌。',passive:'每第 5 摸预看下一巡的预计摸牌，鸣牌与改动牌山会影响结果。',color:'#9ccdf2',icon:'moon'},
+  {id:'ryuuka',playstyle:'读牌情报',name:'清水谷龙华',jp:'清水谷 竜華',rom:'RYUUKA',skill:'双巡读势',school:'千里山女子高校',desc:'预览此刻牌山顶两张，推演接下来两家将摸到的牌，在同向听下建议切出与它们关联较少的牌。',passive:'每第 6 摸预看下家与对家的预计摸牌。',color:'#a7e3d7',icon:'scan'},
+  {id:'touka',playstyle:'读牌情报',name:'龙门渕透华',jp:'龍門渕 透華',rom:'TOUKA',skill:'聚光舞台',school:'龙门渕高校',desc:'门前清时提前查看第一张里宝牌指示牌，并获得兼顾牌效与保留潜在里宝牌的舍牌建议。',passive:'每次门前摸牌后提示手牌中已有的明宝牌张数。',color:'#ffce81',icon:'flower'},
+  {id:'momoko',playstyle:'防守控场',name:'东横桃子',jp:'東横 桃子',rom:'MOMOKO',skill:'隐形步',school:'鹤贺学园',desc:'隐藏自己的下一张舍牌，使对手无法对它吃、碰或明杠。对手仍可正常荣和。',passive:'第 6 摸后的舍牌自动隐身一次，仍可被荣和。',color:'#a7a9f2',icon:'moon'},
+  {id:'yumi',playstyle:'防守控场',name:'加治木由美',jp:'加治木 ゆみ',rom:'YUMI',skill:'破局读听',school:'鹤贺学园',desc:'对手立直后，读出按摸牌顺序最近的立直者此刻全部待牌，并推荐手中避开这些待牌的舍牌。',passive:'有对手立直后，每第 3 摸提示手中对其安全的现物。',color:'#94c8db',icon:'scan'},
+  {id:'jun',playstyle:'防守控场',name:'井上纯',jp:'井上 純',rom:'JUN',skill:'流势逆转',school:'龙门渕高校',desc:'余牌至少两张时，先查看山顶牌，再决定保留原位或将它移至活牌山底。',passive:'每第 4 摸预看下家预计摸到的牌。',color:'#91d5b7',icon:'bolt'},
+  {id:'komaki',playstyle:'摸牌强化',name:'神代小莳',jp:'神代 小蒔',rom:'KOMAKI',skill:'梦中神降',school:'永水女子高校',desc:'门前清且持有至少五种幺九牌时发动。下次普通摸牌，从山顶至多五张中寻找自己手牌里还没有的幺九牌；没有则照常摸牌。',passive:'门前每第 3 摸从山顶两张中补齐缺少的幺九牌。',color:'#f4a6aa',icon:'moon'},
+  {id:'tomoe',playstyle:'防守控场',name:'狩宿巴',jp:'狩宿 巴',rom:'TOMOE',skill:'祓禊观河',school:'永水女子高校',desc:'对手有明副露时，查看明副露组数最多的一家，优先推荐对其安全的现物，并在同向听下避开其副露的主要花色。',passive:'每第 3 摸追踪明副露最多对手的主花色及现物。',color:'#95c9e1',icon:'scan'},
+  {id:'haru',playstyle:'牌效进攻',name:'泷见春',jp:'滝見 春',rom:'HARU',skill:'黑糖成双',school:'永水女子高校',desc:'无副露或暗杠，且手牌里至少两种牌各有两张以上时发动。比较七对子向听和未见的配对进张，推荐舍牌并列出可配成对子的单张。',passive:'未副露、未开杠时，每第 4 摸从山顶两张中优先配对。',color:'#d0ab82',icon:'flower'},
+  {id:'hatsumi',playstyle:'摸牌强化',name:'薄墨初美',jp:'薄墨 初美',rom:'HATSUMI',skill:'北席风祭',school:'永水女子高校',desc:'下次普通摸牌在山顶至多三张中寻找客风牌，北家扩大为六张。优先把手里的客风对子凑成刻子，其次把单张凑成对子；没有客风则照常摸牌。',passive:'每第 3 摸从山顶两张中寻找客风。坐北时改为每第 2 摸。',color:'#b9a1e9',icon:'moon'},
+  {id:'kasumi',playstyle:'摸牌强化',name:'石户霞',jp:'石戸 霞',rom:'KASUMI',skill:'一色结界',school:'永水女子高校',desc:'锁定当前手牌与副露中张数最多的数牌花色，并列按万、筒、索顺序。下次普通摸牌从山顶至多五张中优先摸取该花色的有利牌。',passive:'每第 4 摸从山顶两张中优选自己当前最多的数牌花色。',color:'#9bc8b5',icon:'flower'},
+  {id:'arata',playstyle:'摸牌强化',name:'鹭森灼',jp:'鷺森 灼',rom:'ARATA',skill:'球道全中',school:'阿知贺女子学院',desc:'下次普通摸牌从山顶至多五张寻找能与两张手牌新组成顺子或刻子的筒子。若有多张则优先有利牌，找不到时照常摸牌。',passive:'每第 3 摸从山顶两张中找能成顺或成刻的筒子。',color:'#c9abd0',icon:'bolt'},
+  {id:'sera',playstyle:'牌效进攻',name:'江口夕',jp:'江口 セーラ',rom:'SERA',skill:'火力全开',school:'千里山女子高校',desc:'能打入还有未见自摸和牌张的听牌时，比较各听口含明宝牌的最高自摸打点。打点相同时优先进张更多的听法，并提示舍牌振听。',passive:'每第 3 摸可听牌时，试算自摸得点最高的听法。',color:'#edab75',icon:'bolt'},
+  {id:'awai',playstyle:'防守控场',name:'大星淡',jp:'大星 淡',rom:'AWAI',skill:'星轨偏转',school:'白糸台高校',desc:'自己的前三次舍牌前，若山顶两张让下家的向听数不同，将对下家较不利的一张放到顶端并预看它。相同时保持原顺序；之后的鸣牌可能改变摸牌者。',passive:'前 3 摸后提示山顶牌是否为明宝牌。',color:'#efc978',icon:'moon'},
+  {id:'suzu',playstyle:'摸牌强化',name:'上重漫',jp:'上重 漫',rom:'SUZU',skill:'热浪爆发',school:'姬松高校',desc:'自己已舍过四张牌时可发动。下次普通摸牌从山顶至多四张中优先选能降低向听数的牌；没有进张则照常摸牌。',passive:'第 6、10、14 摸从山顶两张中找进张。',color:'#ffa882',icon:'bolt'},
+  {id:'yuuko',playstyle:'读牌情报',name:'真濑由子',jp:'真瀬 由子',rom:'YUUKO',skill:'役牌策应',school:'姬松高校',desc:'手中有役牌对子，且同种牌仍有未见张数时，列出可碰的役牌及未见枚数，并推荐保留役牌对子的舍牌。吃碰后也可发动。',passive:'每第 3 摸提示仍有未见张数的役牌对子及保留方案。',color:'#e8a9a6',icon:'scan'},
+  {id:'hiroe',playstyle:'牌效进攻',name:'爱宕洋榎',jp:'愛宕 洋榎',rom:'HIROE',skill:'浪速直取',school:'姬松高校',desc:'能打入通常有役、未振听且仍有未见荣和张的听牌时，推荐未见荣和张数最多的舍牌并列出听口。门前和副露手都可用。',passive:'每第 4 摸可听牌时，列出可荣和张数最多的有役听法。',color:'#fac26f',icon:'bolt'},
+  {id:'kinue',playstyle:'摸牌强化',name:'爱宕绢惠',jp:'愛宕 絹恵',rom:'KINUE',skill:'补位接应',school:'姬松高校',desc:'手中有同花色的两张数牌，中间隔一张时可发动。下次普通摸牌从山顶至多四张中优先选能填入嵌张的有利牌；没有则照常摸牌。',passive:'每第 3 摸从山顶两张中找能补全嵌张的牌。',color:'#92cdaa',icon:'flower'},
+  {id:'kyouko',playstyle:'防守控场',name:'末原恭子',jp:'末原 恭子',rom:'KYOUKO',skill:'攻守算盘',school:'姬松高校',desc:'对手立直后，比较牌效舍牌与立直者本人牌河里的现物，显示两种打法的向听数和未见进张。有现物时优先推荐对更多立直者安全的一张。',passive:'每第 4 摸遇到立直时对比进攻与防守两种舍牌。',color:'#91bbda',icon:'scan'},
+  {id:'shiromi',playstyle:'牌效进攻',name:'小濑川白望',jp:'小瀬川 白望',rom:'SHIROMI',skill:'迷手择路',school:'宫守女子高校',desc:'手里有两种以上可打的牌时，比较牌效最好的两种舍牌，分别显示向听数和未见进张枚数。',passive:'每第 5 摸比较前两种牌效路线。',color:'#a9c6d6',icon:'moon'},
+  {id:'aislinn',playstyle:'摸牌强化',name:'爱丝琳·威夏尔特',jp:'エイスリン・ウィッシュアート',rom:'AISLINN',skill:'白板绘局',school:'宫守女子高校',desc:'门前清时可发动。下次普通摸牌，从山顶至多四张中优先摸取能与手里两张数牌组成顺子的一张。没有则照常摸牌。',passive:'门前每第 4 摸从山顶两张中寻找能成顺的数牌。',color:'#f5d68c',icon:'flower'},
+  {id:'kurumi',playstyle:'防守控场',name:'鹿仓胡桃',jp:'鹿倉 胡桃',rom:'KURUMI',skill:'直言截断',school:'宫守女子高校',desc:'下家已有舍牌或面子时，根据手牌和明牌找出下家一定无法吃的舍牌，有候选才可发动。吃碰后也可用，仍须提防碰、杠和荣和。',passive:'吃碰后列出一张下家无法吃的合法舍牌。',color:'#f2acac',icon:'bolt'},
+  {id:'sae',playstyle:'防守控场',name:'臼泽塞',jp:'臼沢 塞',rom:'SAE',skill:'独眼封印',school:'宫守女子高校',desc:'优先锁定有摸牌技能待生效的对手，其次选还未立直、未用技能的对手。同条件按下家、对家、上家选取，仅抵消此人的下一次技能发动或摸牌技能生效。',passive:'每次摸牌后提示封印优先锁定的目标。',color:'#b7b4e0',icon:'scan'},
+  {id:'toyone',playstyle:'摸牌强化',name:'姊带丰音',jp:'姉帯 豊音',rom:'TOYONE',skill:'先负追立',school:'宫守女子高校',desc:'有对手立直后可发动。下次普通摸牌，从山顶至多四张中优先摸取能降低向听数的牌，有和牌优先。没有进张则照常摸牌。',passive:'对手立直后，每第 3 摸从山顶两张中找进张。',color:'#a9a2dc',icon:'moon'},
+  {id:'hajime',playstyle:'防守控场',name:'国广一',jp:'国広 一',rom:'HAJIME',skill:'掌中变奏',school:'龙门渕高校',desc:'活牌山至少剩两张时，查看并交换山顶和山底各一张牌。原来的山底牌会成为下一张普通摸牌。',passive:'每第 5 摸预看当前活牌山底。',color:'#e5a4d0',icon:'flower'},
+  {id:'tomoki',playstyle:'读牌情报',name:'泽村智纪',jp:'沢村 智紀',rom:'TOMOKI',skill:'终端检索',school:'龙门渕高校',desc:'按向听数和进张枚数推荐舍牌，并列出打出后能推进手牌的每一种牌及其未见枚数。',passive:'每第 4 摸汇总牌效最优舍牌的全部有效牌。',color:'#9fbdde',icon:'scan'},
+  {id:'takami',playstyle:'摸牌强化',name:'涩谷尧深',jp:'渋谷 尭深',rom:'TAKAMI',skill:'收获之时',school:'白糸台高校',desc:'自己已舍过三张牌时可发动。下次普通摸牌从山顶至多六张中寻找与自己前三张舍牌同种的牌，多种命中时优先有利牌。没有则照常摸牌。',passive:'第 6、9、12、15 摸从山顶两张中找自己前三张舍牌的同种牌。',color:'#d5b588',icon:'flower'},
+  {id:'seiko',playstyle:'摸牌强化',name:'亦野诚子',jp:'亦野 誠子',rom:'SEIKO',skill:'垂钓连携',school:'白糸台高校',desc:'已有明副露时可发动，吃碰后也可用。下次普通摸牌时从山顶优先摸取有利牌。当时有一组明副露可看三张，两组可看四张，三组以上可看五张。',passive:'有明副露时每第 4 摸优选山顶两张。',color:'#83cbd3',icon:'bolt'},
+  {id:'izumi',playstyle:'摸牌强化',name:'二条泉',jp:'二条 泉',rom:'IZUMI',skill:'抢先一步',school:'千里山女子高校',desc:'在自己的前三次舍牌前可发动。下次普通摸牌时，从山顶至多四张中优先摸取能降低向听数的二至八数牌。没有则照常摸牌。',passive:'第 2、4 摸从山顶两张中寻找能推进手牌的中张。',color:'#8ed0be',icon:'bolt'},
+  {id:'hiroko',playstyle:'读牌情报',name:'船久保浩子',jp:'船久保 浩子',rom:'HIROKO',skill:'对手档案',school:'千里山女子高校',desc:'有对手已舍过三张牌时，统计舍牌最多那家的手切和摸切次数。有该家的现物就优先推荐，并在候选中比较牌效。',passive:'每第 4 摸统计舍牌最多对手的手切和摸切。',color:'#b9b2dc',icon:'scan'},
+  {id:'miharu',playstyle:'防守控场',name:'吉留未春',jp:'吉留 未春',rom:'MIHARU',skill:'现物笔记',school:'风越女子高校',desc:'读领先对手的牌河，找出既能在手里留下该家现物、又兼顾牌效的舍牌，并列出留下的现物。',passive:'每第 3 摸提示可留给领先对手的现物。',color:'#a6d3eb',icon:'scan'},
+  {id:'sumiyo',playstyle:'摸牌强化',name:'深堀纯代',jp:'深堀 純代',rom:'SUMIYO',skill:'稳手留字',school:'风越女子高校',desc:'手里有单张字牌且同种牌仍有未见张数时可发动。下次普通摸牌从山顶至多四张中优先摸取能把单张字牌凑成对子的一张。没有则照常摸牌。照常摸牌且可自由舍牌时，若未自摸则提示牌效和可配对的字牌余张。',passive:'每第 3 摸从山顶两张中寻找能补成字牌对子的牌。',color:'#b8ce9b',icon:'flower'},
+  {id:'seika',playstyle:'摸牌强化',name:'文堂星夏',jp:'文堂 星夏',rom:'SEIKA',skill:'逐级上攀',school:'风越女子高校',desc:'点数低于场上最高分时可发动。下次普通摸牌从山顶至多五张中寻找能把手中单张配成对子、同时降低向听数的牌。没有则照常摸牌。',passive:'分数落后首位时，每第 3 摸从山顶两张中挑可推进手牌的对子。',color:'#ebba90',icon:'bolt'},
+  {id:'satomi',playstyle:'防守控场',name:'蒲原智美',jp:'蒲原 智美',rom:'SATOMI',skill:'车窗巡游',school:'鹤贺学园',desc:'活牌山至少剩三张时，将山顶第一张移到第三位，再查看调整后的三张牌及其顺序。',passive:'每第 5 摸预看当前牌山第三张牌。',color:'#e8aa98',icon:'flower'},
+  {id:'kaori',playstyle:'摸牌强化',name:'妹尾佳织',jp:'妹尾 佳織',rom:'KAORI',skill:'新手奇运',school:'鹤贺学园',desc:'手牌无副露、无暗杠时可发动。下次普通摸牌先在山顶至多三张中找可和牌的一张，再找能将幺九牌对子凑成刻子的一张。都没有则照常摸牌。照常摸牌且可自由舍牌时，若未自摸则提示牌效和可补刻的幺九牌余张。',passive:'无副露、无暗杠时每第 4 摸从山顶两张中找和牌或幺九刻子。',color:'#edc792',icon:'flower'},
+  {id:'mutsuki',playstyle:'摸牌强化',name:'津山睦月',jp:'津山 睦月',rom:'MUTSUKI',skill:'静候两面',school:'鹤贺学园',desc:'手里有两面搭子时可发动。下次普通摸牌从山顶至多四张中寻找能让两面搭子成顺的牌，例如手持三、四万可找二万或五万。没有则照常摸牌。',passive:'每第 4 摸从山顶两张中找能补全两面搭子的牌。',color:'#91b8d1',icon:'moon'}
 ];
 
 const Rules = (() => {
@@ -538,6 +538,31 @@ const Tactical = (() => {
       return {tile,h,shanten,ukeire,improving};
     });
   }
+  // A missed draw can still help plan this discard. Use only the owner's hand
+  // and visible tiles, with the role's specialty breaking efficiency ties.
+  function missAdvice(s,i){
+    const p=s.players[i],seen=seenCounts(s,i),dora=unique(s.dora.map(Rules.nextDora));
+    const copies=(hand,t)=>hand.filter(tile=>tile===t).length;
+    const targets=hand=>{
+      if(p.character==='kuro')return hand.filter(t=>dora.includes(t));
+      return unique(hand).filter(t=>{
+        if(seen[t]===4)return false;
+        if(p.character==='sumiyo')return t>=27&&copies(hand,t)===1;
+        return (t>=27||t%9===0||t%9===8)&&copies(hand,t)===2;
+      });
+    };
+    const rows=choices(s,i);
+    for(const row of rows)row.targets=targets(row.h);
+    const best=rows.sort((a,b)=>a.shanten-b.shanten||b.ukeire-a.ukeire||b.targets.length-a.targets.length)[0];
+    const {tile,shanten,ukeire}=best;
+    const remaining=tiles=>tiles.map(t=>tileName(t)+'×'+(4-seen[t])).join('、');
+    let detail;
+    if(p.character==='kuro')detail='明宝牌未见张数 '+remaining(dora);
+    else if(p.character==='sumiyo')detail=best.targets.length?'字牌配对余张 '+remaining(best.targets):'没有可补对的单张字牌';
+    else detail=best.targets.length?'幺九对子可补刻 '+remaining(best.targets):'没有可补刻的幺九对子';
+    const status=shanten===0?'听牌':shanten+' 向听';
+    return {intel:'建议打'+tileName(tile)+'，'+status+'，有效牌 '+ukeire+' 张。'+detail+'。',hint:{tile,shanten,ukeire}};
+  }
   function tenpaiChoices(s,i,tsumo=true) {
     const p=s.players[i], seen=seenCounts(s,i);
     if(Rules.shanten(p.hand,p.calls)>0) return [];
@@ -634,9 +659,15 @@ const Tactical = (() => {
     const p=s.players[i], encode=(entry,intel)=>({intel,hint:{tile:entry.tile}});
     if(!can(s,i))return {intel:'当前无法发动。',hint:null};
     if(p.character==='hisa'){
-      const e=tenpaiChoices(s,i).sort((a,b)=>a.remaining-b.remaining || +a.furiten-+b.furiten || a.outs.length-b.outs.length)[0];
-      const out=e.outs.map(t=>tileName(t)+'×'+(4-e.seen[t])).join('、');
-      return encode(e,'切'+tileName(e.tile)+'取窄听。待 '+out+'，可见余量 '+e.remaining+' 枚。'+(e.furiten?'此听振听，需自摸。':''));
+      const routes=tenpaiChoices(s,i);
+      const narrow=routes.slice().sort((a,b)=>a.remaining-b.remaining || +a.furiten-+b.furiten || b.highest-a.highest)[0];
+      const wide=routes.sort((a,b)=>+a.furiten-+b.furiten || b.remaining-a.remaining || b.highest-a.highest)[0];
+      const describe=e=>'打'+tileName(e.tile)+'听'+e.outs.map(tileName).join('、')+'（未见 '+e.remaining+' 张'+(e.furiten?'，振听':'')+'）';
+      const canBoost=narrow.remaining<=3 && s.wall.length>0;
+      const advice=canBoost && !narrow.furiten && narrow.remaining*3>=wide.remaining ? narrow : wide;
+      let intel=describe(narrow)+(canBoost?'，下次普通摸牌从山顶三张找自摸。':'。');
+      if(narrow.tile!==wide.tile)intel+='另可'+describe(wide)+'。';
+      return {intel,hint:{tile:advice.tile},narrowTile:canBoost?narrow.tile:null};
     }
     if(p.character==='sera'){
       const e=tenpaiChoices(s,i).sort((a,b)=>b.highest-a.highest || b.remaining-a.remaining || +a.furiten-+b.furiten)[0];
@@ -779,7 +810,7 @@ const Tactical = (() => {
     const e=rows[0];
     return encode(e,'未鸣牌或改变摸牌时，下家将摸'+tileName(next)+'、对家将摸'+tileName(second)+'。建议切'+tileName(e.tile)+'，兼顾向听数与两枚预测牌的关联。');
   }
-  return {can,cast,skillReason};
+  return {can,cast,skillReason,missAdvice};
 })();
 
 const Game = (() => {
@@ -788,7 +819,7 @@ const Game = (() => {
   const titles = Object.fromEntries(ROSTER.map(c=>[c.id,c.skill]));
   const tactical = new Set(['hisa','mako','mihoko','teru','sumire','toki','ryuuka','tomoe','haru','sera','hiroe','kyouko','yuuko',
     'shiromi','kurumi','tomoki','hiroko','miharu']);
-  const drawPowers = {saki:4,yuuki:3,koromo:4,kana:5,kuro:6,yuu:5,komaki:5,hatsumi:3,kasumi:5,arata:5,kinue:4,suzu:4,
+  const drawPowers = {saki:4,hisa:3,yuuki:3,koromo:4,kana:5,kuro:6,yuu:5,komaki:5,hatsumi:3,kasumi:5,arata:5,kinue:4,suzu:4,
     aislinn:4,toyone:4,takami:6,seiko:3,izumi:4,sumiyo:4,seika:5,kaori:3,mutsuki:4};
   const postCallSkills = new Set(['ako','yuuko','kurumi','seiko']);
   const warm = t=>t<9||[9,11,13,14,15,17,18,22,24,26,33].includes(t);
@@ -827,21 +858,78 @@ const Game = (() => {
     if(!m.has(key))m.set(key,fn());
     return m.get(key);
   }
-  function note(s,str){s.log.push(str);if(s.log.length>70)s.log.shift()}
+  function note(s,str){s.log.push(str)}
+  const schools=Object.fromEntries(ROSTER.map(c=>[c.id,c.school]));
+  const stages=['先锋战','次锋战','中坚战','副将战','大将战'];
+  const stageName=s=>s.mode==='team'?stages[s.roundIndex]:'东'+['一','二','三','四'][s.roundIndex]+'局';
+  const school=(s,i)=>schools[s.players[i].character];
+  function teamLineups(teams){
+    if(teams==null){
+      teams=[...new Set(Object.values(schools))].slice(0,4).map(name=>cast.filter(id=>schools[id]===name));
+    }
+    const seen=new Set();
+    if(!Array.isArray(teams)||teams.length!==4)throw Error('请选择四所学校');
+    return teams.map(team=>{
+      const name=Array.isArray(team)&&schools[team[0]];
+      if(!name||seen.has(name)||team.length!==5||new Set(team).size!==5||
+        !team.every(id=>cast.includes(id)&&schools[id]===name))throw Error('每校须安排五名不同的本校雀士，四校不能重复');
+      seen.add(name);
+      return team.slice();
+    });
+  }
+  // Separate match identity from the reproducible shuffle. A seed challenge is a new match.
+  function newId(){
+    return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
+  }
+  function seedHash(text){
+    let hash=2166136261;
+    for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
+    return hash>>>0;
+  }
+  function random(s){
+    if(s.rng==null)return Math.random();
+    s.rng=(s.rng+0x6d2b79f5)>>>0;
+    let n=s.rng;
+    n=Math.imul(n^(n>>>15),n|1);
+    n^=n+Math.imul(n^(n>>>7),n|61);
+    return ((n^(n>>>14))>>>0)/4294967296;
+  }
+  function optionsFor(s){
+    return {mode:s.mode,randomStart:s.randomStart,skills:s.skills,
+      difficulty:s.difficulty||'advanced',skillMode:s.skillMode||(s.skills?'classic':'standard'),
+      seed:s.seed||'',characters:s.players.map(p=>p.character),teams:s.teams?.map(ids=>ids.slice())};
+  }
   function start(opts={}) {
-    const roster=lineup(opts);
-    const mode=opts.mode==='east'?'east':'single';
-    const randomStart=mode==='single' && opts.randomStart===true;
-    const initialDealer=randomStart?Math.floor(Math.random()*4):0;
-    const s={version:1,mode,skills:opts.skills!==false,randomStart,initialDealer,
-      dealer:initialDealer,roundIndex:0,honba:0,sticks:0,players:roster.map(character=>({character,score:25000})),roundHistory:[],log:[]};
+    const mode=['east','team'].includes(opts.mode)?opts.mode:'single';
+    const teams=mode==='team'?teamLineups(opts.teams):undefined;
+    const roster=teams?teams.map(team=>team[0]):lineup(opts);
+    const randomStart=mode!=='east' && opts.randomStart===true;
+    const skillMode=['standard','classic','super'].includes(opts.skillMode)?opts.skillMode:
+      opts.skills===false?'standard':'classic';
+    const difficulty=['casual','advanced','expert'].includes(opts.difficulty)?opts.difficulty:'advanced';
+    const seed=String(opts.seed??'').trim().slice(0,64)||newId();
+    const s={version:1,matchId:newId(),mode,teams,skillMode,skills:skillMode!=='standard',
+      difficulty,seed,rng:seedHash(seed),randomStart,roundIndex:0,honba:0,sticks:0,
+      players:roster.map(character=>({character,score:teams?100000:25000,winStreak:0})),roundHistory:[],log:[]};
+    s.initialDealer=randomStart?Math.floor(random(s)*4):0;
+    s.dealer=s.initialDealer;
     setup(s);return s;
   }
   function setup(s){
     cache.delete(s);
+    s.reviewFrames=[];
+    delete s.manualOrder;
+    if(s.mode==='team'){
+      s.players.forEach((p,i)=>{
+        p.character=s.teams[i][s.roundIndex];
+        p.winStreak=0;
+      });
+    }
     s.handStartScores=s.players.map(p=>p.score);
+    // One shuffle per round, independent of how many skill or AI choices preceded it.
+    if(s.seed)s.rng=seedHash(s.seed+'|'+s.roundIndex+'|'+s.honba);
     const deck=Array.from({length:136},(_,i)=>Math.floor(i/4));
-    for(let i=135;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+    for(let i=135;i>0;i--){const j=Math.floor(random(s)*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
     const dead=deck.splice(-14);
     s.rinshan=dead.slice(0,4); s.ind=[];s.ura=[];
     for(let i=4;i<14;i+=2){s.ind.push(dead[i]);s.ura.push(dead[i+1])}
@@ -850,9 +938,11 @@ const Game = (() => {
     for(const p of s.players){
       Object.assign(p,{hand:sort(deck.splice(-13)),calls:[],river:[],riichi:false,doubleRiichi:false,
         ippatsu:false,furiten:false,riichiFuriten:false,missedWait:null,skillUsed:false,armed:false,drawn:null,
+        passiveIntel:null,passiveHint:null,passiveHits:0,passiveDraw:false,passiveVeil:false,
+        skillStatus:null,junChoice:false,narrowTile:null,
         rinshanDraw:false,drawEffect:null,drawCount:0,hint:null,intel:null,veiled:false,ward:false,wardTarget:null,focusSuit:null,forbid:[]});
     }
-    s.wall=deck;note(s,'东'+['一','二','三','四'][s.roundIndex]+'局开局 · '+names[s.players[s.dealer].character]+'坐庄');
+    s.wall=deck;note(s,stageName(s)+'开局 · '+names[s.players[s.dealer].character]+'坐庄');
   }
   function visible(s,i){
     const v=count(s.players[i].hand);
@@ -901,16 +991,26 @@ const Game = (() => {
     return fillsGap(tile,counts) || (rank>=2 && counts[tile-1]>0 && counts[tile-2]>0) ||
       (rank<=6 && counts[tile+1]>0 && counts[tile+2]>0);
   }
-  function drawPreference(s,i){
+  function drawPreference(s,i,active,rinshan){
     const p=s.players[i],counts=count(p.hand);
     switch(p.character){
+      case 'saki':return rinshan?()=>0:t=>counts[t]===3?0:-1;
+      case 'haru':return t=>counts[t]===1?0:-1;
+      case 'yuuki':{
+        if(active)return ()=>0;
+        const before=Rules.shanten(p.hand,p.calls);
+        return t=>Rules.shanten(p.hand.concat(t),p.calls)<before?0:-1;
+      }
       case 'kuro':{
         const bonuses=s.dora.map(Rules.nextDora);
         return t=>bonuses.includes(t)?0:-1;
       }
       case 'yuu':return t=>warm(t)?0:-1;
       case 'komaki':return t=>terminal(t)&&!counts[t]?0:-1;
-      case 'kasumi':return t=>Math.floor(t/9)===p.focusSuit?0:-1;
+      case 'kasumi':{
+        const suit=active?p.focusSuit:dominantSuit(p);
+        return t=>Math.floor(t/9)===suit?0:-1;
+      }
       case 'kinue':return t=>fillsGap(t,counts)?0:-1;
       case 'aislinn':return t=>finishesSequence(t,counts)?0:-1;
       case 'mutsuki':return t=>finishesRyanmen(t,counts)?0:-1;
@@ -944,14 +1044,133 @@ const Game = (() => {
       default:return ()=>0;
     }
   }
-  function usefulDraw(s,i,candidates,rinshan,preference){
+  function dominantSuit(p){
+    const counts=[0,0,0];
+    for(const tile of p.hand.concat(p.calls.flatMap(m=>m.tiles))){
+      if(tile<27)counts[Math.floor(tile/9)]++;
+    }
+    return counts.indexOf(Math.max(...counts));
+  }
+
+  // Passive timing is deterministic, so saving or replaying cannot reroll a perk.
+  // A fired active power uses its own window and takes precedence on that draw.
+  function passiveWindow(s,i,rinshan){
+    const p=s.players[i],turn=p.drawCount+1;
+    if(rinshan)return p.character==='saki'?2:0;
+    switch(p.character){
+      case 'yuuki':return turn===1||turn===3?2:0;
+      case 'koromo':
+        if(s.wall.length>24)return 0;
+        return turn%(s.wall.length<=12?2:3)===0?2:0;
+      case 'teru':
+        if(turn!==1||!p.winStreak)return 0;
+        return p.winStreak>=2?3:2;
+      case 'hisa':{
+        if(turn%3||Rules.shanten(p.hand,p.calls)!==0)return 0;
+        const seen=visible(s,i);
+        const remaining=Rules.waits(p.hand,p.calls).reduce((sum,t)=>sum+4-seen[t],0);
+        return remaining>0&&remaining<=3?2:0;
+      }
+      case 'kana':return turn%4===0&&s.players.some(o=>o.score>=p.score+8000)?2:0;
+      case 'hatsumi':return turn%(seatWind(s,i)===3?2:3)===0?2:0;
+      case 'suzu':return [6,10,14].includes(turn)?2:0;
+      case 'izumi':return turn===2||turn===4?2:0;
+      case 'takami':return [6,9,12,15].includes(turn)?2:0;
+      case 'komaki':return closed(p)&&turn%3===0?2:0;
+      case 'aislinn':return closed(p)&&turn%4===0?2:0;
+      case 'haru':case 'kaori':return !p.calls.length&&turn%4===0?2:0;
+      case 'toyone':return turn%3===0&&s.players.some(o=>o.riichi)?2:0;
+      case 'seiko':return !closed(p)&&turn%4===0?2:0;
+      case 'seika':return turn%3===0&&s.players.some(o=>o.score>p.score)?2:0;
+      case 'kuro':case 'arata':case 'kinue':case 'sumiyo':
+        return turn%3===0?2:0;
+      case 'saki':case 'yuu':case 'kasumi':case 'mutsuki':
+        return turn%4===0?2:0;
+      default:return 0;
+    }
+  }
+  const passiveAdviceTurns={
+    mako:3,mihoko:5,sumire:4,toki:5,ryuuka:6,tomoe:3,sera:3,
+    yuuko:3,hiroe:4,kyouko:4,shiromi:5,tomoki:4,hiroko:4,miharu:3
+  };
+  function passiveAdvice(s,i,afterCall=false){
+    const p=s.players[i],id=p.character,turn=p.drawCount;
+    if(id==='nodoka'){
+      const distance=Rules.shanten(p.hand,p.calls);
+      return {intel:distance<0?'和牌形':distance===0?'听牌':'当前 '+distance+' 向听'};
+    }
+    if(afterCall){
+      if(id==='ako')return openAdvice(s,i);
+      if(id==='kurumi'&&Tactical.can(s,i))return Tactical.cast(s,i);
+      return;
+    }
+    if(id==='momoko'&&turn===6){
+      p.passiveVeil=true;
+      return {intel:'本巡舍牌自动隐身，仍可被荣和。'};
+    }
+    if(id==='touka'&&closed(p)){
+      const dora=s.dora.map(Rules.nextDora);
+      const held=count(p.hand.concat(p.calls.flatMap(m=>m.tiles)));
+      return {intel:'手中明宝牌 '+dora.reduce((total,t)=>total+held[t],0)+' 张'};
+    }
+    if(id==='sae'){
+      const target=sealTarget(s,i);
+      if(target!=null)return {intel:'封印首选 '+names[s.players[target].character]};
+    }
+    if(id==='shizuno'){
+      const ready=s.players.filter(o=>o!==p&&o.armed);
+      if(ready.length)return {intel:'等待技能摸牌的对手有'+ready.map(o=>names[o.character]).join('、')+'。'};
+    }
+    if(id==='yumi'&&turn%3===0){
+      const threats=s.players.filter(o=>o!==p&&o.riichi);
+      if(threats.length){
+        const safe=unique(p.hand).filter(t=>threats.every(o=>o.river.some(d=>d.tile===t)));
+        return {intel:safe.length?'对所有立直家的现物有'+safe.map(nameTile).join('、')+'。':'手中没有对所有立直家都安全的现物。'};
+      }
+    }
+    if(id==='jun'&&turn%4===0&&s.wall.length)return {intel:'下家预计摸到'+nameTile(s.wall.at(-1))+'。'};
+    if(id==='hajime'&&turn%5===0&&s.wall.length)return {intel:'山底是'+nameTile(s.wall[0])+'。'};
+    if(id==='satomi'&&turn%5===0&&s.wall.length>=3)return {intel:'山顶第三张是'+nameTile(s.wall.at(-3))+'。'};
+    if(id==='awai'&&turn<=3&&s.wall.length){
+      const isDora=s.dora.some(t=>Rules.nextDora(t)===s.wall.at(-1));
+      return {intel:isDora?'山顶是明宝牌。':'山顶没有明宝牌。'};
+    }
+    const period=passiveAdviceTurns[id];
+    if(period&&turn%period===0&&Tactical.can(s,i))return Tactical.cast(s,i);
+  }
+  function updatePassive(s,i,afterCall=false){
     const p=s.players[i];
+    p.passiveHint=null;
+    p.passiveIntel=null;
+    if(!s.skills||s.skillMode!=='super')return;
+    const advice=passiveAdvice(s,i,afterCall);
+    if(!advice&&!p.passiveDraw)return;
+    p.passiveHits=(p.passiveHits||0)+1;
+    p.passiveIntel=advice?.intel||'特性生效，摸入'+nameTile(p.drawn)+'。';
+    p.passiveHint=advice?.hint||null;
+  }
+  function drawScore(s,i,t,rinshan){
+    const p=s.players[i];
+    return Rules.score(p.hand.concat(t),p.calls,t,{
+      tsumo:true,rinshan,riichi:p.riichi,doubleRiichi:p.doubleRiichi,ippatsu:p.ippatsu,
+      seat:seatWind(s,i),round:0,last:!rinshan&&s.wall.length===1,dora:s.dora,
+      ura:p.riichi?s.ura.slice(0,s.dora.length):[],
+      firstWin:!s.interrupted&&!p.drawCount&&!p.river.length?(s.dealer===i?'tenhou':'chiihou'):null
+    });
+  }
+  function usefulDraw(s,i,candidates,rinshan,preference){
+    const p=s.players[i],natural=candidates[0];
+    // Never suppress a legal self-draw or give up an immediate improvement.
+    if(drawScore(s,i,natural,rinshan))return 0;
+    const baseline=Math.max(0,Rules.shanten(p.hand.concat(natural),p.calls));
     let best=0,bestPriority=-1,bestVal=-Infinity;
     for(let k=0;k<candidates.length;k++){
       const t=candidates[k],priority=preference(t);
       if(priority<0||priority<bestPriority)continue;
-      const h=[...p.hand,t],distance=Rules.shanten(h,p.calls);
-      const win=distance<0&&Rules.score(h,p.calls,t,{tsumo:true,rinshan,riichi:p.riichi,seat:seatWind(s,i),round:0,last:!rinshan&&s.wall.length===1,dora:s.dora});
+      const h=p.hand.concat(t),distance=Rules.shanten(h,p.calls);
+      if(distance>baseline)continue;
+      const win=distance<0&&drawScore(s,i,t,rinshan);
+      if(p.character==='hisa'&&!win)continue;
       const v=(win?10000+(p.character==='kana'?win.base:0):0)-distance*100+handShape(h);
       if(priority>bestPriority||v>bestVal){best=k;bestPriority=priority;bestVal=v}
     }
@@ -961,30 +1180,45 @@ const Game = (() => {
     if(!s.wall.length){finishDraw(s);return}
     cache.delete(s);
     const p=s.players[i],pile=rinshan?s.rinshan:s.wall;
-    let n=1;
+    let windowSize=0;
     p.drawEffect=null;
-    if(p.armed&&(p.character==='saki')===rinshan){
+    p.passiveDraw=false;
+    p.narrowTile=null;
+    const active=p.armed&&(p.character==='saki')===rinshan;
+    if(active){
       p.armed=false;
-      if(blocked(s,i))p.drawEffect='blocked';
-      else{
-        p.drawEffect='applied';
-        n=drawPowers[p.character]||1;
-        if(p.character==='hatsumi'&&seatWind(s,i)===3)n=6;
-        if(p.character==='seiko')n=Math.min(5,2+p.calls.filter(m=>m.type!=='ankan').length);
-        note(s,names[p.character]+'的「'+titles[p.character]+'」生效');
+      if(blocked(s,i)){
+        p.drawEffect='blocked';
+        p.skillStatus='blocked';
+      }else{
+        windowSize=drawPowers[p.character]||1;
+        if(p.character==='hatsumi'&&seatWind(s,i)===3)windowSize=6;
+        if(p.character==='seiko')windowSize=Math.min(5,2+p.calls.filter(m=>m.type!=='ankan').length);
       }
+    }else if(s.skills&&s.skillMode==='super'){
+      windowSize=passiveWindow(s,i,rinshan);
     }
-    const preference=p.drawEffect==='applied'?drawPreference(s,i):null;
-    const offset=n===1?0:usefulDraw(s,i,pile.slice(-n).reverse(),rinshan,preference);
-    const end=pile.length-1;
-    [pile[end],pile[end-offset]]=[pile[end-offset],pile[end]];
-    if(preference&&preference(pile[end])<0)p.drawEffect='ordinary';
+    if(windowSize>0){
+      const candidates=pile.slice(-windowSize).reverse();
+      const offset=usefulDraw(s,i,candidates,rinshan,drawPreference(s,i,active,rinshan));
+      const end=pile.length-1;
+      const changed=pile[end]!==pile[end-offset];
+      [pile[end],pile[end-offset]]=[pile[end-offset],pile[end]];
+      if(active){
+        p.drawEffect=changed?'applied':'ordinary';
+        p.skillStatus=changed?'applied':'missed';
+        note(s,names[p.character]+'的「'+titles[p.character]+'」'+(changed?'生效':'照常摸牌'));
+      }else p.passiveDraw=changed;
+    }
     const tile=pile.pop();
     if(rinshan)s.deadUsed.push(s.wall.shift());
     sort(p.hand);p.hand.push(tile);p.drawn=tile;p.drawCount++;p.rinshanDraw=rinshan;
     p.furiten=false;p.forbid=[];p.hint=null;
     if(!p.ward&&!p.veiled)p.intel=null;
     s.turn=i;s.phase='discard';s.pending=null;
+    if(p.drawEffect==='ordinary'&&!p.riichi&&['kuro','sumiyo','kaori'].includes(p.character)
+      &&!winScore(s,i,tile,true))Object.assign(p,Tactical.missAdvice(s,i));
+    updatePassive(s,i);
   }
   // An empty reason is the game's permission to activate. The table displays the same result.
   function skillReason(s,i){
@@ -992,6 +1226,8 @@ const Game = (() => {
       const p=s.players[i],id=p.character,n=s.wall.length;
       if(!s.skills)return '本场未启用技能';
       if(s.result||s.phase==='over')return '本局已结束';
+      if(p.junChoice)return '请选择山顶牌的去留';
+      if(p.passiveVeil)return '特性隐身中 · 待舍牌';
       if(p.ward)return p.wardTarget==null?'结界守护中':'封锁中 · '+names[s.players[p.wardTarget].character];
       if(p.veiled)return '已隐身 · 待舍牌';
       if(p.armed)return id==='saki'?'已发动 · 待开杠':'已发动 · 待摸牌';
@@ -1000,6 +1236,8 @@ const Game = (() => {
           const status={applied:'生效',ordinary:'照常摸牌',blocked:'被结界抵消'}[p.drawEffect];
           if(status)return status+' · 摸入'+nameTile(p.drawn);
         }
+        if(p.skillStatus==='blocked')return '已被抵消';
+        if(p.skillStatus==='missed')return '已使用 · 未命中';
         return '本局已使用';
       }
       if(p.riichi)return '立直后无法发动';
@@ -1034,7 +1272,7 @@ const Game = (() => {
           const counts=count(p.hand);
           return counts.some((_,t)=>finishesRyanmen(t,counts))?'':'需有 23 至 78 的同花连续搭子';
         }
-        case 'kana':return s.players.every(o=>o.score>=p.score)?'':'需处于末位或并列末位';
+        case 'kana':return s.players.every(o=>o.score>=p.score)&&s.players.some(o=>o.score>p.score)?'':'需处于末位且有人领先';
         case 'shizuno':return s.players.some((o,j)=>j!==i&&(!o.skillUsed||o.armed))?'':'对手已无可抵消的技能';
         case 'ako':return closed(p)?'需先吃、碰或明杠':'';
         case 'touka':return closed(p)?'':'需保持门前清';
@@ -1058,7 +1296,7 @@ const Game = (() => {
     const defender=s.players.find(p=>p.ward&&p.wardTarget===i) ??
       s.players.find((p,j)=>j!==i&&p.ward&&p.wardTarget==null);
     if(!defender)return null;
-    defender.ward=false;defender.wardTarget=null;
+    defender.ward=false;defender.wardTarget=null;defender.skillStatus='applied';
     const name=names[s.players[i].character],title=titles[s.players[i].character];
     defender.intel='「'+titles[defender.character]+'」抵消了'+name+'的「'+title+'」。';
     note(s,defender.intel);return defender;
@@ -1121,6 +1359,14 @@ const Game = (() => {
     const safe=unique(p.hand).filter(t=>!waits.includes(t)),tile=prefer(s,i,safe);
     return {intel:names[threat.character]+'的待牌：'+waits.map(nameTile).join('、')+'。'+(tile===null?'手中每种牌都在待牌内。':'建议打'+nameTile(tile)+'。'),hint:tile===null?null:{tile}};
   }
+  function resolveJun(s,i,bury){
+    const p=s.players[i];
+    if(bury)s.wall.unshift(s.wall.pop());
+    p.junChoice=false;p.skillStatus='applied';
+    p.intel=bury?'已将所见牌移至活牌山底。':'已保留山顶的'+nameTile(s.wall.at(-1))+'。';
+    note(s,names[p.character]+(bury?'将山顶牌移至山底':'保留山顶牌'));
+    cache.delete(s);
+  }
   function activate(s,i){
     const p=s.players[i],id=p.character;
     p.skillUsed=true;
@@ -1136,7 +1382,10 @@ const Game = (() => {
       note(s,p.intel);
     }
     else if(id==='momoko'){p.veiled=true;p.intel='隐形步已发动，下一张舍牌不会被吃、碰或明杠。'}
-    else if(id==='jun'){s.wall.unshift(s.wall.pop());p.intel='原本位于山顶的牌已移到活牌山底。'}
+    else if(id==='jun'){
+      p.junChoice=true;
+      p.intel='山顶是'+nameTile(s.wall.at(-1))+'。请选择保留或移至山底。';
+    }
     else if(id==='hajime'){
       const end=s.wall.length-1;
       [s.wall[0],s.wall[end]]=[s.wall[end],s.wall[0]];
@@ -1156,17 +1405,19 @@ const Game = (() => {
       p.intel='星轨所见：当前山顶是'+nameTile(s.wall[end])+'。无人鸣牌或改变牌山时，下家将摸到它。';
     }
     else if(id==='kasumi'){
-      const suits=[0,0,0];
-      for(const tile of p.hand.concat(p.calls.flatMap(m=>m.tiles)))if(tile<27)suits[Math.floor(tile/9)]++;
-      p.focusSuit=suits.indexOf(Math.max(...suits));p.armed=true;
+      p.focusSuit=dominantSuit(p);p.armed=true;
       p.intel='一色结界已锁定'+['万','筒','索'][p.focusSuit]+'子，下次普通摸牌时生效。';
     }
     else p.armed=true;
+    if(defender)p.skillStatus='blocked';
+    else if(p.ward||p.armed||p.junChoice||p.veiled)p.skillStatus='pending';
+    else p.skillStatus='applied';
     cache.delete(s);
   }
   function normalOptions(s,i){
     return memo(s,'own'+i,()=>{
       const p=s.players[i],a=[],drawn=p.drawn;
+      if(p.junChoice)return [{type:'keepTop'},{type:'sendBottom'}];
       if(drawn!==null&&winScore(s,i,drawn,true))a.push({type:'tsumo',tile:drawn});
       const legal=p.riichi?[drawn]:unique(sort(p.hand.slice())).filter(t=>!p.forbid.includes(t));
       for(const tile of legal)a.push(p.riichi?{type:'discard',tile,handIndex:p.hand.length-1}:{type:'discard',tile});
@@ -1182,6 +1433,20 @@ const Game = (() => {
       return a;
     });
   }
+  function rememberDecision(s,tile,index,declare){
+    const p=s.players[0];
+    const frames=s.reviewFrames??=[];
+    const melds=s.players.map(player=>player.calls.map(m=>({...m,tiles:m.tiles.slice()})));
+    const frame={
+      kind:declare?'riichi':'discard',turn:p.river.length+1,tile,index,locked:p.riichi,
+      hand:p.hand.slice(),forbid:p.forbid.slice(),calls:melds[0],melds,
+      rivers:s.players.map(player=>player.river.map(d=>({...d}))),
+      dora:s.dora.slice(),riichi:s.players.map(player=>player.riichi)
+    };
+    // Keep the declaration and the last decision. Never include another player's hand or the wall.
+    if(frames.at(-1)?.kind==='discard')frames.pop();
+    frames.push(frame);
+  }
   function discard(s,i,t,declare,handIndex){
     const p=s.players[i];
     const drawnIndex=p.drawn===null?-1:p.hand.length-1;
@@ -1189,11 +1454,23 @@ const Game = (() => {
     const index=handIndex??(drawnIndex>=0&&p.hand[drawnIndex]===t?drawnIndex:p.hand.indexOf(t));
     if(index<0||p.hand[index]!==t)throw Error('缺少牌');
     const tsumogiri=drawnIndex>=0&&index===drawnIndex;
+    if(i===0)rememberDecision(s,t,index,declare);
     p.hand.splice(index,1);sort(p.hand);
+    if(p.drawEffect==='ordinary')p.intel=null;
     p.ippatsu=false;p.drawn=null;p.drawEffect=null;p.forbid=[];p.hint=null;p.rinshanDraw=false;
     p.river.push({tile:t,riichi:declare,called:false,tsumogiri});s.lastDiscard={seat:i,tile:t};
     note(s,names[p.character]+(declare?' 立直 · ':' ')+(tsumogiri?'摸切 ':'手切 ')+nameTile(t));
-    s.pending={seat:i,tile:t,declare,veiled:!!p.veiled};p.veiled=false;s.phase='react';s.turn=i;cache.delete(s);
+    if(p.veiled)p.skillStatus='applied';
+    if(p.narrowTile===t){
+      p.armed=true;
+      p.skillStatus='pending';
+      p.intel='已选窄听，下次普通摸牌优先寻找自摸牌。';
+    }
+    p.narrowTile=null;
+    s.pending={seat:i,tile:t,declare,veiled:!!(p.veiled||p.passiveVeil)};
+    p.veiled=false;p.passiveVeil=false;p.passiveDraw=false;p.passiveHint=null;
+    p.passiveIntel=s.skills&&s.skillMode==='super'&&p.character==='nodoka'?passiveAdvice(s,i).intel:null;
+    s.phase='react';s.turn=i;cache.delete(s);
   }
   function forbidden(tile,group,type){
     const v=[tile];
@@ -1260,6 +1537,7 @@ const Game = (() => {
     if(action.type==='minkan'){applyKan(s,i,'minkan',q.tile);return}
     p.forbid=forbidden(q.tile,action.tiles,action.type);
     s.phase='discard';s.turn=i;s.pending=null;
+    updatePassive(s,i,true);
     note(s,names[p.character]+(action.type==='chi'?' 吃 ':' 碰 ')+nameTile(q.tile));
   }
   function isFourKanAbort(s){return s.kans.length===4&&new Set(s.kans).size>1}
@@ -1279,13 +1557,21 @@ const Game = (() => {
       delta=r.delta.map((value,i)=>value-(s.players[i].riichi?1000:0));
     }
     const detail=r.type==='tsumo'&&Number.isInteger(r.tile)?nameTile(r.tile):r.detail;
-    s.roundHistory.push({roundIndex:s.roundIndex,honba:s.honba,dealer:s.dealer,
+    s.roundHistory.push({roundIndex:s.roundIndex,honba:s.honba,dealer:s.dealer,characters:s.players.map(p=>p.character),
       title:r.title,detail,scores,delta,sticks:s.sticks});
   }
   function settle(s,r,repeat){
     const p=s.players;
-    r.repeat=repeat;r.final=s.mode==='single'||p.some(x=>x.score<0)||
+    const team=s.mode==='team';
+    r.repeat=!team&&repeat;
+    r.final=team?s.roundIndex===stages.length-1:s.mode==='single'||p.some(x=>x.score<0)||
       (s.roundIndex===3&&(!repeat||(r.type==='tsumo'||r.type==='ron'||r.type==='nagashi')&&rankOrder(s)[0]===s.dealer));
+    p.forEach((player,i)=>{
+      const won=(r.type==='tsumo'||r.type==='ron')&&r.winner===i;
+      player.winStreak=won?(player.winStreak||0)+1:0;
+    });
+    const last=s.reviewFrames?.at(-1);
+    if(last?.locked&&r.from!==0)s.reviewFrames.pop();
     // At the end of a match any deposits still on the table go to first place (initial seat breaks ties).
     if(r.final&&s.sticks){
       const lead=rankOrder(s)[0];
@@ -1332,6 +1618,8 @@ const Game = (() => {
     const {delta,breakdown}=winSettlement(s,[i],score.base,tsumo,from,s.sticks*1000);
     s.sticks=0;delta.forEach((d,j)=>s.players[j].score+=d);
     const type=tsumo?'tsumo':'ron';
+    const decision=s.reviewFrames?.at(-1);
+    if(!tsumo&&from===0&&!kan&&decision?.tile===t)decision.kind='dealIn';
     settle(s,{type,winner:i,from:tsumo?null:from,tile:t,scoring:score,delta,breakdown,tenpai:[],
       title:names[s.players[i].character]+' · '+(tsumo?'自摸':'荣和'),detail:(tsumo?'自摸':names[s.players[from].character]+'放铳')+' · '+nameTile(t)},i===s.dealer);
   }
@@ -1373,6 +1661,8 @@ const Game = (() => {
     const p=s.players[i],ron=a.find(x=>x.type==='ron');if(ron)return ron;
     if(!a.length)return null;
     const old=Rules.shanten(p.hand,p.calls);
+    const threatened=cpuThreats(s,i).length>0;
+    const folding=threatened && lastRound(s) && rankOrder(s)[0]===i;
     let selected=null,best=-Infinity;
     for(const op of a){
       const t=op.tile,rest=minus(p.hand,takeList(op.tiles,t)),calls=[...p.calls,op];
@@ -1385,6 +1675,10 @@ const Game = (() => {
       const f=forbidden(t,op.tiles,op.type);
       const d=op.type==='minkan'?Rules.shanten(rest,calls):Math.min(...unique(rest).filter(x=>!f.includes(x)).map(x=>Rules.shanten(minus(rest,[x]),calls)));
       if(d>=old&&!(op.type==='minkan'&&d<=old))continue;
+      if(threatened&&(folding||d>0||op.type==='minkan'))continue;
+      // Do not give up a closed hand for a speculative open kan.
+      if(op.type==='minkan'&&closed(p)&&p.character!=='saki'&&d>0)continue;
+      if(op.type==='minkan'&&wouldAbortOnKan(s,i))continue;
       const value=-10*d+(op.type==='minkan'?3:0)+(valued(t)?1:0);
       if(value>best){best=value;selected=op}
     }
@@ -1413,7 +1707,7 @@ const Game = (() => {
       p.riichi=true;p.doubleRiichi=p.river.length===1&&!s.interrupted;p.ippatsu=true;p.score-=1000;s.sticks++;
       const sealer=s.players.find(o=>o.ward&&o.wardTarget===i);
       if(sealer&&!p.armed){
-        sealer.ward=false;sealer.wardTarget=null;
+        sealer.ward=false;sealer.wardTarget=null;sealer.skillStatus='missed';
         sealer.intel=names[p.character]+'已立直，无法再发动技能，封印解除。';
         note(s,sealer.intel);
       }
@@ -1430,12 +1724,14 @@ const Game = (() => {
     if(s.phase!=='result')return false;
     if(!Array.isArray(s.roundHistory))recordRound(s);
     if(s.result.final){s.phase='over';cache.delete(s);return true}
-    if(s.result.type==='draw'||s.result.type==='abort'||s.result.repeat)s.honba++;else s.honba=0;
+    if(s.mode!=='team'&&(s.result.type==='draw'||s.result.type==='abort'||s.result.repeat))s.honba++;
+    else s.honba=0;
     if(!s.result.repeat){s.dealer=nextSeat(s.dealer);s.roundIndex++}
     setup(s);return true;
   }
   function execute(s,i,op,handIndex=op.handIndex){
     if(op.type==='skill')activate(s,i);
+    else if(op.type==='keepTop'||op.type==='sendBottom')resolveJun(s,i,op.type==='sendBottom');
     else if(op.type==='tsumo')finishWin(s,i,op.tile,true,null);
     else if(op.type==='kyuushu')finishDraw(s,'九种九牌');
     else if(op.type==='ankan'||op.type==='kakan')declareKan(s,i,op);
@@ -1457,7 +1753,7 @@ const Game = (() => {
     else execute(s,0,op,handIndex);
     return true;
   }
-  const lastRound=s=>s.mode==='single'||s.roundIndex===3;
+  const lastRound=s=>s.mode==='single'||s.roundIndex===(s.mode==='team'?4:3);
   function expensiveMelds(s,player){
     const open=player.calls.filter(m=>m.type!=='ankan');
     if(open.length<2)return false;
@@ -1468,17 +1764,86 @@ const Game = (() => {
     const suits=new Set(tiles.filter(t=>t<27).map(t=>Math.floor(t/9)));
     return visibleDora>=3||dragonSets>=2||(open.length>=3&&suits.size<=1);
   }
+  const playstyles=Object.fromEntries(ROSTER.map(c=>[c.id,c.playstyle]));
+  function cpuThreats(s,i){
+    if(s.difficulty==='casual')return [];
+    const checkMelds=s.difficulty==='expert'||lastRound(s);
+    return s.players.filter((other,j)=>j!==i && (other.riichi || s.pending?.seat===j&&s.pending.declare ||
+      checkMelds&&expensiveMelds(s,other)));
+  }
+  function liveWaitCount(hand,calls,seen){
+    return Rules.waits(hand,calls).reduce((total,t)=>total+4-seen[t],0);
+  }
+  function wouldAbortOnKan(s,i){
+    return s.kans.length===3&&s.kans.some(seat=>seat!==i);
+  }
+  function chooseKan(s,i,options){
+    const kans=options.filter(op=>op.type==='ankan'||op.type==='kakan');
+    if(!kans.length||wouldAbortOnKan(s,i))return;
+    const p=s.players[i],seen=visible(s,i),threatened=cpuThreats(s,i).length>0;
+    const before=options.filter(a=>a.type==='discard').map(a=>minus(p.hand,[a.tile]));
+    const nearest=Math.min(...before.map(h=>Rules.shanten(h,p.calls)));
+    const locked=lastRound(s)&&rankOrder(s)[0]===i;
+    const prefersKan=p.character==='saki';
+    if(threatened&&(nearest>0||locked))return;
+    if(!prefersKan&&s.difficulty==='expert'&&nearest>1&&s.wall.length<20)return;
+
+    const currentOuts=nearest===0?Math.max(...before.map(h=>liveWaitCount(h,p.calls,seen))):0;
+    for(const op of kans){
+      if(threatened&&(op.type==='kakan'||!prefersKan))continue;
+      const t=op.tile, quad={type:op.type,tiles:[t,t,t,t]};
+      const concealed=op.type==='ankan';
+      const hand=minus(p.hand,concealed?quad.tiles:[t]);
+      const calls=concealed?p.calls.concat(quad):p.calls.map(m=>m.type==='pon'&&m.tiles[0]===t?quad:m);
+      // Compare the guaranteed shape before drawing an unknown supplement.
+      if(Rules.shanten(hand,calls)>nearest)continue;
+      if(currentOuts>0){
+        const remaining=liveWaitCount(hand,calls,seen);
+        if(!remaining||remaining+(prefersKan?1:0)<currentOuts)continue;
+      }
+      return op;
+    }
+  }
+  function waitValue(s,i,tile,rest,seen){
+    const p=s.players[i],waits=Rules.waits(rest,p.calls);
+    const furiten=waits.includes(tile)||p.river.some(d=>waits.includes(d.tile));
+    const ctx={seat:seatWind(s,i),round:0,dora:s.dora,
+      riichi:closed(p)&&p.score>=1000&&s.wall.length>=4};
+    let live=0,ronOuts=0,points=0;
+    for(const wait of waits){
+      const copies=4-seen[wait];
+      if(!copies)continue;
+      const hand=rest.concat(wait);
+      const ron=!furiten&&Rules.score(hand,p.calls,wait,ctx);
+      const score=ron||Rules.score(hand,p.calls,wait,{...ctx,tsumo:true});
+      if(!score)continue;
+      live+=copies;
+      if(ron)ronOuts+=copies;
+      points+=copies*score.base;
+    }
+    if(!live)return -50;
+    const valuesPoints=['koromo','kana','sera','touka'].includes(p.character);
+    const weight=valuesPoints?2:s.difficulty==='expert'?1:0;
+    const narrow=p.character==='hisa'&&waits.length===1&&terminal(waits[0])&&ronOuts>=2;
+    return live+ronOuts+(ronOuts?0:-6)+weight*Math.min(6,points/live/500)+(narrow?1:0);
+  }
+  function hasDrawTarget(id,hand,seen){
+    const c=count(hand);
+    if(id==='kaori')return c.some((n,t)=>n===2&&terminal(t)&&seen[t]<4);
+    if(id==='sumiyo')return c.some((n,t)=>n===1&&t>=27&&seen[t]<4);
+    if(id==='kinue')return c.some((_,t)=>fillsGap(t,c)&&seen[t]<4);
+    return false;
+  }
   function chooseDiscard(s,i,a){
     const p=s.players[i],base=a.filter(x=>x.type==='discard');
     if(p.riichi||base.length===1)return base[0].tile;
-    if(p.hint&&base.some(op=>op.tile===p.hint.tile))return p.hint.tile;
-    const final=lastRound(s);
-    const threats=s.players.filter((other,j)=>j!==i&&(other.riichi||final&&expensiveMelds(s,other)));
-    const protectLead=threats.length>0&&final&&rankOrder(s)[0]===i;
-    const seen=visible(s,i);
-    // The unrestricted attack uses the same visible-tile calculation as the efficiency hint.
-    if(!threats.length&&!p.forbid.length)return Rules.hint(p.hand,p.calls,seen).tile;
-
+    const threats=cpuThreats(s,i),expert=s.difficulty==='expert',casual=s.difficulty==='casual';
+    const order=rankOrder(s),final=lastRound(s);
+    const protectLead=final&&order[0]===i;
+    const chasing=expert&&final&&order[3]===i&&s.players[order[2]].score>p.score;
+    const seen=visible(s,i),style=playstyles[p.character];
+    const advice=p.hint?.tile??p.passiveHint?.tile;
+    const bonuses=s.dora.map(Rules.nextDora);
     const candidates=base.map(({tile})=>{
       const rest=minus(p.hand,[tile]),distance=Rules.shanten(rest,p.calls);
       return {tile,rest,distance};
@@ -1487,17 +1852,32 @@ const Game = (() => {
     let best=-Infinity,bestShape=-Infinity,choice=base[0].tile;
     for(const {tile,rest,distance} of candidates){
       if(!threats.length&&distance>closest)continue;
-      let outs=0;
-      for(let draw=0;draw<34;draw++){
-        if(seen[draw]<4&&Rules.shanten(rest.concat(draw),p.calls)<distance)outs+=4-seen[draw];
+      // In a quiet hand, prefer speed. At tenpai compare live, legal outs.
+      let value=-100*distance;
+      if(distance===0)value+=waitValue(s,i,tile,rest,seen);
+      else if(!casual||p.character==='nodoka'){
+        for(let draw=0;draw<34;draw++){
+          if(seen[draw]<4&&Rules.shanten(rest.concat(draw),p.calls)<distance)value+=(4-seen[draw])/2;
+        }
       }
-      // Four more unseen improving tiles contribute one point against the defensive bonuses.
-      let value=-100*distance+outs/4;
-      if(threats.length&&(distance>0||protectLead)){
-        const safety=protectLead?140:distance>=2?115:18;
-        for(const opponent of threats)if(opponent.river.some(d=>d.tile===tile))value+=safety;
-        if(tile>=27)value+=2*seen[tile];
+      if(threats.length){
+        let safety=distance>=2?115:20;
+        if(protectLead)safety=155;
+        else if(chasing)safety=8;
+        else if(distance===0)safety=4;
+        if(style==='防守控场')safety*=1.25;
+        if(expert&&s.wall.length<=12&&!chasing&&distance>0)safety+=25;
+        const safeAgainst=threats.filter(o=>o.river.some(d=>d.tile===tile)).length;
+        value+=safety*safeAgainst/threats.length;
+        if(tile>=27)value+=seen[tile];
+        if(expert&&safeAgainst<threats.length&&tile<27&&tile%9>=3&&tile%9<=5)value-=2;
       }
+      // A skill can break close decisions; a defensive tip alone cannot dismantle a ready hand.
+      if(tile===advice)value+=p.character==='yumi'&&threats.length?35:2;
+      if(p.armed&&hasDrawTarget(p.character,rest,seen))value+=2;
+      if(bonuses.includes(tile))value-=p.character==='kuro'?5:expert?2:0;
+      if(p.character==='saki'&&rest.filter(t=>t===tile).length===2)value-=4;
+      if(p.character==='hisa'&&distance===0&&p.narrowTile===tile)value+=2;
       const valueHonor=tile>=31||tile===27||tile===27+seatWind(s,i);
       const shape=handShape(rest)-(valueHonor&&rest.includes(tile)?3:0);
       if(value>best||value===best&&shape>bestShape){
@@ -1507,15 +1887,21 @@ const Game = (() => {
     return choice;
   }
   function shouldRiichi(s,i,discardTile){
-    if(!lastRound(s))return true;
     const p=s.players[i],hand=minus(p.hand,[discardTile]);
     const waits=Rules.waits(hand,p.calls),seen=visible(s,i);
     const permanentFuriten=waits.includes(discardTile)||p.river.some(d=>waits.includes(d.tile));
+    const live=waits.reduce((total,t)=>total+4-seen[t],0);
+    if(!live||permanentFuriten)return false;
+    if(s.difficulty==='casual')return true;
+    if(!lastRound(s)){
+      if(s.difficulty==='expert'&&live<=2&&cpuThreats(s,i).length)return false;
+      return true;
+    }
     const scores=s.players.map(player=>player.score),place=rankOrder(s,scores).indexOf(i);
     const afterDeposit=scores.slice();afterDeposit[i]-=1000;
     const risksPlace=rankOrder(s,afterDeposit).indexOf(i)>place;
     const context={seat:seatWind(s,i),round:0,dora:s.dora};
-    let live=0,damaRonOuts=0,betterOutcomes=0,outcomes=0,damaCanClimb=false;
+    let damaRonOuts=0,betterOutcomes=0,outcomes=0,damaCanClimb=false;
     // Each possible payment is projected from public scores. A successful declarer
     // recovers their own stick, so the net winning delta uses the existing pot.
     function placeAfterWin(base,tsumo,from){
@@ -1525,10 +1911,8 @@ const Game = (() => {
     for(const tile of waits){
       const copies=4-seen[tile];
       if(copies<=0)continue;
-      live+=copies;
       const complete=hand.concat(tile);
       for(const tsumo of [false,true]){
-        if(!tsumo&&permanentFuriten)continue;
         const dama=Rules.score(complete,p.calls,tile,{...context,tsumo});
         if(!tsumo&&dama)damaRonOuts+=copies;
         const declared=Rules.score(complete,p.calls,tile,{...context,tsumo,riichi:true});
@@ -1542,34 +1926,60 @@ const Game = (() => {
         }
       }
     }
-    if(!live)return false;
-    if(!permanentFuriten && !damaRonOuts)return true;
+    if(!damaRonOuts)return true;
     // A placement lost to the deposit needs more than a single unlikely payer/wait.
     if(betterOutcomes && (!risksPlace||betterOutcomes*4>=outcomes))return true;
-    if(!permanentFuriten && damaRonOuts*2<live && !risksPlace)return true;
+    if(damaRonOuts*2<live && !risksPlace)return true;
     // Fourth with no ordinary route up can still gain from ippatsu or unknown ura.
-    return place===3&&!damaCanClimb&&!permanentFuriten;
+    return place===3&&!damaCanClimb;
   }
-  function step(s){
+  function timeForSkill(s,i,kan){
+    const p=s.players[i],id=p.character,turn=p.river.length;
+    if(id==='saki')return !!kan||!wouldAbortOnKan(s,i)&&count(p.hand).some((n,t)=>n===3&&visible(s,i)[t]<4);
+    if(id==='sae'||id==='shizuno'||id==='awai')return true;
+    const danger=cpuThreats(s,i).length>0;
+    if(id==='mako'||id==='sumire'||id==='tomoe')return danger||turn>=7;
+    if(id==='yuuki'||id==='izumi')return turn>=1||Rules.shanten(p.hand,p.calls)<=1;
+    if(id==='kuro'&&!s.dora.some(t=>visible(s,i)[Rules.nextDora(t)]<4))return false;
+    if(id==='kaori')return Rules.shanten(p.hand,p.calls)===0||hasDrawTarget(id,p.hand,visible(s,i));
+    if(id==='kinue'&&!hasDrawTarget(id,p.hand,visible(s,i)))return false;
+    if(danger||turn>=4||Rules.shanten(p.hand,p.calls)<=1)return true;
+    if(['jun','teru','mihoko','momoko','ryuuka','touka','nodoka','kana'].includes(id))return false;
+    return turn>=2||['kinue','yuuko','toki','komaki'].includes(id);
+  }
+  function shouldBury(s,i){
+    // Jun only sees the revealed tile and public information about the next seat.
+    const top=s.wall.at(-1),next=nextSeat(i),other=s.players[next];
+    if(s.dora.some(t=>Rules.nextDora(t)===top))return true;
+    if(other.riichi)return !other.river.some(d=>d.tile===top);
+    if(top>=27)return top>=31||top===27||top===27+seatWind(s,next);
+    return !terminal(top)||other.calls.some(c=>Math.floor(c.tiles[0]/9)===Math.floor(top/9));
+  }
+  function step(s,auto=false){
     if(s.phase==='draw'){draw(s,s.turn);return true}
     if(s.phase==='react'){
-      if(reactionOptions(s,0).length)return false;
-      resolve(s,null);return true;
+      const options=reactionOptions(s,0);
+      if(options.length&&!auto)return false;
+      resolve(s,auto?chooseReact(s,0,options):null);return true;
     }
-    if(s.phase!=='discard'||s.turn===0)return false;
+    if(s.phase!=='discard'||(s.turn===0&&!auto))return false;
     const i=s.turn,p=s.players[i],a=normalOptions(s,i);
-    let op=a.find(x=>x.type==='tsumo')||a.find(x=>x.type==='kyuushu'&&Rules.shanten(p.hand,p.calls)>=3);
-    const delay=['nodoka','teru','mihoko','jun','touka','momoko','ryuuka'].includes(p.character);
-    if(!op&&a.some(x=>x.type==='skill')&&(!delay||p.river.length>=4||s.players.some(o=>o.riichi)))activate(s,i);
-    if(!op)op=a.find(x=>x.type==='ankan'||x.type==='kakan');
-    if(!op){
-      const tile=chooseDiscard(s,i,a);
-      const declaration=a.find(x=>x.type==='riichi'&&x.tile===tile);
-      op=declaration&&shouldRiichi(s,i,tile)?declaration:a.find(x=>x.type==='discard'&&x.tile===tile);
+    if(p.junChoice){resolveJun(s,i,shouldBury(s,i));return true}
+    const win=a.find(x=>x.type==='tsumo')||a.find(x=>x.type==='kyuushu'&&Rules.shanten(p.hand,p.calls)>=3);
+    if(win){execute(s,i,win);return true}
+    const kan=chooseKan(s,i,a);
+    if(a.some(x=>x.type==='skill')&&timeForSkill(s,i,kan)){
+      activate(s,i);
+      if(p.junChoice)resolveJun(s,i,shouldBury(s,i));
     }
+    if(kan){execute(s,i,kan);return true}
+    const tile=chooseDiscard(s,i,a);
+    const declaration=a.find(x=>x.type==='riichi'&&x.tile===tile);
+    const op=declaration&&shouldRiichi(s,i,tile)?declaration:a.find(x=>x.type==='discard'&&x.tile===tile);
     execute(s,i,op);return true;
   }
-  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown,restoreWinScoring};
+  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown,restoreWinScoring,
+    stageName,school,optionsFor};
 })();
 
 /* Animate the actual river tile. A redraw reattaches the hand at its elapsed time. */
@@ -1648,6 +2058,14 @@ const TableFX = (() => {
     shizuno:'seal',komaki:'seal',kasumi:'seal',
     aislinn:'whiteboard',sae:'monocle',toyone:'stars'};
   const wins = new Set(['ron','tsumo','nagashi']);
+  function winTier(result){
+    const base=result?.scoring?.base||0;
+    if(base>=8000)return 5;
+    if(base>=6000)return 4;
+    if(base>=4000)return 3;
+    if(base>=3000)return 2;
+    return base>=2000?1:0;
+  }
   const inbox = [];
   let active = null, timeout = 0;
   const announce = document.createElement('div');
@@ -1659,7 +2077,7 @@ const TableFX = (() => {
   function snapshot(state,sourceTile){
     const source=sourceTile && app.motionEnabled ? sourceTile.getBoundingClientRect() : null;
     return {originX:source?source.left+source.width/2:null,result:!!state.result,players:state.players.map(p=>({
-      discards:p.river.length,used:!!p.skillUsed,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
+      discards:p.river.length,draws:p.drawCount,used:!!p.skillUsed,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
     }))};
   }
 
@@ -1667,7 +2085,7 @@ const TableFX = (() => {
     const result=state.result;
     if(before.result)return [];
     if(result && wins.has(result.type))
-      return [{kind:result.type,seat:result.winner,human:(result.winners||[result.winner]).includes(0)}];
+      return [{kind:result.type,seat:result.winner,tier:winTier(result),human:(result.winners||[result.winner]).includes(0)}];
     const events=[];
     state.players.forEach((p,seat)=>{
       const prev=before.players[seat];
@@ -1783,7 +2201,11 @@ const TableFX = (() => {
     node.dataset.family=family;
     if(victory){
       // The current result heading already contains the name, type and winning tile.
-      if(motion)node.appendChild(particles('victory'));
+      node.dataset.tier=String(cue.tier);
+      if(motion){
+        node.appendChild(particles('victory'));
+        if(cue.tier>=3)node.appendChild(particles('victory fx-echo'));
+      }
     }else if(motion && skill){
       const ribbon=element('div','fx-ribbon');
       const copy=element('div','fx-title');
@@ -1803,18 +2225,29 @@ const TableFX = (() => {
     active={node,victory,cue,impact:motion?impact(kind,victory):null};
     document.body.appendChild(node);
     layOut();
-    timeout=setTimeout(showNext,victory?1020:skill?1280:770);
+    timeout=setTimeout(showNext,victory?1020+cue.tier*80:skill?1280:770);
   }
 
   function present(before,state,speed){
     if(!document.hidden)DiscardFX.present(before,state,speed);
+    const p=state.players[0];
+    if(!document.hidden&&app.motionEnabled&&p.drawn!=null&&p.drawCount!==before.players[0].draws){
+      const tile=document.querySelector('#game .m-handtile.m-drawn');
+      tile?.animate?.([
+        {transform:'translateY(-5px)',filter:'brightness(1.25)'},
+        {transform:'translateY(0)',filter:'brightness(1)'}
+      ],{duration:300,easing:'ease-out'});
+    }
     const events=changes(before,state);
     if(!events.length || document.hidden)return;
     const spoken=[];
     for(const event of events){
       const character=CHARS.find(c=>c.id===state.players[event.seat].character)||CHARS[0];
       const {kind}=event;
-      if(wins.has(kind))reset();
+      if(wins.has(kind)){
+        reset();
+        if(event.human)app.sound('win',event.tier);
+      }
       if(event.human??(event.seat===0))app.feedback(kind==='nagashi'?'win':
         ['ankan','minkan','kakan'].includes(kind)?'kan':kind);
       // An accepted fourth riichi can end the hand immediately in an abortive draw.
@@ -1840,20 +2273,513 @@ const TableFX = (() => {
       showNext();
     }
   }).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
-  return {snapshot,present,reset,refresh};
+  return {snapshot,present,reset,refresh,winTier};
+})();
+
+// Personal records contain only the local player's choices and public table information.
+const Records = (() => {
+  const keys = {
+    records: 'saki.after.school.records.v2',
+    game: 'saki.after.school.match.v1',
+    preferences: 'saki.after.school.preferences.v1',
+    table: 'saki.after.school.table.v2'
+  };
+  const tabs = {stats:'个人战绩', yaku:'役种图鉴', review:'牌谱复盘', backup:'存档管理'};
+  const modes = {single:'一局战', east:'东风战', team:'团体战'};
+  const seatNames = ['自己','下家','对家','上家'];
+  const recentLimit = 30;
+  const groups = [
+    ['常见役', ['立直','门前清自摸和','断幺九','平和','一发','一杯口','役牌·白','役牌·发','役牌·中','自风牌','场风牌']],
+    ['特殊时机', ['两立直','岭上开花','抢杠','海底摸月','河底捞鱼','流局满贯']],
+    ['组合役', ['七对子','对对和','三暗刻','三杠子','三色同顺','三色同刻','一气通贯','混全带幺九','纯全带幺九','混老头','小三元','二杯口','混一色','清一色']],
+    ['役满', ['国士无双','四暗刻','大三元','小四喜','字一色','绿一色','清老头','九莲宝灯','四杠子','天和','地和','累计役满']],
+    ['双倍役满', ['国士无双十三面','四暗刻单骑','纯正九莲宝灯','大四喜']]
+  ];
+  const allYaku = groups.flatMap(([,names])=>names);
+  const escape = text => String(text ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const points = value => value.toLocaleString('en-US');
+  const signed = value => (value>0?'+':'')+points(value);
+  const rate = (value,total) => total ? (100*value/total).toFixed(1)+'%' : '—';
+  const role = id => ROSTER.find(c=>c.id===id);
+  const roleName = id => role(id)?.name || '雀士';
+  const tileName = n => n<27 ? (n%9+1)+['万','筒','索'][Math.floor(n/9)] : '东南西北白发中'[n-27];
+  const tile = n => '<span class="rec-tile" role="img" aria-label="'+tileName(n)+'" title="'+tileName(n)+'">'+tileSVG(n)+'</span>';
+  const dateLabel = time => new Date(time).toLocaleDateString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit'});
+  const $ = id => document.getElementById(id);
+  function blank() {
+    return {
+      hands:0, wins:0, dealtIn:0, riichi:0, called:0, activated:0, applied:0, points:0, best:0,
+      matches:0, ranks:[0,0,0,0], streak:0, longest:0, teamFirst:0, topYakuman:0,
+      roles:{}, collection:{}, recent:[]
+    };
+  }
+
+  let temporary, storageError = false, lastId, lastUnlocks=[];
+  function read(key) {
+    try { return JSON.parse(localStorage.getItem(keys[key])); }
+    catch { return null; }
+  }
+  function load() {
+    if(temporary)return temporary;
+    const data=read('records');
+    return validRecords(data) ? data : blank();
+  }
+  function persist(data) {
+    try {
+      localStorage.setItem(keys.records, JSON.stringify(data));
+      temporary=null;
+      storageError=false;
+    } catch {
+      temporary=data;
+      storageError=true;
+    }
+  }
+  function trophy(s, at) {
+    const player=s.players[0], result=s.result;
+    const hand=player.hand.slice();
+    if(result.type==='tsumo')hand.splice(hand.lastIndexOf(result.tile),1);
+    const gross=Game.paymentBreakdown(s,result)?.payments.filter(row=>row.to===0).reduce((sum,row)=>sum+row.hand,0);
+    return {
+      at, role:player.character, points:gross ?? result.delta[0], type:result.type,
+      hand:result.type==='nagashi'?player.river.map(discard=>discard.tile):hand,
+      melds:player.calls.map(call=>call.tiles.slice()), tile:result.tile,
+      yaku:result.scoring.yaku.map(([name])=>name), limit:result.scoring.limit
+    };
+  }
+  function addWin(data,s,at) {
+    const win=trophy(s,at);
+    data.wins++;
+    data.points+=win.points;
+    data.best=Math.max(data.best,win.points);
+    if(/^(?:\d+倍)?役满$/.test(win.limit))data.topYakuman=Math.max(data.topYakuman,s.result.scoring.base/8000);
+    const unlocked=[];
+    const names=win.limit==='累计役满' ? win.yaku.concat(win.limit) : win.yaku;
+    for(const name of new Set(names)){
+      if(!allYaku.includes(name))continue;
+      if(!data.collection[name]){
+        data.collection[name]={count:0,first:win};
+        unlocked.push(name);
+      }
+      data.collection[name].count++;
+    }
+    return unlocked;
+  }
+  function resultId(s) {
+    // A match ID is independent of the seed, so replaying a deal counts as a new attempt.
+    const match=s.matchId || 'old-'+[s.mode,s.dora,s.players[0].hand,s.players.map(p=>p.score),s.players.map(p=>p.river.map(d=>d.tile))].join('.');
+    return [match,s.roundIndex,s.honba].join('/');
+  }
+  function unlocked(s) {
+    return s?.result && resultId(s)===lastId ? lastUnlocks.filter(name=>allYaku.includes(name)) : [];
+  }
+  function capture(s) {
+    if(!s?.result || !['result','over'].includes(s.phase))return;
+    const me=s.players[0], r=s.result, id=resultId(s);
+    if(id===lastId)return;
+    lastId=id;
+    const data=load();
+    const previous=data.recent.find(row=>row.id===id);
+    if(previous){lastUnlocks=previous.unlocked;return;}
+
+    const at=Date.now(), won=(r.winners || [r.winner]).includes(0);
+    const stats=data.roles[me.character] ||= {hands:0,wins:0,activated:0,applied:0};
+    data.hands++;
+    stats.hands++;
+    if(won)stats.wins++;
+    if(r.type==='ron' && r.from===0)data.dealtIn++;
+    if(me.riichi)data.riichi++;
+    if(me.calls.some(call=>call.type!=='ankan'))data.called++;
+    if(me.skillUsed){
+      data.activated++;
+      stats.activated++;
+      if(me.skillStatus==='applied'){data.applied++;stats.applied++;}
+    }
+    lastUnlocks=won ? addWin(data,s,at) : [];
+    if(r.final){
+      const place=Game.rankOrder(s).indexOf(0);
+      data.matches++;
+      data.ranks[place]++;
+      data.streak=place===0 ? data.streak+1 : 0;
+      data.longest=Math.max(data.longest,data.streak);
+      if(s.mode==='team' && place===0)data.teamFirst++;
+    }
+    const characters=s.players.map(player=>player.character);
+    const net=s.handStartScores ? me.score-s.handStartScores[0] : r.delta[0]-(me.riichi?1000:0);
+    const row={
+      id, at, net, characters, title:r.title, detail:r.detail, unlocked:lastUnlocks,
+      stage:Game.stageName(s)+' · '+s.honba+' 本场', mode:s.mode,
+      frames:s.reviewFrames || [], log:s.log.slice(), options:s.seed ? Game.optionsFor(s) : null,
+      scores:s.players.map(player=>player.score), yaku:r.scoring?.yaku.map(([name])=>name) || []
+    };
+    data.recent.unshift(JSON.parse(JSON.stringify(row)));
+    data.recent.length=Math.min(data.recent.length,recentLimit);
+    persist(data);
+  }
+
+  const note = text => '<p class="rec-note">'+text+'</p>';
+  const metric = (label,value) => '<div><dt>'+label+'</dt><dd>'+value+'</dd></div>';
+  function statsPage(data) {
+    const mean=data.ranks.reduce((sum,n,i)=>sum+n*(i+1),0);
+    const roles=Object.entries(data.roles).sort((a,b)=>b[1].hands-a[1].hands || b[1].wins-a[1].wins);
+    const achievements=[
+      ['初次和牌',data.wins>0],['单局八千点',data.best>=8000],['三连冠',data.longest>=3],
+      ['役满达成',data.topYakuman>=1],['复合或双倍',data.topYakuman>=2],['校际冠军',data.teamFirst>0]
+    ];
+    const headline='<dl class="rec-metrics rec-head">'+metric('完赛场次',points(data.matches))+
+      metric('平均顺位',data.matches?(mean/data.matches).toFixed(2):'—')+
+      metric('一位率',rate(data.ranks[0],data.matches))+metric('最长连冠',points(data.longest))+'</dl>';
+    const ranks=data.ranks.map((count,i)=>'<div><span>'+['一位','二位','三位','四位'][i]+'</span><b>'+count+'</b></div>').join('');
+    const distribution='<div class="rec-rank-line">'+data.ranks.map(n=>'<i style="width:'+100*n/(data.matches||1)+'%"></i>').join('')+'</div>';
+    const basics='<h3>累计 '+points(data.hands)+' 小局</h3><dl class="rec-metrics">'+
+      metric('和牌率',rate(data.wins,data.hands))+metric('放铳率',rate(data.dealtIn,data.hands))+
+      metric('立直率',rate(data.riichi,data.hands))+metric('副露率',rate(data.called,data.hands))+
+      metric('平均和牌点',data.wins?points(Math.round(data.points/data.wins)):'—')+
+      metric('最高和牌点',data.wins?points(data.best):'—')+metric('主动发动',points(data.activated))+
+      metric('技能生效',points(data.applied))+'</dl>';
+    const rows=roles.map(([id,r])=>'<tr><th scope="row">'+roleName(id)+'</th><td>'+r.hands+'</td><td>'+rate(r.wins,r.hands)+
+      '</td><td>'+r.applied+' / '+r.activated+'</td></tr>').join('');
+    const history=rows ? '<h3>我的雀士</h3><table><thead><tr><th>雀士</th><th>小局</th><th>和牌率</th><th>生效 / 发动</th></tr></thead><tbody>'+rows+'</tbody></table>' : '';
+    return headline+distribution+'<div class="rec-ranks">'+ranks+'</div>'+basics+
+      note('每小局结算后计入战绩，完赛时记录顺位。和牌点按牌型得点计算，本场与供托另计。')+
+      '<h3>成就</h3><div class="rec-achievements">'+achievements.map(([title,earned])=>
+        '<span class="'+(earned?'is-earned':'')+'">'+(earned?'✓ ':'')+title+'</span>').join('')+'</div>'+history;
+  }
+
+  function firstWin(name,entry) {
+    const win=entry.first;
+    const title=win.type==='nagashi'?'流局满贯':win.type==='tsumo'?'自摸':'荣和';
+    const melds=win.melds.map(group=>'<span class="rec-meld">'+group.map(tile).join('')+'</span>').join('');
+    const hand=win.hand.map(tile).join('')+melds+(win.tile==null?'':'<span class="rec-winning">'+tile(win.tile)+'</span>');
+    return '<section class="rec-box"><h3>'+name+' · 达成 '+entry.count+' 次</h3>'+
+      note('首次达成　'+dateLabel(win.at)+' · '+roleName(win.role)+' · '+title+' '+points(win.points)+' 点')+
+      '<div class="rec-tiles">'+hand+'</div>'+note(escape(win.yaku.join(' · ')))+'</section>';
+  }
+  function yakuPage(data, selected) {
+    const found=Object.keys(data.collection);
+    const current=selected || found.at(-1);
+    const total=allYaku.length;
+    const badge=data.topYakuman?'最高 '+data.topYakuman+' 倍役满':'役满未达成';
+    return '<div class="rec-flex"><strong>已收集 '+found.length+' / '+total+'</strong><span>'+badge+'</span></div>'+
+      '<div class="rec-progress"><i style="width:'+100*found.length/total+'%"></i></div>'+
+      '<div id="rec-proof" aria-live="polite">'+(current ? firstWin(current,data.collection[current]) : note('和牌后点亮对应役种，点选已达成的役种可查看首次和牌的牌型。'))+'</div>'+
+      groups.map(([label,names])=>'<h3>'+label+'</h3><div class="rec-grid">'+names.map(name=>{
+        const entry=data.collection[name];
+        return '<button type="button" data-yaku="'+name+'" '+(entry?'aria-pressed="'+(name===current)+'"':'disabled')+'>'+
+          name+'<small>'+(entry?'× '+entry.count:'未达成')+'</small></button>';
+      }).join('')+'</div>').join('');
+  }
+
+  // Reconstruct the visible tile counts before the decision. Called discards
+  // belong to the meld already and must only be deducted once.
+  function analysis(frame, index) {
+    const hand=frame.hand.slice();
+    const [discard]=hand.splice(index,1);
+    const seen=Array(34).fill(0);
+    for(const t of frame.hand.concat(frame.dora))seen[t]++;
+    for(const river of frame.rivers)for(const d of river)if(!d.called)seen[d.tile]++;
+    for(const calls of frame.melds)for(const call of calls)for(const t of call.tiles)seen[t]++;
+    const calls=frame.melds[0];
+    const distance=Rules.shanten(hand,calls), useful=[];
+    let outs=0;
+    for(let t=0;t<34;t++){
+      if(seen[t]>=4 || Rules.shanten(hand.concat(t),calls)>=distance)continue;
+      const count=4-seen[t];
+      useful.push(tileName(t)+'×'+count);
+      outs+=count;
+    }
+    const safe=seatNames.filter((_,seat)=>seat && frame.rivers[seat].some(d=>d.tile===discard));
+    const waits=distance===0 ? Rules.waits(hand,calls) : [];
+    const furiten=waits.includes(discard) || frame.rivers[0].some(d=>waits.includes(d.tile));
+    const status=distance===0?'听牌'+(furiten?' · 舍牌振听':''):distance+' 向听';
+    return '<div class="rec-line"><b>打'+tileName(discard)+'</b><span>'+status+'</span><span>'+outs+' 枚未见进张</span>'+
+      '<span>'+(safe.length?safe.join('、')+'现物':'未见同牌舍出')+'</span></div>'+note(useful.join('　') || '当前没有未见进张。');
+  }
+  function decision(frame,index) {
+    const locked=frame.locked || frame.riichi[0];
+    const hand=frame.hand.map((t,j)=>{
+      const disabled=locked ? j!==frame.index : frame.forbid.includes(t);
+      return '<button type="button" data-recut="'+j+'" aria-pressed="'+(index===j)+'" aria-label="打'+tileName(t)+'" '+
+        (disabled?'disabled':'')+' class="'+(j===frame.index?'was-cut':'')+'">'+tile(t)+'</button>';
+    }).join('');
+    return '<div class="rec-choices">'+hand+'</div>'+
+      note(locked?'当时已立直，只能摸切。':'下划线标出原舍牌，点选手牌比较另一种打法。')+
+      '<div class="rec-box"><h4>原舍牌</h4>'+analysis(frame,frame.index)+
+      (frame.index===index?'':'<h4>试打</h4>'+analysis(frame,index))+'</div>'+
+      note('未见进张按当时手牌与明牌计算，包含可能在对手手中的牌。')+
+      '<div class="rec-dora">宝牌指示 '+frame.dora.map(tile).join('')+'</div>'+
+      '<div class="rec-rivers">'+frame.rivers.map((river,seat)=>{
+        const melds=frame.melds[seat].map(call=>'<div class="rec-meld">'+call.tiles.map(tile).join('')+'</div>').join('');
+        return '<section><h4>'+seatNames[seat]+(frame.riichi[seat]?' · 立直':'')+'</h4><div class="rec-tiles">'+
+          (river.map(d=>'<span class="'+(d.called?'is-called':'')+(d.riichi?' is-riichi':'')+'">'+tile(d.tile)+'</span>').join('') || '暂无舍牌')+
+          '</div>'+melds+'</section>';
+      }).join('')+'</div>';
+  }
+  function selectedRound(row,frameIndex=0) {
+    const options=row.options;
+    const frames=row.frames;
+    const scoreRows=row.characters.map((id,j)=>'<span>'+roleName(id)+' <b>'+points(row.scores[j])+'</b></span>').join('');
+    const history='<details class="rec-log"><summary>本局记录</summary><ol>'+row.log.map(line=>'<li>'+escape(line)+'</li>').join('')+'</ol></details>';
+    const play=options?'<div class="rec-flex"><span>牌山种子　'+escape(options.seed)+'</span><button type="button" data-restart>同种子重赛</button></div>'+
+      note('沿用本场的阵容、技能与难度，从第一局重新发牌。出牌与鸣牌会影响后续摸牌。'):'';
+    const choices=frames.map((frame,j)=>'<button type="button" aria-pressed="'+(j===frameIndex)+'" data-frame="'+j+'">第 '+frame.turn+' 巡 · '+
+      (frame.kind==='dealIn'?'放铳':frame.kind==='riichi'?'立直':'舍牌')+'</button>').join('');
+    const review=frames.length ? '<div class="rec-frames">'+choices+'</div><div id="rec-decision">'+decision(frames[frameIndex],frames[frameIndex].index)+'</div>' :
+      note('本局没有可回看的关键舍牌。');
+    return '<div class="rec-result"><strong>'+escape(row.title)+'</strong><b class="'+(row.net>=0?'rec-positive':'rec-negative')+'">'+signed(row.net)+'</b></div>'+
+      note(escape([row.detail,...row.yaku].join(' · ')))+'<div class="rec-scores">'+scoreRows+'</div>'+
+      (row.unlocked.length?'<p class="rec-unlocked">首次达成　'+escape(row.unlocked.join(' · '))+'</p>':'')+
+      review+history+play;
+  }
+  function reviewPage(data) {
+    if(!data.recent.length)return note('完成第一小局后，可在这里回看立直、放铳时的手牌和四家牌河。');
+    const items=data.recent.map((row,index)=>'<option value="'+index+'">'+dateLabel(row.at)+'　'+modes[row.mode]+' · '+escape(row.stage)+'　'+escape(row.title)+' '+signed(row.net)+'</option>').join('');
+    return '<label class="rec-picker">最近 '+data.recent.length+' 小局<select id="rec-list">'+items+'</select></label>'+
+      '<div id="rec-round">'+selectedRound(data.recent[0])+'</div>';
+  }
+
+  const object = value => value!==null && typeof value==='object' && !Array.isArray(value);
+  const int = n => Number.isSafeInteger(n);
+  const natural = n => int(n) && n>=0;
+  const seat = n => natural(n) && n<4;
+  const validTile = n => natural(n) && n<34;
+  const array = (list,check,max) => Array.isArray(list) && list.length<=max && list.every(check);
+  const tiles = list => array(list,validTile,136);
+  const four = (list,check) => array(list,check,4) && list.length===4;
+  const lineup = list => four(list,role) && new Set(list).size===4;
+  const optionalBool = value => value==null || typeof value==='boolean';
+  const river = list => array(list,d=>object(d) && validTile(d.tile) && optionalBool(d.called) && optionalBool(d.riichi),90);
+  const melds = list => array(list,m=>object(m) && ['ankan','minkan','kakan','chi','pon'].includes(m.type) &&
+    tiles(m.tiles) && m.tiles.length===(['chi','pon'].includes(m.type)?3:4),4);
+  function validFrame(f) {
+    return object(f) && ['dealIn','discard','riichi'].includes(f.kind) && natural(f.turn) &&
+      four(f.rivers,river) && four(f.melds,melds) && four(f.riichi,v=>typeof v==='boolean') && optionalBool(f.locked) &&
+      array(f.dora,validTile,5) && f.dora.length>0 &&
+      tiles(f.hand) && f.hand.length+3*f.melds[0].length===14 && tiles(f.forbid) &&
+      natural(f.index) && validTile(f.tile) && f.hand[f.index]===f.tile;
+  }
+  function validOptions(o) {
+    if(!object(o))return false;
+    if(o.teams!=null || o.mode==='team'){
+      const validTeam=team=>array(team,role,5) && new Set(team).size===5 && new Set(team.map(id=>role(id).school)).size===1;
+      if(!four(o.teams,validTeam) || new Set(o.teams.map(ids=>role(ids[0]).school)).size!==4)return false;
+    }
+    return (o.lineup==null || lineup(o.lineup)) && (o.characters==null || lineup(o.characters)) &&
+      [o.randomStart,o.sfx,o.skills,o.motion,o.haptics].every(optionalBool) &&
+      (o.mode==null || typeof o.mode==='string' && Object.hasOwn(modes,o.mode)) &&
+      (o.seed==null || typeof o.seed==='string' && o.seed.length<=64) &&
+      (o.skillMode==null || ['standard','classic','super'].includes(o.skillMode)) &&
+      (o.difficulty==null || ['casual','advanced','expert'].includes(o.difficulty));
+  }
+  function validResult(r) {
+    if(!object(r) || !four(r.delta,int) || typeof r.title!=='string' || typeof r.detail!=='string')return false;
+    if(['draw','abort'].includes(r.type))return r.winner==null && r.scoring==null && !r.winners;
+    if(!['tsumo','ron','nagashi'].includes(r.type) || !seat(r.winner))return false;
+    if(r.type==='ron' && !seat(r.from) || r.type!=='nagashi' && !validTile(r.tile))return false;
+    if(r.winners && (!array(r.winners,seat,4) || !r.winners.includes(r.winner)))return false;
+    const score=r.scoring;
+    if(!object(score) || ![score.han,score.fu,score.base].every(natural) ||
+       !array(score.yaku,row=>Array.isArray(row) && typeof row[0]==='string' && natural(row[1]),40))return false;
+    const b=r.breakdown;
+    return !b || (natural(b.deposit) && seat(b.recipient) &&
+      array(b.payments,p=>object(p)&&seat(p.from)&&seat(p.to)&&natural(p.hand)&&natural(p.honba),16));
+  }
+  function validGame(s) {
+    if(!object(s) || !app.validSave(s) || !validOptions(s) || !seat(s.turn) || !seat(s.dealer) ||
+       !natural(s.roundIndex) || s.roundIndex>(s.mode==='team'?4:3) || !natural(s.sticks) || !natural(s.honba) ||
+       !array(s.log,line=>typeof line==='string',500) || !array(s.kans,seat,4) ||
+       ![s.wall,s.rinshan,s.ind,s.ura,s.deadUsed,s.dora].every(tiles))return false;
+    if(s.rinshan.length+s.kans.length!==4 || s.ind.length!==5 || s.ura.length!==5 ||
+       s.deadUsed.length!==s.kans.length || s.dora.length!==s.kans.length+1 ||
+       s.dora.some((t,i)=>t!==s.ind[i]) || !lineup(s.players.map(p=>p.character)))return false;
+    if((s.handStartScores && !four(s.handStartScores,int)) || (s.manualOrder && !tiles(s.manualOrder)) ||
+       (s.initialDealer!=null && !seat(s.initialDealer)) || (s.rng!=null && !natural(s.rng)))return false;
+    const stock=[...s.wall,...s.rinshan,...s.ind,...s.ura,...s.deadUsed];
+    for(const [index,p] of s.players.entries()){
+      if(!role(p.character) || !int(p.score) || !tiles(p.hand) || !melds(p.calls) || !river(p.river) ||
+         !tiles(p.forbid) || (p.drawn!=null&&!validTile(p.drawn)))return false;
+      const held=p.hand.length+3*p.calls.length;
+      const hasDraw=s.turn===index && (s.phase==='discard' || s.phase==='react' && s.pending?.kan);
+      if(s.phase==='result' ? ![13,14].includes(held) : held!==(hasDraw?14:13))return false;
+      stock.push(...p.hand,...p.calls.flatMap(m=>m.tiles),...p.river.filter(d=>!d.called).map(d=>d.tile));
+    }
+    if(stock.length!==136 || !Array.from({length:34},(_,i)=>stock.filter(t=>t===i).length).every(n=>n===4))return false;
+    if(s.players.reduce((sum,p)=>sum+p.score,1000*s.sticks)!==(s.mode==='team'?400000:100000))return false;
+    if(s.reviewFrames && !array(s.reviewFrames,validFrame,4))return false;
+    if(s.roundHistory && !array(s.roundHistory,h=>object(h) && four(h.scores,int) && (!h.delta || four(h.delta,int)) &&
+       natural(h.honba) && natural(h.roundIndex) && seat(h.dealer) && (!h.characters || lineup(h.characters)),2000))return false;
+    if(s.phase==='react' && (s.pending?.seat!==s.turn || !validTile(s.pending.tile)))return false;
+    return s.phase==='result' ? validResult(s.result) : s.result==null;
+  }
+  const textList=list=>array(list,value=>typeof value==='string',500);
+  function validRecords(d) {
+    if(!object(d) || !object(d.roles) || !object(d.collection) || !four(d.ranks,natural))return false;
+    for(const [name,value] of Object.entries(blank()))if(typeof value==='number'&&!natural(d[name]))return false;
+    if(!Object.entries(d.roles).every(([id,row])=>role(id) && object(row) &&
+      [row.hands,row.wins,row.applied,row.activated].every(natural)))return false;
+    for(const [name,entry] of Object.entries(d.collection)){
+      const w=entry?.first;
+      if(!allYaku.includes(name)||!natural(entry.count)||!object(w)||!role(w.role)||!natural(w.at)||
+        !int(w.points)||!tiles(w.hand)||!array(w.melds,tiles,4)||!textList(w.yaku)||(w.tile!=null&&!validTile(w.tile)))return false;
+    }
+    return array(d.recent,r=>object(r) && typeof r.id==='string' && natural(r.at) && int(r.net) &&
+      lineup(r.characters) && four(r.scores,int) && Object.hasOwn(modes,r.mode) && textList(r.log) &&
+      textList(r.yaku) && textList(r.unlocked) && array(r.frames,validFrame,4) &&
+      typeof r.title==='string' && typeof r.detail==='string' && typeof r.stage==='string' &&
+      (r.options==null || validOptions(r.options) && lineup(r.options.characters) &&
+        r.options.mode===r.mode && !!r.options.seed), recentLimit);
+  }
+  function backup() {
+    return {
+      format:'que-yixia',version:1,at:Date.now(),game:app.savedGame || null,
+      preferences:app.preferences, table:read('table'), records:load()
+    };
+  }
+  function parseBackup(raw) {
+    const data=JSON.parse(raw,(key,value)=>{
+      if(['__proto__','constructor','prototype'].includes(key))throw Error('Invalid key');
+      return value;
+    });
+    // A legacy raw match has no personal records; import the match slot alone.
+    if(data?.version===1 && data.players && validGame(data))return {game:data};
+    if(!object(data) || data.format!=='que-yixia' || data.version!==1 || !validOptions(data.preferences) ||
+       (data.table!=null&&(!object(data.table)||!Object.values(data.table).every(value=>typeof value==='boolean'))) ||
+       (data.game!==null && !validGame(data.game)) || !validRecords(data.records))throw Error('Invalid backup');
+    return {game:data.game, preferences:data.preferences, table:data.table, records:data.records};
+  }
+  function applyBackup(data) {
+    const names=Object.keys(data);
+    const original=names.map(key=>[keys[key],localStorage.getItem(keys[key])]);
+    function write(key,value){
+      if(value===null)localStorage.removeItem(key);
+      else localStorage.setItem(key,value);
+    }
+    // Free space occupied by shrinking slots first. Roll back if another write fails.
+    const changes=names.map((key,i)=>{
+      const value=data[key]===null?null:JSON.stringify(data[key]);
+      return {key:keys[key],value,growth:(value?.length||0)-(original[i][1]?.length||0)};
+    }).sort((a,b)=>a.growth-b.growth);
+    try {
+      for(const item of changes)write(item.key,item.value);
+    }catch(error){
+      for(const item of changes.slice().reverse())write(item.key,original.find(([key])=>key===item.key)[1]);
+      throw error;
+    }
+    temporary=null;
+    lastId=null;
+  }
+  function backupPage(data) {
+    const save=app.savedGame;
+    return '<h3>本机存档</h3>'+note('已记录 '+data.matches+' 场比赛、'+data.hands+' 小局和 '+Object.keys(data.collection).length+' 种役。'+
+      (save?'当前有一份'+modes[save.mode]+'进度。':'当前没有进行中的对局。')+
+      '牌谱保留最近 '+recentLimit+' 小局。清除浏览器数据前，请先导出备份。')+
+      '<div class="rec-box"><h4>导出备份</h4>'+note('生成一份 JSON 文件，包含战绩、图鉴、近期牌谱、对局设置和当前牌局。可用于网页版与离线版之间的迁移。')+
+      '<button type="button" data-export>保存备份文件</button></div>'+
+      '<div class="rec-box"><h4>从文件恢复</h4>'+note('先选择备份查看内容，确认后才会覆盖本机数据并重新载入。')+
+      '<button type="button" data-select-file>选择备份文件</button><input hidden id="rec-file" type="file" accept=".json,application/json">'+
+      '<div id="rec-confirm" aria-live="polite"></div></div>';
+  }
+  function setupBackup(root) {
+    const input=$('rec-file'), status=$('rec-confirm');
+    root.querySelector('[data-export]').onclick=()=>{
+      const data=backup();
+      const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+      const anchor=document.createElement('a');
+      anchor.href=url;
+      anchor.download='雀一下-'+new Date(data.at).toISOString().slice(0,10)+'.json';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),30000);
+    };
+    root.querySelector('[data-select-file]').onclick=()=>input.click();
+    let revision=0;
+    input.onchange=async()=>{
+      const file=input.files[0];
+      if(!file)return;
+      const current=++revision;
+      input.value='';
+      status.textContent='正在检查文件…';
+      try{
+        if(file.size>8*1024*1024)throw Error('Too large');
+        const data=parseBackup(await file.text());
+        if(current!==revision || !status.isConnected)return;
+        const scope=data.records?'全部战绩、图鉴、设置与对局进度':'当前牌局进度';
+        const info=data.records?data.records.matches+' 场完赛 · '+data.records.hands+' 小局 · '+Object.keys(data.records.collection).length+' 种役　':'';
+        status.innerHTML=note(info+(data.game?'包含'+modes[data.game.mode]+'进度':'备份中没有对局进度'))+
+          '<strong>确认覆盖本机的'+scope+'？</strong><div class="rec-frames"><button type="button" data-cancel>取消</button>'+
+          '<button type="button" data-apply>确认恢复并重载</button></div>';
+        status.querySelector('[data-cancel]').onclick=()=>{status.textContent='已取消恢复。';};
+        status.querySelector('[data-apply]').onclick=()=>{
+          try { applyBackup(data); location.reload(); }
+          catch { status.textContent='恢复失败，请检查浏览器的本地存储权限及可用空间。'; }
+        };
+      }catch{if(current===revision)status.textContent='这份文件无法恢复，请选择《雀一下》导出的完整 JSON 备份。';}
+    };
+  }
+
+  function open(section='stats',opener,currentState) {
+    if(currentState)capture(currentState);
+    const data=load();
+    const allowed=currentState?['review','stats','yaku']:Object.keys(tabs);
+    const nav=allowed.map(key=>'<button type="button" data-record-tab="'+key+'" aria-pressed="'+(section===key)+'">'+tabs[key]+'</button>').join('');
+    app.showSheet('雀士档案','<div id="rec-root"><nav aria-label="雀士档案">'+nav+'</nav><div id="rec-scroll"></div></div>','records',opener);
+    const root=$('rec-root'), body=$('rec-scroll');
+    const pages={stats:statsPage,yaku:yakuPage,review:reviewPage,backup:backupPage};
+    let row, frame;
+    function show(key) {
+      body.innerHTML=(storageError?note('浏览器未能保存战绩，请在离开前导出备份。'):'')+pages[key](data);
+      body.scrollTop=0;
+      if(key==='backup')setupBackup(body);
+      if(key==='review' && data.recent.length){
+        row=data.recent[0];
+        frame=row.frames[0];
+        $('rec-list').onchange=e=>{
+          row=data.recent[Number(e.target.value)];
+          frame=row.frames[0];
+          $('rec-round').innerHTML=selectedRound(row);
+        };
+      }
+    }
+    root.onclick=e=>{
+      const button=e.target.closest('button');
+      if(!button || button.disabled)return;
+      if(button.dataset.recordTab){
+        for(const item of root.querySelectorAll('[data-record-tab]'))item.setAttribute('aria-pressed',String(button===item));
+        show(button.dataset.recordTab);
+      }else if(button.dataset.yaku){
+        const name=button.dataset.yaku;
+        for(const item of root.querySelectorAll('[data-yaku]:enabled'))item.setAttribute('aria-pressed',String(button===item));
+        $('rec-proof').innerHTML=firstWin(name,data.collection[name]);
+        body.scrollTop=0;
+      }else if(button.hasAttribute('data-restart')){
+        app.startSeeded(row.options);
+      }else if(button.hasAttribute('data-frame')){
+        const index=Number(button.dataset.frame);
+        frame=row.frames[index];
+        $('rec-round').innerHTML=selectedRound(row,index);
+        $('rec-round').querySelector('[data-frame="'+index+'"]').focus({preventScroll:true});
+      }else if(button.hasAttribute('data-recut')){
+        const index=Number(button.dataset.recut);
+        $('rec-decision').innerHTML=decision(frame,index);
+        $('rec-decision').querySelector('[data-recut="'+index+'"]').focus({preventScroll:true});
+      }
+    };
+    show(section);
+  }
+  return {capture,open,unlocked};
 })();
 
 const Table = (() => {
   const winds = ['东','南','西','北'];
-  const rounds = ['一','二','三','四'];
   const honors = ['东','南','西','北','白','发','中'];
-  const labels = {chi:'吃',pon:'碰',minkan:'明杠',ankan:'暗杠',kakan:'加杠',kyuushu:'九种九牌',tsumo:'自摸',ron:'荣和',pass:'跳过'};
+  const labels = {chi:'吃',pon:'碰',minkan:'明杠',ankan:'暗杠',kakan:'加杠',kyuushu:'九种九牌',tsumo:'自摸',ron:'荣和',pass:'跳过',keepTop:'留在山顶',sendBottom:'送到山底'};
   const paths = {
     back:'m14 5-7 7 7 7',play:'m9 5 10 7-10 7Z',pause:'M8 5v14m8-14v14',
     log:'M6 6h12M6 12h12M6 18h8',fast:'m4 6 6 6-6 6m9-12 6 6-6 6',
     skill:'m14 2-9 12h6l-2 8 10-14h-7Z',dora:'m12 2 8 10-8 10-8-10Z',
     flag:'M5 21V4m0 1c5-6 9 6 15 0l-2 8c-4 4-9-5-13-1',close:'m6 6 12 12m0-12L6 18',
     help:'M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4m0 3h.01',feedback:'M3 8h3l3-5 3 18 3-12 2 5h4',
+    tuning:'M4 7h6m4 0h6M4 17h3m4 0h9M10 5h4v4h-4zM7 15h4v4H7z',
     crown:'m3 7 4 3 5-6 5 6 4-3-2 11H5Z',seat:'M3 17h18M6 14v-2a6 6 0 0 1 12 0v2'
   };
   const icon = (name,size=18) => '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>';
@@ -1866,12 +2792,59 @@ const Table = (() => {
   const faceCache = [];
   const face = t => faceCache[t] || (faceCache[t] = tileSVG(t));
   const small = (t,extra='') => '<span class="m-tile m-small '+extra+'" title="'+name(t)+'">'+face(t)+'</span>';
-  const roundName = () => '东'+(rounds[state.roundIndex]||'四')+'局';
+  const roundName = () => Game.stageName(state);
+  const school = i => state.mode==='team'?Game.school(state,i):'';
   const sound = kind => { if (app.sound) app.sound(kind); };
   let state=null, timer=0, active=false, modal='', selected=-1, declaring=false, speed=1, actions=[];
-  let dialogOpener='',waitsOpen=false;
+  let dialogOpener='',waitsOpen=false,arranging=false;
+  const tableKey='saki.after.school.table.v2';
+  const options={autoWin:false,noCalls:false,autoSort:true};
+  try{
+    const stored=JSON.parse(localStorage.getItem(tableKey));
+    for(const key of Object.keys(options))if(typeof stored?.[key]==='boolean')options[key]=stored[key];
+  }catch{}
+  function changeOption(key){
+    if(!Object.hasOwn(options,key))return;
+    options[key]=!options[key];
+    try{localStorage.setItem(tableKey,JSON.stringify(options))}catch{}
+    if(key==='autoSort')resetChoice();
+    save();
+  }
+  // Keep display order independent of the engine's hand indices and drawn tile.
+  function handSlots(player){
+    const indices=player.hand.map((_,i)=>i);
+    if(options.autoSort||!Array.isArray(state.manualOrder)||!state.manualOrder.length)return indices;
+    const drawn=player.drawn!=null?indices.pop():null;
+    const ordered=[];
+    for(const tile of state.manualOrder){
+      const k=indices.findIndex(i=>player.hand[i]===tile);
+      if(k>=0)ordered.push(...indices.splice(k,1));
+    }
+    ordered.push(...indices);
+    if(drawn!=null)ordered.push(drawn);
+    return ordered;
+  }
+  function saveOrder(){
+    if(options.autoSort){delete state.manualOrder;return}
+    const p=state.players[0], slots=handSlots(p);
+    if(p.drawn!=null)slots.pop();
+    state.manualOrder=slots.map(j=>p.hand[j]);
+  }
+  function swapSlot(index){
+    if(selected===-1){selected=index;return}
+    const order=state.manualOrder, slots=handSlots(state.players[0]);
+    const a=slots.indexOf(selected),b=slots.indexOf(index);
+    [order[a],order[b]]=[order[b],order[a]];
+    selected=-1;
+    save();
+  }
   function stopClock(){ clearTimeout(timer); timer=0; }
-  function save(){ if(state && state.phase!=='over') app.saveGame(state); }
+  function save(){
+    if(!state||state.phase==='over')return;
+    saveOrder();
+    app.saveGame(state);
+    if(state.phase==='result')Records.capture(state);
+  }
   function setActive(view){
     active=view;
     root().classList.toggle('hidden',!view);
@@ -1880,12 +2853,13 @@ const Table = (() => {
     if(lobby){lobby.classList.toggle('hidden',view);lobby.hidden=view;}
   }
   function enter(s){
-    stopClock(); TableFX.reset(); waitsOpen=false; state=s; modal=''; selected=-1; declaring=false; setActive(true); save(); render();
+    stopClock(); TableFX.reset(); waitsOpen=false; state=s; modal=''; resetChoice(); setActive(true); save(); render();
     window.scrollTo(0,0);
   }
-  function start(lineup,mode='single',skills=true,randomStart=false){
+  function start(lineup,mode='single',skills=true,randomStart=false,settings={}){
+    if(lineup && !Array.isArray(lineup) && typeof lineup==='object')return enter(Game.start(lineup));
     const roster=Array.isArray(lineup)?{characters:lineup}:{character:lineup};
-    enter(Game.start({...roster,mode,skills,randomStart}));
+    enter(Game.start({...roster,mode,skills,randomStart,...settings}));
   }
   function resume(s){
     if(s?.players?.length===4){
@@ -1903,6 +2877,11 @@ const Table = (() => {
   }
   function sealed(i){
     return !state.result && state.players.some(p=>p.ward && p.wardTarget===i);
+  }
+  function riverLabel(i,selectedTile,matches){
+    const p=state.players[i];
+    const count=selectedTile==null?'':'，其中'+name(selectedTile)+' '+matches+' 张';
+    return '放大'+char(p.character).name+'的牌河'+(p.riichi?'，已立直':'')+'，共 '+p.river.length+' 张'+count;
   }
   function badge(i){
     const p=state.players[i], c=char(p.character), seat=['自己','下家','对家','上家'][i];
@@ -1929,8 +2908,7 @@ const Table = (() => {
       rows.push('<span class="m-river-row">'+faces+'</span>');
     }
     const marker=player.riichi?'<span class="m-riichi-mark" aria-hidden="true">立直</span>':'';
-    const matchSummary=selectedTile==null?'':'，其中'+name(selectedTile)+' '+matches+' 张';
-    return '<button type="button" class="m-river" data-inspect="'+i+'" aria-label="放大'+esc(char(player.character).name)+'的牌河'+(player.riichi?'，已立直':'')+'，共 '+pile.length+' 张'+matchSummary+'" title="放大牌河">'+marker+rows.join('')+'</button>';
+    return '<button type="button" class="m-river" data-inspect="'+i+'" aria-label="'+esc(riverLabel(i,selectedTile,matches))+'" title="放大牌河">'+marker+rows.join('')+'</button>';
   }
   function renderMeld(seat,meld,detail=false){
     const type=meld.type, tiles=meld.tiles.slice();
@@ -2002,14 +2980,23 @@ const Table = (() => {
   }
   function skillText(){
     const reason=Game.skillReason(state,0);
-    if(sealed(0) && (!reason || state.players[0].armed))return '已被臼泽塞锁定 · 技能将被抵消';
+    const p=state.players[0];
+    if(p.junChoice)return '已发动 · 选择牌山顺序';
+    if(sealed(0) && (!reason || p.armed))return '已被臼泽塞锁定 · 技能将被抵消';
+    if(p.skillStatus==='applied'&&reason==='本局已使用')return '本局已生效';
+    if(p.skillStatus==='missed')return '已使用 · 未命中';
+    if(p.skillStatus==='blocked')return '已使用 · 被抵消';
     return reason||'可发动';
+  }
+  function passiveInfo(c){
+    return state.skillMode==='super'&&c.passive?
+      '<p class="m-passive-info"><b>被动</b>'+esc(c.passive)+'</p>':'';
   }
   function skillInfo(){
     const c=char(state.players[0].character);
     return dialog('<div class="m-modalhead"><h2>'+esc(c.skill)+'</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
       '<p class="m-kicker">'+esc(c.name)+' · '+esc(c.school)+'</p><p class="m-skill-desc">'+esc(c.desc)+'</p>'+
-      '<p class="m-skill-state">'+icon('skill',16)+' '+esc(skillText())+'</p>','m-skill-info-sheet');
+      '<p class="m-skill-state">'+icon('skill',16)+' '+esc(skillText())+'</p>'+passiveInfo(c),'m-skill-info-sheet');
   }
   function waitShape(player, index=-1){
     let hand=player.hand;
@@ -2088,11 +3075,13 @@ const Table = (() => {
     const riichi=actions.some(a=>a.type==='riichi'), sk=actions.findIndex(a=>a.type==='skill');
     const allowed=actions.filter(a=>a.type===(declaring?'riichi':'discard'));
     const legalAt=index=>allowed.some(a=>a.tile===p.hand[index] && (a.handIndex===undefined || a.handIndex===index));
-    const chosen=selected>=0 && legalAt(selected);
+    const chosen=!arranging && selected>=0 && legalAt(selected);
     const currentWaits=waitShape(p);
     const shownWaits=chosen?waitShape(p,selected):currentWaits;
     const preview=declaring && chosen ? riichiPreview(p,shownWaits) : '';
-    const skillDisabled = sk<0;
+    const skillDisabled = sk<0 || arranging;
+    const choosingTop=p.junChoice && actions.some(a=>a.type==='keepTop');
+    const suggested=p.hint?.tile??p.passiveHint?.tile;
     const reacting=state.phase==='react' && actions.length>0 && !!state.pending;
     const warnPass=reacting && actions.some(a=>a.type==='ron');
     const restricted=hasDiscard ? (p.forbid||[]).filter(t=>p.hand.includes(t)) : [];
@@ -2102,7 +3091,9 @@ const Table = (() => {
       passNote='<p id="m-pass-note" class="m-choice-note">'+effect+'</p>';
     }
     let guide='';
-    if(declaring)guide=chosen?'确认宣言牌':'点选宣言牌查看听口';
+    if(arranging)guide=selected<0?'点两张手牌交换位置':'再点一张牌交换位置';
+    else if(choosingTop)guide='<span aria-hidden="true">'+small(state.wall.at(-1))+'</span> 山顶 · '+name(state.wall.at(-1));
+    else if(declaring)guide=chosen?'确认宣言牌':'点选宣言牌查看听口';
     else if(reacting){
       const q=state.pending;
       guide='<span aria-hidden="true">'+small(q.tile)+'</span><span>'+
@@ -2119,40 +3110,48 @@ const Table = (() => {
     else if(state.phase==='result'||state.phase==='over')guide='本局结束';
     else guide=esc(char(state.players[state.turn].character).name)+' 的回合';
     let hint='';
-    if(p.intel){
+    if(p.intel && !p.junChoice){
       hint='<div class="m-hint m-intel">'+icon('skill',13)+'<span>'+esc(p.intel)+'</span></div>';
     }else if(p.hint && typeof p.hint.tile==='number' && hasDiscard && typeof p.hint.shanten==='number' && typeof p.hint.ukeire==='number'){
       const h=p.hint;
       hint='<div class="m-hint">'+icon('skill',13)+' 建议打 '+name(h.tile)+' · '+(h.shanten===0?'听牌':h.shanten+' 向听')+' · 有效牌 '+h.ukeire+' 枚</div>';
     }
-    const decisionButtons=declaring?'':actions.map((a,i)=>['riichi','discard','skill','next'].includes(a.type)?'':actionButton(i,a,warnPass)).join('');
+    if(state.skillMode==='super'&&p.passiveIntel&&!state.result){
+      hint+='<div class="m-passive-alert" role="status"><b>被动</b><span>'+esc(p.passiveIntel)+'</span></div>';
+    }
+    const decisionButtons=declaring||autoPass()?'':actions.map((a,i)=>['riichi','discard','skill','next'].includes(a.type)?'':actionButton(i,a,warnPass)).join('');
     const riichiButton=riichi?'<button type="button" class="m-btn m-riichi '+(declaring?'m-choosing':'')+'" data-ui="riichi" aria-pressed="'+declaring+'">'+(declaring?'取消立直':'立直')+'</button>':'';
     const discardButton=hasDiscard?'<button type="button" class="m-btn m-play" data-ui="discard" '+(preview?'aria-describedby="m-riichi-preview" ':'')+(!chosen?'disabled':'')+'>'+(declaring?'宣言立直':chosen?'打出 '+name(p.hand[selected]):'出牌')+'</button>':'';
-    return '<section class="m-rack'+(reacting?' m-rack-reacting':'')+'" aria-label="我的手牌与操作"><div class="m-rackhead"><button type="button" class="m-human" data-inspect="0" aria-label="查看我的牌河与副露" title="查看我的牌河" style="--mc:'+c.color+'">'+
-      '<span class="m-avatar">'+imageOf(c)+'</span><b>'+esc(c.name)+'</b><span class="m-wind '+(state.dealer===0?'m-dealer':'')+'">'+winds[Game.seatWind(state,0)]+'</span>'+
+    const arrangeButton=!options.autoSort&&hasDiscard&&!p.riichi&&!declaring?
+      '<button type="button" class="m-btn m-quiet" data-ui="arrange" aria-pressed="'+arranging+'">'+(arranging?'完成':'理牌')+'</button>':'';
+    const commands=arranging?'<button type="button" class="m-btn" data-ui="sort">按花色排</button>'+arrangeButton:
+      arrangeButton+decisionButtons+(preview?discardButton+riichiButton:riichiButton+discardButton);
+    return '<section class="m-rack'+(reacting||choosingTop?' m-rack-reacting':'')+'" aria-label="我的手牌与操作" style="--actor-color:'+c.color+'"><div class="m-rackhead"><button type="button" class="m-human" data-inspect="0" aria-label="查看我的牌河与副露" title="查看我的牌河" style="--mc:'+c.color+'">'+
+      '<span class="m-avatar">'+imageOf(c)+'</span><b>'+esc(c.name)+(school(0)?'<small class="m-school">'+esc(school(0))+'</small>':'')+'</b><span class="m-wind '+(state.dealer===0?'m-dealer':'')+'">'+winds[Game.seatWind(state,0)]+'</span>'+
       '<strong>'+points(p.score)+'</strong>'+(p.riichi?'<em>立直</em>':'')+(currentWaits.furiten?'<em class="m-furiten" title="振听期间仅可自摸">振听</em>':'')+'</button>'+
-      '<div class="m-skill-tools"><button type="button" class="m-skill '+((p.armed||p.ward||p.veiled)?'m-armed':'')+'" data-act="'+sk+'" '+(skillDisabled?'disabled':'')+' aria-describedby="m-skill-why" title="'+esc(c.desc)+'">'+icon('skill',15)+'<span>'+esc(c.skill)+'</span></button>'+
+      '<div class="m-skill-tools" data-status="'+esc(p.skillStatus||'')+'"><button type="button" class="m-skill '+((p.armed||p.ward||p.veiled||p.junChoice)?'m-armed':'')+'" data-act="'+sk+'" '+(skillDisabled?'disabled':'')+' aria-describedby="m-skill-why" title="'+esc(c.desc)+'">'+icon('skill',15)+'<span>'+esc(c.skill)+'</span></button>'+
       '<button type="button" class="m-skill-info" data-ui="skill-info" aria-label="查看'+esc(c.skill)+'的技能说明" title="技能说明">?</button>'+
       '<small id="m-skill-why" class="m-skill-why">'+esc(skillText())+'</small></div></div>'+
-      '<div class="m-hand" role="group" aria-label="手牌">'+p.hand.map((t,j)=>{
-        const legal=legalAt(j), drawn=p.drawn!==null && j===p.hand.length-1;
-        const skillDraw=drawn && p.drawEffect==='applied';
+      '<div class="m-hand" role="group" aria-label="手牌">'+handSlots(p).map(j=>{
+        const t=p.hand[j],drawn=p.drawn!=null && j===p.hand.length-1;
+        const legal=arranging?!drawn:legalAt(j);
+        const skillDraw=drawn && (p.drawEffect==='applied'||p.passiveDraw);
         const kuikae=restricted.includes(t);
         return '<button type="button" class="m-tile m-handtile '+(j===selected?'m-selected ':'')+(drawn?'m-drawn ':'')+
-          (skillDraw?'m-skill-drawn ':'')+(declaring&&!legal?'m-dim ':'')+(kuikae?'m-kuikae ':'')+(p.hint && p.hint.tile===t && hasDiscard?'m-suggest':'')+'" data-hand="'+j+'" aria-label="'+name(t)+(kuikae?'，食替，本巡禁打':'')+(skillDraw?'，'+esc(c.skill)+'摸牌':drawn?'，摸牌':'')+'" aria-pressed="'+(j===selected)+'" '+(kuikae?'aria-describedby="m-kuikae-note" ':'')+(legal?'':'disabled')+'>'+face(t)+
+          (skillDraw?'m-skill-drawn ':'')+(declaring&&!legal?'m-dim ':'')+(kuikae?'m-kuikae ':'')+(suggested===t && hasDiscard?'m-suggest':'')+'" data-hand="'+j+'" aria-label="'+name(t)+(kuikae?'，食替，本巡禁打':'')+(skillDraw?p.passiveDraw?'，被动摸牌':'，'+esc(c.skill)+'摸牌':drawn?'，摸牌':'')+'" aria-pressed="'+(j===selected)+'" '+(kuikae?'aria-describedby="m-kuikae-note" ':'')+(legal?'':'disabled')+'>'+face(t)+
           (kuikae?'<span class="m-forbid-mark" aria-hidden="true">禁</span>':'')+
-          (drawn?'<span class="m-draw-mark" aria-hidden="true">'+(skillDraw?'技摸':'摸')+'</span>':'')+'</button>';
+          (drawn?'<span class="m-draw-mark" aria-hidden="true">'+(p.passiveDraw?'被动':skillDraw?'技摸':'摸')+'</span>':'')+'</button>';
       }).join('')+calls(0,false)+'</div>'+
       '<div class="m-decision'+(preview?' m-decision-preview':'')+'">'+preview+'<div class="m-command">'+
       (preview?'':'<span class="m-guide '+(actions.length?'m-yourturn':'')+'" role="status"><i></i><span>'+guide+'</span></span>')+
-      '<div class="m-buttons">'+decisionButtons+(preview?discardButton+riichiButton:riichiButton+discardButton)+'</div></div>'+passNote+'</div>'+hint+waitsPanel(p,shownWaits,currentWaits)+'</section>';
+      '<div class="m-buttons">'+commands+'</div></div>'+passNote+'</div>'+hint+waitsPanel(p,shownWaits,currentWaits)+'</section>';
   }
   function scores(delta,ranked){
     const seats=ranked?Game.rankOrder(state):[0,1,2,3];
     return '<div class="m-score-sheet"><div class="m-score-columns" aria-hidden="true"><span>'+(ranked?'顺位':'席位')+'</span>'+(delta?'<span>结算变动</span>':'')+'<span>持点</span></div><div class="m-scores">'+seats.map((i,j)=>{
       const p=state.players[i], c=char(p.character), change=delta?delta[i]:0;
       return '<div class="'+(i===0?'m-you':'')+'">'+(ranked?'<small>'+String(j+1).padStart(2,'0')+'</small>':'')+
-        '<span class="m-wind">'+winds[Game.seatWind(state,i)]+'</span><b>'+esc(c.name)+(i===0?' <i>你</i>':'')+'</b>'+
+        '<span class="m-wind">'+winds[Game.seatWind(state,i)]+'</span><b>'+esc(school(i)||c.name)+(i===0?' <i>你</i>':'')+'</b>'+
         (delta?'<em class="'+(change<0?'m-loss':change>0?'m-gain':'')+'">'+signed(change)+'</em>':'')+'<strong>'+points(p.score)+'</strong></div>';
     }).join('')+'</div></div>';
   }
@@ -2232,12 +3231,13 @@ const Table = (() => {
   function matchRecap(){
     const history=state.roundHistory||[];
     const hands=history.map(hand=>{
-      const round='东'+rounds[hand.roundIndex]+'局';
+      const round=Game.stageName({mode:state.mode,roundIndex:hand.roundIndex});
       const own=hand.delta?'你 '+signed(hand.delta[0]):'';
       const rows=hand.scores.map((score,i)=>{
-        const player=char(state.players[i].character);
+        const player=char(hand.characters?.[i]||state.players[i].character);
         const change=hand.delta?.[i];
-        return '<tr><th scope="row">'+winds[(i+4-hand.dealer)%4]+'家 · '+esc(player.name)+(i===0?'（你）':'')+'</th>'+
+        const team=state.mode==='team'?'<small class="m-recap-school">'+esc(player.school)+'</small>':'';
+        return '<tr><th scope="row">'+team+winds[(i+4-hand.dealer)%4]+'家 · '+esc(player.name)+(i===0?'（你）':'')+'</th>'+
           '<td>'+ (change==null?'—':signed(change))+'</td><td>'+points(score)+'</td></tr>';
       }).join('');
       const endPot=1000*hand.sticks;
@@ -2252,22 +3252,30 @@ const Table = (() => {
     return '<section class="m-recap"><h3>逐局回顾</h3><p>展开查看四家得失。本局净变动包含本局投入的立直棒。</p>'+legacy+hands+'</section>';
   }
   function results(){
+    const review='<button class="m-btn" data-ui="review">牌谱复盘</button>';
     if(state.phase==='over'){
       const rank=Game.rankOrder(state).indexOf(0)+1;
       const me=state.players[0];
       return dialog(resultHeading(icon('crown',16)+' 终场顺位','第'+['一','二','三','四'][rank-1]+'位',
-        char(me.character).name+' · '+points(me.score)+' 点',me.character)+scores(null,true)+matchRecap()+
-        '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button><button class="m-btn m-play" data-ui="replay">再来一场</button></div>','m-result');
+        (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+scores(null,true)+matchRecap()+
+        '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button>'+review+
+        '<button class="m-btn m-play" data-ui="replay">再来一场</button></div>','m-result');
     }
     const r=state.result; if(!r)return '';
     const scored=r.scoring && r.winner!=null?scoredHand(r):'';
     const character=r.winner!=null&&(r.winners?.length||1)===1?state.players[r.winner].character:null;
-    return dialog(resultHeading(icon('flag',15)+' '+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+scores(r.delta,false)+
-      '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(app.storageOK===false?'返回大厅':'保存退出')+'</button><button class="m-btn m-play" data-ui="next">'+(r.final?'查看最终顺位':'进入下一局')+'</button></div>','m-result');
+    const tier=TableFX.winTier(r);
+    const unlocked=Records.unlocked(state);
+    const achievement=unlocked.length?'<p class="m-first-yaku"><b>图鉴首次达成</b>'+esc(unlocked.join(' · '))+'</p>':'';
+    const next=r.final?'查看最终顺位':state.mode==='team'?'交棒给'+char(state.teams[0][state.roundIndex+1]).name:'进入下一局';
+    return dialog(resultHeading(icon('flag',15)+' '+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+scores(r.delta,false)+
+      '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(app.storageOK===false?'返回大厅':'保存退出')+'</button>'+review+
+      '<button class="m-btn m-play" data-ui="next">'+esc(next)+'</button></div>','m-result m-tier-'+tier);
   }
   function inspectSeat(i){
     const p=state.players[i],c=char(p.character);
-    const skillStatus=state.skills?(p.skillUsed?'本局已发动':'本局未发动'):'本桌关闭';
+    const used={pending:'已发动 · 待触发',applied:'本局已生效',blocked:'已被抵消',missed:'已使用 · 未命中'};
+    const skillStatus=state.skills?(p.skillUsed?used[p.skillStatus]||'本局已发动':'本局未发动'):'本桌关闭';
     const tabs=state.players.map((player,j)=>{
       const seat=char(player.character);
       return '<button class="m-insp-tab" data-inspect="'+j+'" aria-pressed="'+(i===j)+'"><span class="m-insp-portrait">'+imageOf(seat)+'</span>'+
@@ -2287,14 +3295,29 @@ const Table = (() => {
     return dialog('<div class="m-modalhead"><h2>牌河与副露</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
       '<div class="m-insp-tabs">'+tabs+'</div>'+
       '<details class="m-seat-skill"><summary>'+icon('skill',15)+'<strong>'+esc(c.skill)+'</strong><small>'+skillStatus+'</small></summary>'+
-      '<p>'+esc(c.desc)+'</p></details>'+
+      '<p>'+esc(c.desc)+'</p>'+passiveInfo(c)+'</details>'+
       (sealed(i)?'<p class="m-skill-state">臼泽塞已锁定'+esc(c.name)+'。下次发动技能或摸牌技能生效时，将被抵消。</p>':'')+
-      '<h3 class="m-insp-h">'+esc(c.name)+'的牌河 <small>'+p.river.length+' 张</small></h3>'+
+      '<h3 class="m-insp-h">'+(school(i)?esc(school(i))+' · ':'')+esc(c.name)+'的牌河 <small>'+p.river.length+' 张</small></h3>'+
       (grid?'<div class="m-check-grid">'+grid+'</div>':'<p class="m-empty">还没有舍牌</p>')+
       (legacy?'<p class="m-cut-legacy">— 表示该张牌的出牌方式未记录。</p>':'')+
       '<h3 class="m-insp-h">副露与暗杠 <small>'+p.calls.length+' 组</small></h3>'+(melds||'<p class="m-empty">暂无鸣牌或暗杠</p>'),'m-inspect');
   }
+  const settings=[
+    ['autoWin','自动和牌','可自摸或荣和时自动确认。'],
+    ['noCalls','不鸣牌','自动跳过吃、碰、明杠。仍可荣和。'],
+    ['autoSort','自动理牌','关闭后，出牌时可点「理牌」交换手牌位置。']
+  ];
+  function tuningPanel(){
+    const rows=settings.map(([key,title,help])=>
+      '<button type="button" class="m-toggle" role="switch" aria-checked="'+options[key]+'" data-option="'+key+'">'+
+        '<span><b>'+title+'</b><small>'+help+'</small></span><i aria-hidden="true"></i></button>'
+    ).join('');
+    return dialog('<div class="m-modalhead"><h2>操作设置</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
+      rows+'<div class="m-shortcuts"><h3>键盘操作</h3><p>← → 选牌，Enter 确认，Esc 取消。</p>'+
+      '<p>R 立直　S 技能　W 和牌　P 跳过鸣牌</p></div>','m-tuning');
+  }
   function panel(){
+    if(modal==='tuning')return tuningPanel();
     if(modal==='skill-info')return skillInfo();
     if(modal.startsWith('river'))return inspectSeat(Number(modal.slice(5)));
     if(modal==='log') return dialog('<div class="m-modalhead"><h2>对局记录</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
@@ -2302,6 +3325,7 @@ const Table = (() => {
     if(modal==='pause')return dialog('<div class="m-kicker">'+icon('pause',14)+' 对局暂停</div><h2>'+roundName()+'</h2><div class="m-pause-round">'+state.honba+' 本场<span>·</span>余牌 '+state.wall.length+' 枚</div>'+
       '<p class="m-detail">'+(app.storageOK===false?'进度仅在本次会话内保留。':'牌局进度已自动保存。')+'</p><div class="m-menubtns">'+
       '<button class="m-btn m-play" data-ui="close">'+icon('play',15)+' 继续对局</button>'+
+      '<button class="m-btn" data-ui="tuning">'+icon('tuning',15)+' 操作设置</button>'+
       '<button class="m-btn" data-ui="feedback">'+icon('feedback',15)+' 牌桌反馈</button>'+
       '<button class="m-btn" data-ui="rules">'+icon('help',15)+' 对局规则</button>'+
       '<button class="m-btn m-quiet" data-ui="lobby">'+icon('back',15)+(app.storageOK===false?' 返回大厅':' 保存并返回大厅')+'</button></div>','m-pause');
@@ -2318,16 +3342,19 @@ const Table = (() => {
     return '';
   }
   function tableHeader(){
-    const mode=state.mode==='east'?'东风战':'一局战';
-    const myDecision=actions.length>0 && !['result','over'].includes(state.phase);
+    const mode=state.mode==='team'?'团体战':state.mode==='east'?'东风战':'一局战';
+    const enabled=settings.filter(([key])=>options[key]&&key!=='autoSort').map(([,title])=>title).join('、');
+    const compact=(options.autoWin?'<span>自和</span>':'')+(options.noCalls?'<span>不鸣</span>':'');
+    const myDecision=actions.length>0 && !autoPass() && !['result','over'].includes(state.phase);
     let status;
     if(state.phase==='result'||state.phase==='over')status='本局结束';
-    else if(state.phase==='react')status=myDecision?'等你应答':'等待应答';
+    else if(state.phase==='react')status=autoPass()?'自动跳过':myDecision?'等你应答':'等待应答';
     else if(state.turn===0)status=state.phase==='draw'?'你摸牌':state.players[0].riichi&&actions.every(a=>a.type==='discard')?'自动摸切':'你的回合';
     else status=['','下家','对家','上家'][state.turn]+(state.phase==='draw'?'摸牌':'行动中');
     return '<header class="m-header"><div class="m-heading"><span class="m-logo" aria-hidden="true">'+face(33)+'</span>'+
       '<div><strong>雀一下</strong><small>'+mode+' <i></i><span'+(myDecision?' class="m-turn-now"':'')+'>'+status+'</span></small></div></div>'+
-      '<div class="m-tools"><button class="m-speed" data-ui="speed" title="切换电脑速度" aria-label="电脑速度 '+speed+' 倍，点击切换">'+icon('fast',16)+'<span>'+speed+'×</span></button>'+
+      '<div class="m-tools">'+(enabled?'<span class="m-auto-label" aria-hidden="true"><span>'+enabled+'</span><span>'+compact+'</span></span>':'')+'<button class="m-speed" data-ui="speed" title="切换电脑速度" aria-label="电脑速度 '+speed+' 倍，点击切换">'+icon('fast',16)+'<span>'+speed+'×</span></button>'+
+      '<button class="m-iconbtn m-quick'+(enabled?' m-quick-on':'')+'" data-ui="tuning" aria-label="操作设置'+(enabled?'，已开启'+enabled:'')+'" title="操作设置">'+icon('tuning')+'</button>'+
       '<button class="m-iconbtn" data-ui="log" aria-label="对局记录" title="对局记录">'+icon('log')+'</button>'+
       '<button class="m-iconbtn" data-ui="pause" aria-label="暂停菜单" title="暂停菜单">'+icon('pause')+'</button></div></header>';
   }
@@ -2337,7 +3364,7 @@ const Table = (() => {
     const seat=play?play.seat:state.dealer;
     const player=state.players[seat], actor=char(player.character);
     const discard=play&&!kan?player.river.at(-1):null;
-    const title=kan?'杠牌宣言':play?'最近舍牌':'本局庄家';
+    const title=(kan?'杠牌宣言':play?'最近舍牌':'本局庄家')+(school(seat)?' · '+school(seat):'');
     const marks=[winds[Game.seatWind(state,seat)]+'家'];
     if(kan)marks.push(labels[kan.kan]||'杠');
     else if(discard){
@@ -2352,31 +3379,64 @@ const Table = (() => {
     const entries=state.log.slice(-5).reverse().map(line=>'<li>'+esc(line)+'</li>').join('');
     return '<aside class="m-live" aria-label="牌桌动态">'+
       '<button class="m-spot'+(play?'':' m-opening')+'" style="--spot-color:'+actor.color+'" type="button" data-inspect="'+seat+'" title="查看'+esc(actor.name)+'的牌河" aria-label="'+esc(title+'，'+subject+'，'+caption+'，查看牌河')+'">'+characterPortrait(actor,'m-spot-portrait')+
-      '<span class="m-spot-caption"><span class="m-spot-label">'+title+'</span>'+
+      '<span class="m-spot-caption"><span class="m-spot-label">'+esc(title)+'</span>'+
       '<span class="m-spot-main">'+(play?small(play.tile):'')+'<span><strong>'+esc(subject)+'</strong><span>'+esc(caption)+'</span></span></span></span></button>'+
       '<section class="m-feed"><div class="m-feed-head"><h2>本局记录</h2><button class="m-feed-open" data-ui="log" aria-label="查看完整对局记录">查看全部 <span aria-hidden="true">›</span></button></div>'+
       '<ol>'+entries+'</ol></section>'+
       '<section class="m-ability-note" style="--spot-color:'+c.color+'"><div class="m-ability-head"><span>'+icon('skill',15)+' 我的技能</span><small>'+esc(status)+'</small></div>'+
-      '<h2>'+esc(c.skill)+'</h2><p>'+esc(c.desc)+'</p></section></aside>';
+      '<h2>'+esc(c.skill)+'</h2><p>'+esc(c.desc)+'</p>'+passiveInfo(c)+'</section></aside>';
   }
   function announceDecision(){
     const region=document.getElementById('table-announce');
     let notice='';
-    if(!modal && state.phase==='react' && actions.length){
+    if(!modal && state.phase==='react' && actions.length && !autoPass()){
       const q=state.pending;
       notice=char(state.players[q.seat].character).name+(q.kan?'宣告杠牌':'打出')+name(q.tile)+'。可以'+actions.map(actionLabel).join('、')+'。';
+    }else if(!modal && actions.some(a=>a.type==='keepTop')){
+      notice='山顶是'+name(state.wall.at(-1))+'。请决定保留或送到山底。';
     }else if(!modal && state.phase==='discard' && state.turn===0 && !state.players[0].riichi){
       const p=state.players[0];
       notice='你的回合。'+(p.drawn==null?'请选择舍牌。':'摸入'+name(p.drawn)+'。')+
-        (actions.some(a=>a.type==='tsumo')?'可以自摸。':'');
+        (actions.some(a=>a.type==='tsumo')?'可以自摸。':'')+
+        (state.skillMode==='super'&&p.passiveIntel?'被动，'+p.passiveIntel:'');
     }
     if(region.textContent!==notice)region.textContent=notice;
+  }
+  function restoreFocus(target){
+    if(target && !document.hidden && !document.querySelector('#overlay:not([hidden])'))target.focus({preventScroll:true});
+  }
+  // Selecting and previewing a tile never changes the engine state. Reuse the
+  // board, portraits and live discard animations, and patch just the rack and matches.
+  function updateChoice(){
+    const focused=focusSelector(document.activeElement);
+    root().querySelector('.m-shell').classList.toggle('m-declaring',declaring);
+    root().querySelector('.m-rack').outerHTML=handPanel();
+    const tile=state.players[0].hand[selected];
+    for(const river of root().querySelectorAll('.m-river')){
+      const seat=Number(river.dataset.inspect),entries=state.players[seat].river;
+      let matches=0;
+      for(const slot of river.querySelectorAll('[data-river-index].m-discard')){
+        const same=entries[Number(slot.dataset.riverIndex)].tile===tile;
+        slot.classList.toggle('m-hand-match',same);
+        if(same)matches++;
+      }
+      river.setAttribute('aria-label',riverLabel(seat,tile,matches));
+    }
+    if(focused)restoreFocus(root().querySelector(focused+':enabled'));
+    TableFX.refresh('',state.phase);
+  }
+  function decisionOptions(){
+    const available=Game.actions(state);
+    if(options.noCalls && state.phase==='react')return available.filter(a=>a.type==='ron'||a.type==='pass');
+    return available;
   }
   function render(){
     if(!active||!state)return;
     const previousDialog=root().querySelector('.m-dialog');
     const previouslyFocused=focusSelector(document.activeElement);
-    stopClock(); actions=Game.actions(state)||[];
+    stopClock(); actions=decisionOptions();
+    root().classList.toggle('m-threat',!state.result&&state.players.slice(1).some(p=>p.riichi));
+    root().classList.toggle('m-final-draws',!state.result&&state.wall.length<=12);
     root().innerHTML='<div class="m-shell'+(declaring?' m-declaring':'')+'">'+tableHeader()+stage()+handPanel()+tableRail()+panel()+'</div>';
     const currentDialog=root().querySelector('.m-dialog');
     let target=null;
@@ -2391,34 +3451,44 @@ const Table = (() => {
     }else if(previouslyFocused){
       target=root().querySelector(previouslyFocused+':enabled');
     }
-    if(target && !document.hidden && !document.querySelector('#overlay:not([hidden])'))target.focus({preventScroll:true});
+    restoreFocus(target);
     announceDecision();
     TableFX.refresh(modal,state.phase);
     schedule();
+  }
+  function autoPass(){
+    return options.noCalls && state.phase==='react' && actions.length===1 && actions[0].type==='pass';
   }
   function schedule(){
     if(modal||document.hidden||!active||['result','over'].includes(state.phase))return;
     const autoRiichi=state.players[0].riichi && state.phase==='discard' && state.turn===0 &&
       actions.length && actions.every(a=>a.type==='discard');
-    if(actions.length && !autoRiichi)return;
+    const win=actions.find(a=>a.type==='ron'||a.type==='tsumo');
+    const automatic=autoRiichi||autoPass()?actions[0]:options.autoWin&&win;
+    if(actions.length && !automatic)return;
     const wait=state.phase==='draw'?225:state.phase==='react'?340:550;
     timer=setTimeout(()=>{
       if(!active||modal||document.hidden)return;
-      const before=TableFX.snapshot(state,autoRiichi && root().querySelector('.m-handtile.m-drawn'));
-      const ok=autoRiichi? Game.act(state,actions[0]) : Game.step(state);
+      if(automatic){act(automatic,true);return}
+      const before=TableFX.snapshot(state);
+      const ok=Game.step(state);
       if(ok===false)return;
       resetChoice();save();render();
       TableFX.present(before,state,speed);
     },Math.round(wait/speed));
   }
-  function resetChoice(){selected=-1; declaring=false;}
-  function act(action){
+  function resetChoice(){selected=-1; declaring=false;arranging=false;}
+  function act(action,automatic=false){
     if(!action)return;
     const discarding=action.type==='discard'||action.type==='riichi';
     const source=discarding&&Number.isInteger(action.handIndex)&&root().querySelector('[data-hand="'+action.handIndex+'"]');
     const before=TableFX.snapshot(state,source);
+    if(!options.autoSort && discarding){
+      const p=state.players[0];
+      state.manualOrder=handSlots(p).filter(j=>j!==action.handIndex).map(j=>p.hand[j]);
+    }
     if(Game.act(state,action)===false){render();return;}
-    if(!discarding)sound(action.type==='skill'?'skill':state.result?.winner===0?'win':'tap');
+    if(!automatic&&!discarding&&!state.result)sound(action.type==='skill'?'skill':'tap');
     resetChoice(); save(); render();
     TableFX.present(before,state,speed);
   }
@@ -2441,18 +3511,29 @@ const Table = (() => {
   }
   function onClick(e){
     const b=e.target.closest('button');if(!active||!b||!root().contains(b)||b.disabled)return;
-    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
+    if((state.result||modal)&&!b.closest('.m-dialog'))return;
+    if(b.dataset.option){
+      changeOption(b.dataset.option);
+      b.setAttribute('aria-checked',String(options[b.dataset.option]));
+      sound('tap');return;
+    }
+    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info','tuning'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
     if(b.hasAttribute('data-inspect')){modal='river'+b.dataset.inspect;sound('tap');render();return;}
     if(b.hasAttribute('data-hand')){
       const j=Number(b.dataset.hand);
-      if(selected===j){discardSelected();}
-      else {selected=j; app.feedback('selection');sound('tap');render();revealDecision();} return;
+      if(arranging)swapSlot(j);
+      else if(selected===j){discardSelected();return}
+      else selected=j;
+      app.feedback('selection');sound('tap');updateChoice();revealDecision();return;
     }
     if(b.hasAttribute('data-act')){act(actions[Number(b.dataset.act)]);return;}
     switch(b.dataset.ui){
       case 'discard':discardSelected();return;
-      case 'waits':waitsOpen=!waitsOpen;break;
-      case 'riichi':declaring=!declaring;selected=-1;break;
+      case 'waits':waitsOpen=!waitsOpen;sound('tap');updateChoice();return;
+      case 'riichi':declaring=!declaring;selected=-1;sound('tap');updateChoice();return;
+      case 'arrange':arranging=!arranging;selected=-1;sound('tap');updateChoice();return;
+      case 'sort':delete state.manualOrder;selected=-1;save();sound('tap');updateChoice();return;
+      case 'tuning':modal='tuning';break;
       case 'pause':modal='pause';save();break;
       case 'skill-info':modal='skill-info';break;
       case 'log':modal='log';break;
@@ -2462,14 +3543,68 @@ const Table = (() => {
       case 'feedback':app.showFeedback(b);return;
       case 'lobby':leave();return;
       case 'next':waitsOpen=false;TableFX.reset();Game.next(state);resetChoice();save();break;
-      case 'replay':start(state.players.map(p=>p.character),state.mode,state.skills,state.randomStart);return;
+      case 'review':Records.open('review',b,state);return;
+      case 'replay':{
+        const settings=Game.optionsFor(state);
+        delete settings.seed;
+        start(settings);
+        return;
+      }
       default:return;
     }
     sound('tap');render();
   }
   document.addEventListener('click',onClick);
+  function shortcut(e){
+    if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+    const key=e.key.toLowerCase();
+    if(key==='escape'){
+      if(arranging||declaring||selected!==-1){resetChoice();updateChoice();}
+      else root().querySelector('[data-ui="pause"]').click();
+      return;
+    }
+    if(key==='arrowleft'||key==='arrowright'){
+      const tiles=[...root().querySelectorAll('.m-handtile:enabled')];
+      if(!tiles.length)return;
+      e.preventDefault();
+      const i=tiles.indexOf(document.activeElement);
+      const step=key==='arrowleft'?-1:1;
+      const next=i<0?(step<0?tiles.length-1:0):(i+step+tiles.length)%tiles.length;
+      const target=tiles[next];
+      restoreFocus(target);
+      if(!arranging){
+        selected=Number(target.dataset.hand);
+        updateChoice();
+        revealDecision();
+      }
+      return;
+    }
+    if(e.repeat){
+      if(key==='enter'||key===' ')e.preventDefault();
+      return;
+    }
+    if(key==='enter' && document.activeElement?.matches('#game .m-handtile:enabled')){
+      e.preventDefault();
+      document.activeElement.click();
+      return;
+    }
+    if(arranging)return;
+    const keys={r:'[data-ui="riichi"]',s:'.m-skill'};
+    let selector=keys[key];
+    if(key==='p'||key==='w'){
+      const win=actions.findIndex(a=>a.type==='ron'||a.type==='tsumo');
+      if(key==='p'&&win>=0)return;
+      const index=key==='w'?win:actions.findIndex(a=>a.type==='pass');
+      if(index<0)return;
+      selector='[data-act="'+index+'"]';
+    }
+    if(!selector)return;
+    const button=root().querySelector(selector+':enabled');
+    if(button){e.preventDefault();button.click();}
+  }
   document.addEventListener('keydown',e=>{
     if(!active||e.defaultPrevented||document.querySelector('#overlay:not([hidden])'))return;
+    if(!modal&&!state.result){shortcut(e);return}
     if(e.key==='Escape' && modal){e.preventDefault();modal='';render();}
     else if((e.key==='Tab'||e.code==='Tab') && (modal||state.phase==='result'||state.phase==='over')){
       const items=[...root().querySelectorAll('.m-dialog button:enabled, .m-dialog summary')].filter(el=>el.getClientRects().length);
@@ -2510,6 +3645,11 @@ const app=(()=>{
   shuffle:'M3 7h3c4 0 8 10 12 10h3m-4-4 4 4-4 4M3 17h3c2 0 4-3 6-6m2-2c2-2 3-2 6-2m-3-4 4 4-4 4',
   book:'M3 5.5c3-1.2 6-.6 9 1.5 3-2.1 6-2.7 9-1.5V19c-3-1.2-6-.6-9 1.5-3-2.1-6-2.7-9-1.5ZM12 7v13',
   play:'M7 3.8 20 12 7 20.2Z',
+  stats:'M4 20V10h4v10m2 0V4h4v16m2 0v-7h4v7M2 20h20',
+  tiles:'M8 18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v1m-3 1h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm4 4 2 3-2 3-2-3Z',
+  review:'M3 4v5h5M3.6 9a9 9 0 1 1-.1 6M10 8l6 4-6 4Z',
+  archive:'M3 4h18v5H3ZM5 9v11h14V9m-9 4h4',
+  up:'M5 15l7-7 7 7',down:'M5 9l7 7 7-7',
   sliders:'M3 7h5m5 0h8M3 17h10m5 0h3M8 4v6m5-3h-5m5 7v6m0-3h5',
   sound:'M3 9h4l5-4v14l-5-4H3ZM16 8a6 6 0 0 1 0 8m2.5-11a10 10 0 0 1 0 14',
   mute:'M3 9h4l5-4v14l-5-4H3ZM16 9l5 6m0-6-5 6',
@@ -2538,7 +3678,45 @@ const app=(()=>{
   for(const id of candidates)if(lookup(id)&&!ids.includes(id)){ids.push(id);if(ids.length===4)break}
   return ids;
  }
- const cfg={lineup:normalizeSeats(storedPrefs.lineup || (Array.isArray(saved?.players)?saved.players.map(p=>p?.character):null),storedPrefs.character),mode:storedPrefs.mode==='single'?'single':'east',randomStart:storedPrefs.randomStart!==false,skills:storedPrefs.skills!==false,sfx:storedPrefs.sfx===true,haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false};
+ const modes={single:'一局战',east:'东风战',team:'团体战'};
+ const skillModes={standard:'标准',classic:'经典',super:'超能力'};
+ const difficulties={casual:'休闲',advanced:'进阶',expert:'专家'};
+ const roles=['先锋','次锋','中坚','副将','大将'];
+ // School membership comes from the roster. The initial order is independent of card release order.
+ const startingOrders=[
+  ['yuuki','mako','hisa','nodoka','saki'],['jun','tomoki','hajime','touka','koromo'],
+  ['mihoko','miharu','seika','sumiyo','kana'],['kuro','yuu','ako','arata','shizuno'],
+  ['teru','takami','sumire','seiko','awai'],['toki','izumi','sera','hiroko','ryuuka'],
+  ['mutsuki','kaori','satomi','momoko','yumi'],['komaki','tomoe','haru','hatsumi','kasumi'],
+  ['suzu','yuuko','hiroe','kinue','kyouko'],['shiromi','aislinn','kurumi','sae','toyone']
+ ];
+ function schoolOf(team){return lookup(team?.[0])?.school}
+ function validTeam(team,school){
+  return !!school&&Array.isArray(team)&&team.length===roles.length&&new Set(team).size===roles.length&&
+   team.every(id=>lookup(id)?.school===school);
+ }
+ function validTeams(teams){
+  return Array.isArray(teams)&&teams.length===4&&new Set(teams.map(schoolOf)).size===4&&
+   teams.every(team=>validTeam(team,schoolOf(team)));
+ }
+ function defaultTeam(school){
+  return startingOrders.find(team=>validTeam(team,school))?.slice()||
+   CHARS.filter(c=>c.school===school).slice(0,roles.length).map(c=>c.id);
+ }
+ const pickOption=(choices,value,fallback)=>Object.keys(choices).includes(value)?value:fallback;
+ const skillModeFor=s=>pickOption(skillModes,s.skillMode,s.skills===false?'standard':'classic');
+ const difficultyFor=s=>pickOption(difficulties,s.difficulty,'advanced');
+ const cleanSeed=value=>typeof value==='string'?value.trim().slice(0,64):'';
+ const lineup=normalizeSeats(storedPrefs.lineup || (Array.isArray(saved?.players)?saved.players.map(p=>p?.character):null),storedPrefs.character);
+ const defaultSchools=[...new Set([...lineup.map(id=>lookup(id).school),...schools])].slice(0,4);
+ const skillMode=skillModeFor(storedPrefs);
+ const cfg={
+  lineup,mode:pickOption(modes,storedPrefs.mode,'east'),
+  teams:validTeams(storedPrefs.teams)?storedPrefs.teams:defaultSchools.map(defaultTeam),
+  skillMode,skills:skillMode!=='standard',difficulty:difficultyFor(storedPrefs),seed:cleanSeed(storedPrefs.seed),
+  randomStart:storedPrefs.randomStart!==false,sfx:storedPrefs.sfx===true,
+  haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false
+ };
  const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
  const motionEnabled=()=>cfg.motion&&!reducedMotion?.matches;
  const canVibrate=()=>typeof navigator.vibrate==='function';
@@ -2570,19 +3748,32 @@ const app=(()=>{
  else reducedMotion?.addListener?.(syncMotion);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopVibration()});
  window.addEventListener('pagehide',stopVibration);
- function valid(s){return s&&s.version===1&&['single','east'].includes(s.mode)&&['draw','discard','react','result'].includes(s.phase)&&s.players?.length===4&&Array.isArray(s.wall)&&s.players.every(p=>Array.isArray(p.hand)&&Array.isArray(p.calls)&&Array.isArray(p.river)&&CHARS.some(c=>c.id===p.character))}
+ function valid(s){
+  return !!s&&s.version===1&&Object.keys(modes).includes(s.mode)&&['draw','discard','react','result'].includes(s.phase)&&
+   Number.isInteger(s.roundIndex)&&s.roundIndex>=0&&s.roundIndex<(s.mode==='team'?5:4)&&
+   Array.isArray(s.players)&&s.players.length===4&&Array.isArray(s.wall)&&
+   (s.mode!=='team'||validTeams(s.teams))&&
+   s.players.every((p,i)=>Array.isArray(p?.hand)&&Array.isArray(p.calls)&&Array.isArray(p.river)&&Number.isFinite(p.score)&&
+    lookup(p.character)&&(s.mode!=='team'||s.teams[i][s.roundIndex]===p.character));
+ }
  if(!valid(saved))saved=null;
  function remember(){try{localStorage.setItem(prefKey,JSON.stringify(cfg))}catch{}}
  function saveGame(s){if(s.phase==='over'){clearSave();return}saved=s;try{localStorage.setItem(saveKey,JSON.stringify(s));storageOK=true}catch{storageOK=false}}
  function clearSave(){saved=null;try{localStorage.removeItem(saveKey)}catch{}}
- function sound(kind='tap'){
+ function sound(kind='tap',tier=0){
   if(!cfg.sfx)return;
   try{
    const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;
    audio ||= new Audio();if(audio.state==='suspended')audio.resume().catch(()=>{});
    const t=audio.currentTime;
    const tone=(freq,end,delay,tail,wave,vol)=>{const o=audio.createOscillator(),g=audio.createGain();o.type=wave;o.frequency.setValueAtTime(freq,t+delay);o.frequency.exponentialRampToValueAtTime(end,t+delay+tail);g.gain.setValueAtTime(.0001,t+delay);g.gain.exponentialRampToValueAtTime(vol,t+delay+.004);g.gain.exponentialRampToValueAtTime(.0001,t+delay+tail);o.connect(g).connect(audio.destination);o.start(t+delay);o.stop(t+delay+tail+.008)};
-   if(kind==='win'||kind==='skill'){(kind==='win'?[523,659,784,1046]:[523,784]).forEach((f,i)=>tone(f,f,.06*i,.18,'sine',.075))}
+   if(kind==='win'){
+    const rank=Math.max(0,Math.min(5,Math.trunc(tier)||0));
+    const melody=[523,659,784,1046,1318,1046,1318,1568,2093].slice(0,4+rank);
+    melody.forEach((f,i)=>tone(f,f,.065*i,i===melody.length-1 ? .3+.045*rank : .2,'sine',.065));
+    if(rank>=2)tone(261,261,0,.48+.06*rank,'triangle',.042);
+    if(rank===5)[523,659,784].forEach(f=>tone(f,f,.53,.62,'sine',.03));
+   }else if(kind==='skill'){[523,784].forEach((f,i)=>tone(f,f,.06*i,.18,'sine',.075))}
    else if(kind==='discard'){tone(820,230,0,.047,'triangle',.13);tone(1020,650,.018,.035,'sine',.055)}
    else tone(490,670,0,.055,'sine',.06);
   }catch{}
@@ -2592,45 +3783,84 @@ const app=(()=>{
   b.innerHTML=icon(cfg.sfx?'sound':'mute');
   b.setAttribute('aria-pressed',String(cfg.sfx));b.setAttribute('aria-label',cfg.sfx?'关闭音效':'开启音效');b.title=b.getAttribute('aria-label');
  }
+ const activeLineup=()=>cfg.mode==='team'?cfg.teams.map(team=>team[0]):cfg.lineup;
+ const skillLabel=s=>({standard:'标准规则',classic:'经典技能',super:'超能力'})[skillModeFor(s)];
+ const matchLabel=s=>[modes[s.mode],skillLabel(s),difficulties[difficultyFor(s)]+'对手'].join(' · ');
+ const passiveDescription=c=>c.passive?'<span class="passive-desc">被动 · '+c.passive+'</span>':'';
+ function paintSeed(){
+  const note=$('nextMatch');
+  note.textContent=(saved?matchLabel(cfg):'')+(cfg.seed?(saved?' · ':'')+'固定种子 '+cfg.seed:'');
+  note.hidden=!saved&&!cfg.seed;
+  if(!saved){
+   $('saveSummary').hidden=!cfg.seed;
+   $('saveSummary').textContent=cfg.seed?'已固定牌山种子':'';
+  }
+ }
  function paintCards(){
-  $('cards').innerHTML=cfg.lineup.map((id,i)=>{
-   const c=lookup(id);
-   return '<button class="pick seat-preview" data-edit-seat="'+i+'" style="--accent:'+c.color+'" aria-label="配置'+seatNames[i]+'的角色，目前是'+c.name+'">'+characterPortrait(c)+'<span class="pick-seat '+(!i?'is-me':'')+'">'+(i?'电脑 · '+seatNames[i]:'我的雀士')+'</span><span class="pick-copy"><span class="pick-name">'+c.name+'</span><span class="pick-skill">'+icon(c.icon)+c.skill+'</span></span></button>';
+  const team=cfg.mode==='team',ids=activeLineup();
+  $('rosterTitle').textContent=saved?'新局阵容':team?'先锋阵容':'本桌阵容';
+  $('rosterCount').innerHTML=team?schools.length+' 所学校<span> · 五人接力</span>':CHARS.length+' 位雀士<span> · 点击席位换人</span>';
+  $('rosterPlay').querySelector('span').textContent=team?'配置校队':'配置四席';
+  $('cards').innerHTML=ids.map((id,i)=>{
+   const c=lookup(id),name=team?c.school:c.name;
+   const subtitle=team?'先锋 · '+c.name:cfg.skills?icon(c.icon)+c.skill:c.school;
+   const seatLabel=i?'电脑 · '+seatNames[i]:team?'我的校队':'我的雀士';
+   return '<button class="pick seat-preview" data-edit-seat="'+i+'" style="--accent:'+c.color+'" aria-label="配置'+seatNames[i]+'，目前是'+name+(team?'，先锋'+c.name:'')+'">'+characterPortrait(c)+'<span class="pick-seat '+(!i?'is-me':'')+'">'+seatLabel+'</span><span class="pick-copy"><span class="pick-name">'+name+'</span><span class="pick-skill">'+subtitle+'</span></span></button>';
   }).join('');
-  const c=lookup(cfg.lineup[0]),brief=$('skillBrief');
+  const c=lookup(ids[0]),brief=$('skillBrief');
   brief.style.setProperty('--accent',c.color);
-  brief.innerHTML='<span class="brief-icon">'+icon(c.icon)+'</span><div class="brief-body"><strong>'+c.name+' · '+c.skill+'</strong><span>'+c.desc+'</span></div><button class="brief-play" id="rosterPlay">配置四席 '+icon('arrow')+'</button>';
-  $('rosterPlay').onclick=e=>openDraft(0,e.currentTarget);
+  const title=team?c.school+' · 出场顺序':c.name+' · '+(cfg.skills?c.skill:'标准规则');
+  const info=team?cfg.teams[0].map(id=>lookup(id).name).join(' → '):
+   cfg.skills?c.desc:'四家均不发动主动或被动技能。';
+  brief.innerHTML='<span class="brief-icon">'+icon(team?'tiles':cfg.skills?c.icon:'book')+'</span><div class="brief-body"><strong>'+title+'</strong><span>'+info+'</span>'+(!team&&cfg.skillMode==='super'?passiveDescription(c):'')+'</div>';
  }
  function summary(){
-  $('play').querySelector('span').textContent=saved?'继续对局':'准备对局';
-  const mode=saved?saved.mode:cfg.mode;$('modeText').textContent=mode==='east'?'东风战':'一局战';
-  paintSound();paintCards();
+  const current=saved||cfg;
+  $('play').querySelector('span').textContent=saved?'继续对局':'快速开局';
+  $('modeText').textContent=modes[current.mode];
+  $('skillText').textContent=skillLabel(current);
+  $('levelText').textContent=difficulties[difficultyFor(current)]+'对手';
+  const note=$('saveSummary');
+  if(saved){
+   note.hidden=false;
+   const p=saved.players[0],name=saved.mode==='team'?Game.school(saved,0):lookup(p.character).name;
+   const stage=Game.stageName(saved)+(saved.honba?' '+saved.honba+' 本场':'');
+   note.textContent=[stage,name,p.score.toLocaleString('zh-CN')+' 点',saved.phase==='result'?'结算中':''].filter(Boolean).join(' · ');
+  }
+  paintSeed();paintSound();paintCards();
  }
  function goLobby(){
   $('lobby').hidden=false;$('lobby').classList.remove('hidden');$('game').hidden=true;$('game').classList.add('hidden');summary();window.scrollTo(0,0);
  }
- function fitDraftViewport(){
+ function fitSheetViewport(){
   const view=window.visualViewport, overlay=$('overlay');
-  const keyboard=sheetType==='draft' && view && view.width<=600 && Math.abs(view.scale-1)<0.05 && window.innerHeight-view.height>100;
+  const keyboard=(sheetType==='draft'||sheetType==='settings')&&view&&(view.width<=600||view.height<=480)&&
+   Math.abs(view.scale-1)<0.05&&window.innerHeight-view.height>100;
   overlay.classList.toggle('draft-keyboard',!!keyboard);
   if(keyboard){
    overlay.style.setProperty('--draft-height',view.height+'px');
    overlay.style.setProperty('--draft-top',view.offsetTop+'px');
+   if(sheetType==='settings'&&document.activeElement?.id==='seed'){
+    document.activeElement.scrollIntoView({block:'nearest'});
+   }
   }
  }
- window.visualViewport?.addEventListener('resize',fitDraftViewport);
- window.visualViewport?.addEventListener('scroll',fitDraftViewport);
+ window.visualViewport?.addEventListener('resize',fitSheetViewport);
+ window.visualViewport?.addEventListener('scroll',fitSheetViewport);
  function showSheet(title,body,type,opener){
   stopDraftObserver();
   if($('overlay').hidden)focusReturn=opener||document.activeElement;
-  sheetType=type;document.querySelector('.app-sheet').classList.toggle('is-draft',type==='draft');$('sheet-title').textContent=title;$('sheet-body').innerHTML=body;
+  const sheet=document.querySelector('.app-sheet');
+  sheetType=type;
+  for(const kind of ['draft','team','records','settings','install','rules'])sheet.classList.toggle('is-'+kind,type===kind);
+  $('sheet-title').textContent=title;$('sheet-body').innerHTML=body;
+  $('lobby').inert=true;
   if(!$('game').hidden&&!$('game').classList.contains('hidden'))$('game').inert=true;
-  $('overlay').hidden=false;fitDraftViewport();document.querySelector('.app-sheet').focus({preventScroll:true});
+  $('overlay').hidden=false;fitSheetViewport();sheet.scrollTop=0;sheet.focus({preventScroll:true});
  }
  function closeSheet(){
   stopDraftObserver();
-  $('overlay').hidden=true;sheetType='';fitDraftViewport();$('game').inert=false;
+  $('overlay').hidden=true;sheetType='';fitSheetViewport();$('game').inert=false;$('lobby').inert=false;
   let opener=focusReturn;
   if(opener && !opener.isConnected){
    if(opener.dataset.ui)opener=$('game').querySelector('[data-ui="'+opener.dataset.ui+'"]');
@@ -2679,7 +3909,7 @@ const app=(()=>{
   const schools=draftGroups.map(group=>'<button type="button" data-school="'+group.key+'" aria-pressed="false">'+
    (group.key==='0'?'全部学校':group.label)+'</button>').join('');
   const styles=playstyles.map(style=>'<option>'+style+'</option>').join('');
-  $('sheet-body').innerHTML='<div class="draft-surface"><div class="draft-toolbar"><span>'+ (cfg.mode==='east'?'东风战':'一局战')+' · '+(cfg.skills?'技能开启':'通常规则')+'</span><button id="shuffleTeam">'+icon('shuffle')+' 随机三位对手</button></div>'+
+  $('sheet-body').innerHTML='<div class="draft-surface"><div class="draft-toolbar"><span>'+matchLabel(cfg)+'</span><button id="shuffleTeam">'+icon('shuffle')+' 随机三位对手</button></div>'+
    '<div class="draft-seats" id="draftSeats" aria-label="四个席位"></div><p class="draft-instruction">先选席位，再点头像查看技能，确认后入座。</p>'+
    '<div class="draft-filters"><label class="draft-search">'+icon('search')+'<input type="search" id="draftSearch" aria-label="搜索雀士姓名或技能" aria-controls="draftPool" placeholder="搜姓名或技能" autocomplete="off" spellcheck="false"></label>'+
    '<button type="button" id="draftSchoolToggle" aria-expanded="false" aria-controls="draftSchools"><span></span><i aria-hidden="true"></i></button>'+
@@ -2720,7 +3950,8 @@ const app=(()=>{
   const confirmLabel=occupied<0?'确认入座':'确认换位';
   const pendingNote=occupied<0?'将由'+c.name+'替换'+lookup(cfg.lineup[editSeat]).name:
    c.name+'在'+seatNames[occupied]+'席，确认后与'+lookup(cfg.lineup[editSeat]).name+'换位';
-  $('draftFooter').innerHTML='<div class="draft-intel" aria-live="polite"><span class="draft-emblem" style="--accent:'+c.color+'">'+icon(c.icon)+'</span><div><small>'+(pending?'预览':'已入座')+' · '+c.school+' · '+c.playstyle+'</small><strong id="draftSkillName">'+c.name+' <i>/</i> '+c.skill+'</strong><p id="draftSkillDesc">'+c.desc+'</p></div></div>'+
+  const detail=cfg.skills?c.desc+(cfg.skillMode==='super'?passiveDescription(c):''):'标准模式下四家均不使用技能。';
+  $('draftFooter').innerHTML='<div class="draft-intel" aria-live="polite"><span class="draft-emblem" style="--accent:'+c.color+'">'+icon(c.icon)+'</span><div><small>'+(pending?'预览':'已入座')+' · '+c.school+' · '+c.playstyle+'</small><strong id="draftSkillName">'+c.name+' <i>/</i> '+c.skill+'</strong><p id="draftSkillDesc">'+detail+'</p></div></div>'+
    '<div class="draft-ready"><span role="status">'+(pending?pendingNote:message || (saved?'开新局会替换已保存的牌局。':'四席已就绪'))+'</span><div class="draft-actions">'+
    (pending?'<button id="keepPick">保留原人选</button><button id="assignPick">'+confirmLabel+'</button>':'')+
    '<button id="deal" class="btn-gold"'+(pending?' disabled':'')+'>'+icon('play')+(saved?'开始新对局':'开始对局')+'</button></div></div>';
@@ -2729,6 +3960,7 @@ const app=(()=>{
   if(focusSelector)$('sheet-body').querySelector(focusSelector)?.focus({preventScroll:true});
  }
  function openDraft(seat=0,opener){
+  if(cfg.mode==='team'){openTeams(seat,opener);return}
   editSeat=seat;draftGroup=draftGroups[0];draftStyle='';draftQuery='';previewId=cfg.lineup[seat];showSheet('赛前选人','', 'draft',opener);renderDraft();
  }
  function assignPreview(){
@@ -2747,23 +3979,85 @@ const app=(()=>{
   cfg.lineup=[self,...pool.slice(0,3)];previewId=cfg.lineup[editSeat];
   remember();paintCards();sound();renderDraft('已随机分配三位电脑对手',true,'#shuffleTeam');
  }
- function start(){
-  closeSheet();sound('skill');Table.start(cfg.lineup.slice(),cfg.mode,cfg.skills,cfg.randomStart);
+ function openTeams(seat,opener){
+  editSeat=seat;
+  showSheet('校际团体战',
+   '<p class="team-format">四校各持 100,000 点，五人每人打一局，点数与供托由队友接力。每局轮庄，无连庄或击飞。</p>'+
+   '<div id="teamSeats" role="group" aria-label="选择要编辑的校队"></div>'+
+   '<div class="team-picker"><label for="teamSchool">参赛学校</label><select id="teamSchool"></select><button id="resetTeam">恢复顺序</button></div>'+
+   '<p class="team-note" role="status" id="teamNote"></p>'+
+   '<ol id="teamLineup" aria-label="出场顺序"></ol>'+
+   '<div class="lineup-actions"><span>'+matchLabel(cfg)+'</span><button id="deal" class="btn-gold">'+icon('play')+(saved?'开始新对局':'开始对局')+'</button></div>',
+   'team',opener);
+  renderTeams();
  }
- function requestStart(){
-  if(!saved){start();return}
-  showSheet('开始新对局','<div class="guide-entry"><p>当前四席为'+cfg.lineup.map(id=>lookup(id).name).join('、')+'。开局会替换之前的进度。</p></div><div class="sheet-row-buttons"><button class="btn-glass sheet-cta" id="keepGame">返回选人</button><button class="btn-gold sheet-cta" id="newGame">确认开局</button></div>','confirm');
-  $('keepGame').onclick=()=>openDraft(editSeat);$('newGame').onclick=start;
+ function renderTeams(message='',focusSelector=''){
+  const current=cfg.teams[editSeat],assigned=cfg.teams.map(schoolOf);
+  $('teamSeats').innerHTML=assigned.map((name,i)=>
+   '<button data-team-seat="'+i+'" aria-pressed="'+(editSeat===i)+'"><small>'+(i?'电脑 · '+seatNames[i]:'我的校队')+'</small><strong>'+name+'</strong></button>'
+  ).join('');
+  $('teamSchool').innerHTML=schools.map((school,i)=>{
+   const seat=assigned.indexOf(school);
+   return '<option value="'+i+'"'+(seat===editSeat?' selected':'')+'>'+school+(seat>=0&&seat!==editSeat?'（与'+seatNames[seat]+'交换）':'')+'</option>';
+  }).join('');
+  $('teamNote').textContent=message||'选择已上场的学校会互换席位。用箭头调整下方出场顺序。';
+  $('teamLineup').innerHTML=current.map((id,i)=>{
+   const c=lookup(id);
+   const image=window.onlineArt?'<img src="assets/'+id+'-mini.webp" alt="" draggable="false">':characterPortrait(c);
+   const info=cfg.skills?'<details><summary>'+c.name+'<small>'+c.skill+'</small></summary><p>'+c.desc+(cfg.skillMode==='super'?passiveDescription(c):'')+'</p></details>':'<strong>'+c.name+'</strong>';
+   const move=(amount,iconName,label)=>'<button data-team-move="'+amount+'" data-role="'+i+'" aria-label="'+label+c.name+'"'+
+    (i+amount<0||i+amount>=roles.length?' disabled':'')+'>'+icon(iconName)+'</button>';
+   return '<li><span>'+roles[i]+'</span>'+image+info+move(-1,'up','上移')+move(1,'down','下移')+'</li>';
+  }).join('');
+  $('deal').disabled=!validTeams(cfg.teams);
+  if(focusSelector)$('sheet-body').querySelector(focusSelector)?.focus({preventScroll:true});
  }
- const settingLabels={randomStart:'随机起家',skills:'角色技能',sfx:'牌桌音效',motion:'牌桌动效',haptics:'操作震动'};
+ function applyTeamEdit(message,focusSelector){
+  remember();paintCards();sound();renderTeams(message,focusSelector);
+ }
+ function chooseSchool(school){
+  const other=cfg.teams.findIndex(team=>schoolOf(team)===school);
+  if(!schools.includes(school)||editSeat===other)return;
+  if(other>=0){
+   [cfg.teams[other],cfg.teams[editSeat]]=[cfg.teams[editSeat],cfg.teams[other]];
+  }else cfg.teams[editSeat]=defaultTeam(school);
+  applyTeamEdit(seatNames[editSeat]+'已选'+school+(other>=0?'，与'+seatNames[other]+'交换席位。':'。'),'#teamSchool');
+ }
+ function moveMember(index,step){
+  const team=cfg.teams[editSeat],next=index+step;
+  if(!team[index]||!team[next])return;
+  [team[index],team[next]]=[team[next],team[index]];
+  const direction=team[next+step]?step:-step;
+  applyTeamEdit(lookup(team[next]).name+'已调整为'+roles[next]+'。','[data-role="'+next+'"][data-team-move="'+direction+'"]');
+ }
+ function gameOptions(){
+  const {mode,randomStart,skillMode,skills,difficulty,seed}=cfg;
+  return {characters:activeLineup().slice(),mode,randomStart,skillMode,skills,difficulty,seed,
+   teams:mode==='team'?cfg.teams.map(team=>team.slice()):undefined};
+ }
+ function start(options){
+  if(!$('overlay').hidden)closeSheet();
+  sound('skill');Table.start(options);
+ }
+ function requestStart(options=gameOptions(),challenge=false){
+  if(!saved&&!challenge){start(options);return}
+  const names=options.mode==='team'?options.teams.map(schoolOf):options.characters.map(id=>lookup(id).name);
+  showSheet(challenge?'重打同一牌山':'开始新对局',
+   '<div class="guide-entry"><strong>'+matchLabel(options)+'</strong><p>'+names.join('、')+'</p>'+
+   (challenge?'<p>按原对局设置和种子重新开局。起始牌山相同，之后的选择会改变牌局走向。</p>':'')+
+   (saved?'<p class="replace-warning">确认开局将替换当前保存的对局进度。</p>':'')+'</div>'+
+   '<div class="sheet-row-buttons"><button class="btn-glass sheet-cta" id="keepGame">'+(challenge?'取消':'返回阵容')+'</button><button class="btn-gold sheet-cta" id="newGame">确认开局</button></div>','confirm');
+  $('keepGame').onclick=()=>challenge?closeSheet():openDraft(editSeat);
+  $('newGame').onclick=()=>start(options);
+ }
+ const settingLabels={randomStart:'随机起家',sfx:'牌桌音效',motion:'牌桌动效',haptics:'操作震动'};
  function settingRow(key){
   const label=settingLabels[key];
   return '<div class="option-row"><div><strong>'+label+'</strong><small id="pref-note-'+key+'"></small></div><button type="button" class="switch" role="switch" aria-label="'+label+'" aria-describedby="pref-note-'+key+'" data-switch="'+key+'"><span></span></button></div>';
  }
  function refreshSwitches(){
   const descriptions={
-   randomStart:cfg.randomStart?'每次开新的一局战，随机决定由谁坐庄。':'每次开新的一局战，都由你坐庄。',
-   skills:'每位雀士每局可主动发动一次。',
+   randomStart:cfg.randomStart?'首局随机决定庄家。':'首局由你坐庄。',
    sfx:'触牌、舍牌和技能提示音。',
    motion:reducedMotion?.matches?'系统已启用减弱动态效果，直接显示出牌结果和静态提示。':'显示四家出牌的手部动作、鸣牌动效和技能演出。关闭后直接显示结果。',
    haptics:canVibrate()?'选牌轻振，出牌、鸣牌与和牌各有节奏。':'当前浏览器未提供震动，牌桌保留视觉提示。'
@@ -2780,23 +4074,66 @@ const app=(()=>{
   refreshSwitches();
   $('backToPause').onclick=closeSheet;
  }
- function showSettings(){
-  const dealerOption=cfg.mode==='single'?settingRow('randomStart'):'';
-  showSheet('对局设置','<h3 class="sheet-sub">赛制</h3><div class="mode-options">'+[['single','一局战','只打一局，适合随手练习'],['east','东风战','东一局至东四局，可连庄']].map(([k,l,d])=>'<button data-mode="'+k+'" aria-pressed="'+(cfg.mode===k)+'"><strong>'+l+'</strong><small>'+d+'</small></button>').join('')+'</div>'+dealerOption+settingRow('skills')+settingRow('sfx')+settingRow('motion')+settingRow('haptics')+'<div class="sheet-note">每人 25,000 点起。赛制、起家及技能设置在新对局生效。</div><button class="btn-gold sheet-cta" id="applySetup">前往赛前选人</button>','settings');
+ const choiceGroups=[
+  {key:'mode',label:'赛制',attribute:'data-mode',choices:modes,notes:{
+   single:'每人 25,000 点，只打一局。',east:'每人 25,000 点，从东一局打到东四局，可连庄。',
+   team:'每校 100,000 点。四所学校各派五人，每人打一局。'}},
+  {key:'skillMode',label:'角色技能',attribute:'data-skill-mode',choices:skillModes,notes:{
+   standard:'四家均不使用主动或被动技能。',classic:'每名雀士每局有一次主动发动技能的机会。',
+   super:'保留主动技能，并在满足条件时自动触发角色被动。'}},
+  {key:'difficulty',label:'电脑难度',attribute:'data-difficulty',choices:difficulties,notes:{
+   casual:'电脑偏好进攻，适合练习做牌。',advanced:'电脑兼顾牌效与防守，遇到立直会判断安全牌。',
+   expert:'电脑会结合点差、巡目与副露威胁调整攻守。'}}
+ ];
+ function choicesRow({key,label,attribute,choices}){
+  return '<div class="setup-group"><h3 id="'+key+'-title">'+label+'</h3>'+
+   '<div class="mode-options" role="group" aria-labelledby="'+key+'-title" aria-describedby="'+key+'-note">'+
+   Object.entries(choices).map(([value,name])=>'<button type="button" '+attribute+'="'+value+'">'+name+'</button>').join('')+
+   '</div><p class="sheet-note" id="'+key+'-note"></p></div>';
+ }
+ function refreshSettings(){
+  for(const {key,attribute,notes} of choiceGroups){
+   for(const button of $('sheet-body').querySelectorAll('['+attribute+']')){
+    button.setAttribute('aria-pressed',String(button.getAttribute(attribute)===cfg[key]));
+   }
+   $(key+'-note').textContent=notes[cfg[key]];
+  }
+  $('dealerOption').hidden=cfg.mode==='east';
+  $('applySetup').textContent=cfg.mode==='team'?'配置校队':'前往选人';
   refreshSwitches();
+ }
+ function showSettings(opener){
+  showSheet('对局设置',
+   choicesRow(choiceGroups[0])+'<div id="dealerOption">'+settingRow('randomStart')+'</div>'+
+   choiceGroups.slice(1).map(choicesRow).join('')+
+   '<div class="seed-row"><label for="seed">牌山种子</label><input id="seed" type="text" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="seed-tip" placeholder="留空随机"><button type="button" id="clearSeed">清空</button></div>'+
+   '<p class="sheet-note" id="seed-tip">同规则、同种子可重现起始牌山。后续摸牌受出牌和鸣牌等选择影响。</p>'+
+   '<details class="feedback-settings"><summary>音效、动效与震动</summary>'+settingRow('sfx')+settingRow('motion')+settingRow('haptics')+'</details>'+
+   '<div class="lineup-actions"><span>'+(saved?'仅对新局生效，存档保留至开局。':'设置自动保存')+'</span><button class="btn-gold" id="applySetup"></button></div>','settings',opener);
+  const seedInput=$('seed');
+  seedInput.value=cfg.seed;
+  seedInput.oninput=()=>{
+   cfg.seed=cleanSeed(seedInput.value);remember();paintSeed();
+  };
+  $('clearSeed').onclick=()=>{seedInput.value='';seedInput.oninput();seedInput.focus()};
+  refreshSettings();
   $('applySetup').onclick=()=>{sound();openDraft(0)};
  }
  const entry=(heading,paragraph)=>'<div class="guide-entry"><strong>'+heading+'</strong><p>'+paragraph+'</p></div>';
  const group=(tiles)=>'<span class="guide-set">'+tiles.map(t=>'<span class="guide-tile">'+tileSVG(t)+'</span>').join('')+'</span>';
- function showRules(index=0){
+ function showRules(index=0,opener){
   guidePage=index;
   let body='';
   if(index===0){
-   body=entry('每回合做什么？','摸一张，打一张。点手牌将它选中，再点一次，或点「出牌」确认。上家是左手边，下家是右手边。')
+   body=entry('怎样开局？','点「快速开局」直接上桌。想换人时，点大厅的任一席位。已有进度时可选「继续对局」，或从下方新局阵容另开一局。')
+   +entry('每回合做什么？','摸一张，打一张。点手牌将它选中，再点一次，或点「出牌」确认。上家是左手边，下家是右手边。')
    +entry('怎样和牌？','基本牌形是四组面子加一对雀头。面子可以是同花色的三张连号，也可以是三张相同牌。和牌至少需要一役。')+'<div class="wait-row"><div class="guide-hand">'+[[0,1,2],[11,12,13],[24,25,26],[33,33,33],[31,31]].map(group).join('')+'</div></div><div class="rule-example">例：三组顺子、红中刻子、白板作雀头，以「役牌·中」和牌。</div>'
    +entry('先从立直入手','门前清听牌时，点「立直」再选宣言牌，可预览打出后听哪些牌。「未见」是扣除自己手牌和桌面公開牌后的枚数。确认宣言后支付 1,000 点供托，立直和牌时可翻里宝牌。')
    +entry('查看自己的听口','听牌后可展开手牌下方的「我的听口」，查看待牌、未见张数和振听原因。选中一张能打入听牌的牌，也能先预览再决定是否打出。')
-   +entry('自摸与荣和','自己摸到和牌张选「自摸」。他人打出和牌张可选「荣和」，由放铳者付款。');
+   +entry('自摸与荣和','自己摸到和牌张选「自摸」。他人打出和牌张可选「荣和」，由放铳者付款。')
+   +entry('操作设置','在牌桌或暂停菜单里可开启「自动和牌」或「不鸣牌」。不鸣牌时仍可荣和。关闭「自动理牌」后，出牌时可手动交换手牌位置。')
+   +entry('键盘操作','用 ← → 选牌，Enter 确认，Esc 取消选择或暂停。R 立直，S 技能，W 和牌。P 跳过鸣牌，有荣和机会时此快捷键无效。')
+   +entry('复盘与重赛','在大厅查看「个人战绩」和「役种图鉴」。用「牌谱复盘」回看牌局，或按原规则和种子重新挑战同一副起始牌山。不同选择会改变后续进程。');
   }else if(index===1){
    body=entry('吃、碰、杠','吃只可用上家的舍牌凑顺子。碰可用任一家舍牌凑刻子。四张同牌可杠，开杠后翻新宝牌指示牌，并摸一张岭上牌。')
    +entry('役与宝牌','本作支持食断。役牌刻子、断幺九、立直等可提供役。宝牌按指示牌的下一张计算，单靠宝牌无法和牌。')
@@ -2804,13 +4141,17 @@ const app=(()=>{
    +entry('振听','如果自己打过当前任意一种待牌，所有待牌都只能自摸。见逃会进入临时振听；立直后见逃则持续到本局结束。')
    +entry('结算与流局','点数按番、符和亲子关系结算。每本场增加 300 点荣和支付或每家 100 点自摸支付。荒牌时，听牌者与未听者之间分配 3,000 点。')
    +entry('双倍与复合役满','国士无双十三面、四暗刻单骑、纯正九莲宝灯、大四喜各计 2 倍役满。独立役满的倍数相加，例如大四喜加字一色共 3 倍役满。')
-   +entry('本桌约定','四人 136 张，无赤五；多人荣和采用头跳，距舍牌者摸牌顺序最近者优先。东风战无南入，有击飞。支持流局满贯和四类途中流局。未采用包牌或切上满贯。');
+   +entry('赛制与起家','一局战和东风战每人 25,000 点。东风战由你起家，无南入，有击飞。一局战与团体战可选择随机起家。')
+   +entry('团体战','选择四所不同的学校，每校 100,000 点。你依次操作本校的先锋、次锋、中坚、副将和大将，各打一局。每局轮庄，继承本校点数与桌上供托，无连庄或击飞，大将战结束后按学校排名。')
+   +entry('本桌约定','四人 136 张，无赤五。多人荣和采用头跳，距舍牌者摸牌顺序最近者优先。支持流局满贯和四类途中流局。未采用包牌或切上满贯。');
   }else{
-   body=entry('本作改编技能','技能根据角色的打牌特色改编。启用后每人每局各有一次机会。通常在自己摸牌后、立直前，点手牌区的技能按钮发动。部分技能也可在吃碰后、舍牌前使用，具体条件见下方说明。')+[...new Set(CHARS.map(c=>c.school))].map(school=>'<details class="guide-school" '+(school===lookup(cfg.lineup[0]).school?'open':'')+'><summary>'+school+'</summary>'+CHARS.filter(c=>c.school===school).map(c=>entry(c.name+' · '+c.skill,c.desc)).join('')+'</details>').join('');
+   const currentId=!$('game').hidden&&!$('game').classList.contains('hidden')&&saved?saved.players[0].character:activeLineup()[0];
+   body=entry('三种技能规则','标准模式关闭全部技能。经典模式中，每人每局可主动发动一次。超能力模式再加入被动效果，满足条件时自动触发，不消耗主动技能次数。')
+    +entry('如何发动主动技能？','通常在自己摸牌后、立直前，点手牌区的技能按钮发动。部分技能也可在吃碰后、舍牌前使用。下方按学校列出主动技能和仅在超能力模式生效的被动效果。')
+    +schools.map(school=>'<details class="guide-school" '+(school===lookup(currentId).school?'open':'')+'><summary>'+school+'</summary>'+CHARS.filter(c=>c.school===school).map(c=>entry(c.name+' · '+c.skill,c.desc+passiveDescription(c))).join('')+'</details>').join('');
   }
-  showSheet('规则手册','<div class="sheet-tabs" role="tablist">'+['快速上手','牌桌规则','角色技能'].map((s,i)=>'<button class="sheet-tab" role="tab" data-rule="'+i+'" aria-selected="'+(guidePage===i)+'">'+s+'</button>').join('')+'</div>'+body,'rules');
+  showSheet('规则手册','<div class="sheet-tabs" role="tablist" aria-label="手册章节">'+['快速上手','牌桌规则','角色技能'].map((s,i)=>'<button class="sheet-tab" role="tab" id="guide-tab-'+i+'" data-rule="'+i+'" aria-controls="guide-panel" tabindex="'+(guidePage===i?0:-1)+'" aria-selected="'+(guidePage===i)+'">'+s+'</button>').join('')+'</div><div role="tabpanel" id="guide-panel" tabindex="0" aria-labelledby="guide-tab-'+guidePage+'">'+body+'</div>','rules',opener);
  }
- $('rosterCount').textContent=CHARS.length;
  document.querySelectorAll('[data-i]').forEach(el=>el.innerHTML=icon(el.dataset.i));$('sheet-close').innerHTML=icon('close');$('sheet-close').onclick=closeSheet;
  function updateDraftFilter(focusSelector){
   if(!draftMembers().some(c=>c.id===previewId))previewId=cfg.lineup[editSeat];
@@ -2831,6 +4172,7 @@ const app=(()=>{
   if(sheetType==='draft' && e.target.id==='draftStyle'){
    draftStyle=e.target.value;sound();updateDraftFilter('#draftStyle');
   }
+  if(sheetType==='team'&&e.target.id==='teamSchool')chooseSchool(schools[Number(e.target.value)]);
  });
  $('overlay').addEventListener('click',e=>{
   if(e.target===$('overlay')){closeSheet();return}
@@ -2864,9 +4206,28 @@ const app=(()=>{
     draftGroup=draftGroups[0];draftStyle='';draftQuery='';sound();updateDraftFilter('#draftSearch');return;
    }
   }
-  if(b.dataset.rule!==undefined){sound();showRules(Number(b.dataset.rule))}
-  if(b.dataset.mode){cfg.mode=b.dataset.mode;remember();summary();showSettings();$('sheet-body').querySelector('[data-mode="'+cfg.mode+'"]')?.focus({preventScroll:true});sound()}
-  if(b.dataset.switch&&!b.disabled){
+  if(sheetType==='team'){
+   if(b.id==='deal'){if(validTeams(cfg.teams))requestStart();return}
+   if(b.dataset.teamSeat!==undefined){
+    editSeat=Number(b.dataset.teamSeat);sound();renderTeams('','[data-team-seat="'+editSeat+'"]');return;
+   }
+   if(b.dataset.teamMove!==undefined){moveMember(Number(b.dataset.role),Number(b.dataset.teamMove));return}
+   if(b.id==='resetTeam'){
+    cfg.teams[editSeat]=defaultTeam(schoolOf(cfg.teams[editSeat]));
+    applyTeamEdit('已恢复本校默认出场顺序。','#resetTeam');return;
+   }
+  }
+  if(sheetType==='rules'&&b.dataset.rule!==undefined){
+   sound();showRules(Number(b.dataset.rule));$('sheet-body').querySelector('[aria-selected=true]')?.focus({preventScroll:true});
+  }
+  if(sheetType==='settings'){
+   const group=choiceGroups.find(item=>b.hasAttribute(item.attribute));
+   if(group){
+    cfg[group.key]=b.getAttribute(group.attribute);cfg.skills=cfg.skillMode!=='standard';
+    remember();summary();refreshSettings();sound();return;
+   }
+  }
+  if((sheetType==='settings'||sheetType==='feedback')&&b.dataset.switch&&!b.disabled){
    const key=b.dataset.switch;cfg[key]=!cfg[key];remember();
    if(key==='haptics'){if(cfg.haptics)feedback('selection');else stopVibration()}
    if(key==='motion')syncMotion();else refreshSwitches();
@@ -2877,17 +4238,155 @@ const app=(()=>{
  document.addEventListener('keydown',e=>{
   if($('overlay').hidden)return;
   if(e.isComposing||e.keyCode===229)return;
+  if(sheetType==='rules'&&e.target.matches?.('[data-rule]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+   e.preventDefault();
+   const index=({Home:0,End:2,ArrowLeft:(guidePage+2)%3,ArrowRight:(guidePage+1)%3})[e.key];
+   $('guide-tab-'+index).click();
+   return;
+  }
   if(e.key==='Escape'){
    e.preventDefault();
    if(sheetType==='draft'&&!$('draftSchools').hidden){setSchoolMenu(false);$('draftSchoolToggle').focus();return}
    if(sheetType==='draft'&&e.target.id==='draftSearch'&&draftQuery){draftQuery='';updateDraftFilter('#draftSearch');return}
    closeSheet();
   }
-  if(e.key==='Tab'){const focusables=[...$('overlay').querySelectorAll('button:enabled,select:enabled,input:enabled')].filter(el=>el.getClientRects().length),first=focusables[0],last=focusables.at(-1);if(e.shiftKey&&(document.activeElement===first||document.activeElement===document.querySelector('.app-sheet'))){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}
+  if(e.key==='Tab'){
+   const items=[...$('overlay').querySelectorAll('button:enabled,select:enabled,input:enabled,textarea:enabled,a[href],summary,[tabindex="0"]')]
+    .filter(el=>el.tabIndex>=0&&el.getClientRects().length);
+   const first=items[0],last=items.at(-1);
+   if(e.shiftKey&&(document.activeElement===first||document.activeElement===document.querySelector('.app-sheet'))){
+    e.preventDefault();last?.focus();
+   }else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
+  }
  });
  $('cards').onclick=e=>{const b=e.target.closest('[data-edit-seat]');if(b){sound();openDraft(Number(b.dataset.editSeat),b)}};
- $('play').onclick=e=>{if(saved){sound();Table.resume(saved)}else{sound();openDraft(0,e.currentTarget)}};
- $('setup').onclick=()=>{sound();showSettings()};$('openGuide').onclick=()=>{sound();showRules()};
+ $('rosterPlay').onclick=e=>{sound();openDraft(0,e.currentTarget)};
+ $('play').onclick=()=>{if(saved){sound();Table.resume(saved)}else requestStart()};
+ $('setup').onclick=e=>{sound();showSettings(e.currentTarget)};$('openGuide').onclick=e=>{sound();showRules(0,e.currentTarget)};
+ for(const button of document.querySelectorAll('[data-records]')){
+  button.onclick=()=>{sound();Records.open(button.dataset.records,button)};
+ }
  $('toggleSound').onclick=()=>{cfg.sfx=!cfg.sfx;remember();paintSound();sound()};
- summary();return{goLobby,saveGame,clearSave,sound,feedback,showFeedback,showRules,get motionEnabled(){return motionEnabled()},get storageOK(){return storageOK}};
+ summary();
+ return {goLobby,saveGame,clearSave,sound,feedback,showFeedback,showRules,showSheet,closeSheet,
+  startSeeded:options=>requestStart(options,true),validSave:valid,
+  get savedGame(){return saved},get preferences(){return cfg},
+  get motionEnabled(){return motionEnabled()},get storageOK(){return storageOK}};
+})();
+
+(() => {
+  const opener = document.getElementById('openInstall');
+  const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let promptEvent;
+  let service;
+  let busy = false;
+  let ready = false;
+  let status = '正在检查离线资源…';
+
+  function register() {
+    if (!service && 'serviceWorker' in navigator && window.isSecureContext) {
+      service = navigator.serviceWorker.register('./sw.js', {updateViaCache: 'none'})
+        .then(() => navigator.serviceWorker.ready)
+        .catch(() => {
+          service = null;
+          return null;
+        });
+    }
+    return service;
+  }
+  // The HTML, CSS and JS render first. All art stays on demand until explicitly cached.
+  window.addEventListener('load', register, {once: true});
+
+  function refresh() {
+    const panel = document.getElementById('offlinePanel');
+    if (!panel) return;
+    const download = panel.querySelector('#cacheArt');
+    download.disabled = busy || ready || !service;
+    download.textContent = ready ? '已备好离线资源' : busy ? '处理中…' : '缓存全部素材';
+    panel.querySelector('#cacheStatus').textContent = status;
+    panel.querySelector('#installApp').hidden = !promptEvent || installed();
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let hint = ios ? '在 Safari 的分享菜单中选择「添加到主屏幕」。'
+      : '在支持安装的浏览器菜单中选择「安装应用」或「添加到主屏幕」。';
+    if (installed()) hint = '已从主屏幕或桌面启动。';
+    else if (promptEvent) hint = '安装后可以从主屏幕或桌面直接打开。';
+    panel.querySelector('#installHint').textContent = hint;
+  }
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    promptEvent = event;
+    refresh();
+  });
+  window.addEventListener('appinstalled', () => {
+    promptEvent = null;
+    refresh();
+  });
+
+  async function checkArt(download) {
+    if (busy) return;
+    busy = true;
+    const registration = register();
+    refresh();
+    const channel = new MessageChannel();
+    let timer;
+    function finish(message) {
+      clearTimeout(timer);
+      channel.port1.close();
+      busy = false;
+      status = message;
+      refresh();
+    }
+    function armTimeout() {
+      clearTimeout(timer);
+      timer = setTimeout(() => finish('检查超时，请联网后重试，或下载独立离线版。'), 30000);
+    }
+    armTimeout();
+    const worker = (await registration)?.active;
+    if (!busy) return;
+    if (!worker) {
+      finish('当前浏览器无法启用离线缓存。可下载独立离线版，直接打开游玩。');
+      return;
+    }
+    channel.port1.onmessage = ({data}) => {
+      if (data.error) {
+        finish('无法写入缓存，请检查浏览器的存储权限。');
+      } else if (data.finished) {
+        ready = data.done === data.total;
+        const incomplete = download ? '有素材下载失败，点击重试可继续。' : '其余素材会在用到时下载。';
+        finish(ready ? '全部素材已就绪，可断网打开游戏。'
+          : '已缓存 ' + data.done + ' / ' + data.total + ' 项。' + incomplete);
+      } else {
+        armTimeout();
+        status = '正在缓存 ' + data.done + ' / ' + data.total + ' 项';
+        refresh();
+      }
+    };
+    try {
+      worker.postMessage(download ? 'art-download' : 'art-status', [channel.port2]);
+    } catch {
+      finish('游戏刚刚更新，请重新打开此面板。');
+    }
+  }
+
+  opener.addEventListener('click', () => {
+    app.showSheet('安装与缓存', '<div id="offlinePanel">' +
+      '<div class="guide-entry"><strong>添加到桌面</strong><p id="installHint"></p></div>' +
+      '<button class="btn-glass sheet-cta" id="installApp" hidden>安装雀一下</button>' +
+      '<div class="guide-entry"><strong>离线游玩</strong><p>提前保存所有角色立绘、场景和手部素材，约 1.6 MB。</p>' +
+      '<p id="cacheStatus" role="status"></p></div>' +
+      '<button class="btn-gold sheet-cta" id="cacheArt">缓存全部素材</button>' +
+      '<a class="offline-download" href="./offline.html" download>下载独立离线版 HTML</a></div>',
+      'install', opener);
+    document.getElementById('cacheArt').onclick = () => checkArt(true);
+    document.getElementById('installApp').onclick = async () => {
+      if (!promptEvent) return;
+      const prompt = promptEvent;
+      promptEvent = null;
+      refresh();
+      await prompt.prompt();
+    };
+    refresh();
+    checkArt(false);
+  });
 })();
