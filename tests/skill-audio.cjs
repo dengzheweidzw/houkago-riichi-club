@@ -6,9 +6,10 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'skill-audio.js'), 'utf8');
 const prefs = {sfx: true, voice: true}; // No voiceLanguage in legacy preferences.
 const requested = [], played = [], pending = new Map(), events = {};
+let now = 0, duration = 1.65;
 const ctx = {
   currentTime: 0,
-  decodeAudioData: (url, resolve) => resolve({url, duration: 1.65}),
+  decodeAudioData: (url, resolve) => resolve({url, duration}),
   createGain: () => ({gain: {setTargetAtTime() {}}, connect() {}, disconnect() {}}),
   createBufferSource: () => ({
     connect() {}, disconnect() {}, playbackRate: {},
@@ -19,7 +20,7 @@ const ctx = {
 const document = {addEventListener: (key, fn) => { events[key] = fn; }};
 const env = {
   app: {preferences: prefs, audioContext: () => prefs.sfx ? ctx : null},
-  document, SkillSound: {stop() {}, play() {}}, performance: {now: () => 0},
+  document, SkillSound: {stop() {}, play() {}}, performance: {now: () => now},
   fetch(url) {
     requested.push(url);
     return new Promise(resolve => pending.set(url, (ok = true) =>
@@ -37,11 +38,14 @@ const saki = {id: 'saki'};
   assert.deepEqual(requested, [zh]);
   prefs.voiceLanguage = 'ja';
   audio.stop();
-  audio.play(saki, {duration: 1700});
+  let held;
+  const hold = remaining => { held = remaining; };
+  audio.play(saki, {speed: 2, duration: 1700, hold});
   pending.get(ja)();
   await tick();
   assert.equal(played[0].buffer.url, ja);
-  assert.ok(played[0].playbackRate.value > 1);
+  assert.equal(played[0].playbackRate.value, 1, 'Fast mode must preserve the original pitch');
+  assert.ok(held > 1700, 'Fast mode still leaves room for the last syllable');
   pending.get(zh)();
   await tick();
   assert.equal(played.length, 1, 'A late Chinese response must not overlap the Japanese line');
@@ -81,6 +85,28 @@ const saki = {id: 'saki'};
   assert.equal(states.at(-1), 'playing');
   played.at(-1).onended();
   assert.equal(states.at(-1), 'idle');
+
+  for (const lang of ['zh', 'ja']) {
+    prefs.voiceLanguage = lang;
+    const folder = lang === 'ja' ? 'voice-ja' : 'voice';
+    duration = 2.45;
+    held = null;
+    audio.play({id: 'toki'}, {duration: 2240, hold});
+    now += 260;
+    pending.get('assets/' + folder + '/toki.mp3')();
+    await tick();
+    assert.equal(played.at(-1).playbackRate.value, 1);
+    assert.ok(held >= 2535 && held <= 2536, 'Extend instead of squeezing the line after decoding');
+    audio.stop();
+  }
+  const count = played.length;
+  held = null;
+  audio.play({id: 'yuuki'}, {hold});
+  now += 800;
+  pending.get('assets/voice-ja/yuuki.mp3')();
+  await tick();
+  assert.equal(played.length, count, 'Do not start stale lines');
+  assert.equal(held, null);
 
   for (const key of ['sfx', 'voice']) {
     prefs[key] = false;

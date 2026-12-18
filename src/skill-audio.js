@@ -42,10 +42,12 @@ const SkillAudio=(()=>{
       source.stop(ctx.currentTime+.036);
     }catch{}
   }
-  function speak(ctx,buffer,rate,delay){
+  function speak(ctx,buffer,delay){
     const gain=ctx.createGain(),source=ctx.createBufferSource();
     source.buffer=buffer;
-    source.playbackRate.value=rate;
+    // Web Audio changes pitch with playback rate. Keep the exact recorded
+    // delivery in auditions, gallery previews and both match speeds.
+    source.playbackRate.value=1;
     gain.gain.value=.79;
     source.connect(gain);gain.connect(ctx.destination);
     source.onended=()=>{
@@ -72,11 +74,11 @@ const SkillAudio=(()=>{
     if(document.hidden||voiceKey(id)!==key||!app.preferences.sfx||!app.preferences.voice){stop();return;}
     if(!buffer){endSample('error');return;}
     try{
-      speak(ctx,buffer,1,0);
+      speak(ctx,buffer,0);
       update('playing');
     }catch{endSample('error');}
   }
-  function play(character,{speed=1,blocked=false,duration=2200}={}){
+  function play(character,{speed=1,blocked=false,hold}={}){
     stop();
     const ctx=app.audioContext();
     if(!ctx||document.hidden)return;
@@ -87,11 +89,12 @@ const SkillAudio=(()=>{
     clip(ctx,key).then(buffer=>{
       if(!buffer||stamp!==serial||document.hidden||!app.preferences.sfx||!app.preferences.voice||key!==voiceKey(character.id))return;
       const elapsed=(performance.now()-start)/1000;
-      // Never play a late response over a later action or another character.
-      const delay=Math.max(0,.105-elapsed);
-      const room=duration/1000-elapsed-delay-.055;
-      if(room<.45||buffer.duration>room*1.27)return;
-      speak(ctx,buffer,Math.max(1,buffer.duration/room),delay);
+      // A late fetch must not rewind the cut-in or play over the next turn.
+      if(elapsed>.48||!Number.isFinite(buffer.duration)||buffer.duration<=0||buffer.duration>3.5)return;
+      // Shorten the lead-in and the tail in fast mode, not the line itself.
+      const fast=speed===2,delay=Math.max(0,(fast ? .075 : .105)-elapsed);
+      speak(ctx,buffer,delay);
+      hold?.(Math.ceil(1000*(delay+buffer.duration+(fast ? .055 : .085))));
     }).catch(()=>{}); // Caption and the instrumental cue still work without a decoder.
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});

@@ -6021,7 +6021,9 @@ const SkillSound=(()=>{
     if(ctx.state==='closed')return;
     const t=ctx.currentTime;
     // Fade this cue only. Speech, discard and settlement audio use other buses.
-    out.gain.setValueAtTime(out.gain.value,t);
+    const level=out.gain.value;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setValueAtTime(level,t);
     out.gain.linearRampToValueAtTime(0,t+.024);
     for(const src of sources){
       try{src.stop(t+.03)}catch{/* Already ended on older WebKit. */}
@@ -6040,6 +6042,11 @@ const SkillSound=(()=>{
     const cue=active={ctx,out,sources:[]};
     try{
       out.gain.value=voiced ? .44 : .81;
+      // Keep the cue's attack, then make space for quieter syllables.
+      if(voiced){
+        out.gain.setValueAtTime(.44,start);
+        out.gain.linearRampToValueAtTime(.34,start+.09*scale);
+      }
       out.connect(ctx.destination);
       scene.connect(out);
       // A single, subdued early reflection. No feedback or long reverb tails.
@@ -6219,10 +6226,12 @@ const SkillAudio=(()=>{
       source.stop(ctx.currentTime+.036);
     }catch{}
   }
-  function speak(ctx,buffer,rate,delay){
+  function speak(ctx,buffer,delay){
     const gain=ctx.createGain(),source=ctx.createBufferSource();
     source.buffer=buffer;
-    source.playbackRate.value=rate;
+    // Web Audio changes pitch with playback rate. Keep the exact recorded
+    // delivery in auditions, gallery previews and both match speeds.
+    source.playbackRate.value=1;
     gain.gain.value=.79;
     source.connect(gain);gain.connect(ctx.destination);
     source.onended=()=>{
@@ -6249,11 +6258,11 @@ const SkillAudio=(()=>{
     if(document.hidden||voiceKey(id)!==key||!app.preferences.sfx||!app.preferences.voice){stop();return;}
     if(!buffer){endSample('error');return;}
     try{
-      speak(ctx,buffer,1,0);
+      speak(ctx,buffer,0);
       update('playing');
     }catch{endSample('error');}
   }
-  function play(character,{speed=1,blocked=false,duration=2200}={}){
+  function play(character,{speed=1,blocked=false,hold}={}){
     stop();
     const ctx=app.audioContext();
     if(!ctx||document.hidden)return;
@@ -6264,11 +6273,12 @@ const SkillAudio=(()=>{
     clip(ctx,key).then(buffer=>{
       if(!buffer||stamp!==serial||document.hidden||!app.preferences.sfx||!app.preferences.voice||key!==voiceKey(character.id))return;
       const elapsed=(performance.now()-start)/1000;
-      // Never play a late response over a later action or another character.
-      const delay=Math.max(0,.105-elapsed);
-      const room=duration/1000-elapsed-delay-.055;
-      if(room<.45||buffer.duration>room*1.27)return;
-      speak(ctx,buffer,Math.max(1,buffer.duration/room),delay);
+      // A late fetch must not rewind the cut-in or play over the next turn.
+      if(elapsed>.48||!Number.isFinite(buffer.duration)||buffer.duration<=0||buffer.duration>3.5)return;
+      // Shorten the lead-in and the tail in fast mode, not the line itself.
+      const fast=speed===2,delay=Math.max(0,(fast ? .075 : .105)-elapsed);
+      speak(ctx,buffer,delay);
+      hold?.(Math.ceil(1000*(delay+buffer.duration+(fast ? .055 : .085))));
     }).catch(()=>{}); // Caption and the instrumental cue still work without a decoder.
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
@@ -6329,7 +6339,7 @@ const SkillScene=(()=>{
     return el;
   }
   function paint(scene,c){
-    const {el,duration}=scene;
+    const {el}=scene;
     const canvas=el.querySelector('canvas');
     const ctx=canvas.getContext('2d');
     if(!ctx)return;
@@ -6357,7 +6367,7 @@ const SkillScene=(()=>{
       if(scene!==current)return;
       if(now-last>=31){
         last=now;
-        draw(Math.max(0,Math.min(1,(now-start)/duration)));
+        draw(Math.max(0,Math.min(1,(now-start)/scene.duration)));
       }
       scene.raf=requestAnimationFrame(animate);
     }
@@ -6382,6 +6392,7 @@ const SkillScene=(()=>{
     if(current)return;
     const duration=preview?2680:speed===2?1700:2240;
     const scene=current={onEnd,duration};
+    const start=performance.now();
     const skip=()=>finish(scene,true);
     // Even if effects are unavailable, the next action must always run once.
     scene.timeout=setTimeout(skip,duration);
@@ -6395,7 +6406,18 @@ const SkillScene=(()=>{
       });
       document.body.appendChild(el);
       el.showModal();
-      SkillAudio.play(c,{speed,blocked,duration});
+      // Let a long line finish at its own pace. A missing or cancelled clip
+      // never holds the table, and a manual skip always releases it at once.
+      function hold(remaining){
+        const total=Math.ceil(performance.now()-start+remaining);
+        if(current!==scene||total<=scene.duration)return;
+        scene.duration=total;
+        el.dataset.duration=total;
+        el.style.setProperty('--sc-length',total+'ms');
+        clearTimeout(scene.timeout);
+        scene.timeout=setTimeout(skip,remaining);
+      }
+      SkillAudio.play(c,{speed,blocked,duration,hold});
       paint(scene,c);
     }catch{
       if(!scene.el?.open)skip();
@@ -6509,7 +6531,7 @@ const SkillScene=(()=>{
     app.showSheet('安装与缓存', '<div id="offlinePanel">' +
       '<div class="guide-entry"><strong>添加到桌面</strong><p id="installHint"></p></div>' +
       '<button class="btn-glass sheet-cta" id="installApp" hidden>安装雀一下</button>' +
-      '<div class="guide-entry"><strong>离线游玩</strong><p>保存全部角色立绘、中日双语配音、六套场景和手部素材，约 3.4 MB。</p>' +
+      '<div class="guide-entry"><strong>离线游玩</strong><p>保存全部角色立绘、中日双语配音、六套场景和手部素材，约 3.8 MB。</p>' +
       '<p id="cacheStatus" role="status"></p></div>' +
       '<button class="btn-gold sheet-cta" id="cacheArt">缓存全部素材</button>' +
       '<a class="offline-download" href="./offline.html" download>下载独立离线版 HTML</a></div>',

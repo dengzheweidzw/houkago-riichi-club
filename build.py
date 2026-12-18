@@ -71,12 +71,17 @@ def write_bundle(filename, content):
     return f'{filename}?v={digest}'
 
 
-def build_worker(names, stylesheet, script):
-    core = ['index.html', stylesheet, script, 'manifest.webmanifest',
-            'assets/icon-192.png', 'assets/icon-512.png']
+def artwork_paths(names):
     art = ['assets/' + name + suffix for name in names for suffix in IMAGE_SUFFIXES]
     art.extend('assets/' + filename for filename in HAND_IMAGES)
     art.extend(f'assets/{folder}/{name}.mp3' for folder in VOICE_DIRS for name in names[:-len(SCENERY)])
+    return art
+
+
+def build_worker(names, stylesheet, script):
+    core = ['index.html', stylesheet, script, 'manifest.webmanifest',
+            'assets/icon-192.png', 'assets/icon-512.png']
+    art = artwork_paths(names)
 
     def digest(path):
         data = (ROOT / path.split('?')[0]).read_bytes()
@@ -92,7 +97,9 @@ def build_worker(names, stylesheet, script):
 
 def build_online(shell, css, js, names):
     stylesheet = write_bundle('web/game.css', css + '\n' + read_source('online.css'))
-    script = write_bundle('web/game.js', 'window.onlineArt=true;\n' + js + '\n' + read_source('install.js'))
+    size = sum((ROOT / path).stat().st_size for path in artwork_paths(names))
+    installer = read_source('install.js').replace('__ART_MB__', f'{size / 1_000_000:.1f}')
+    script = write_bundle('web/game.js', 'window.onlineArt=true;\n' + js + '\n' + installer)
     head = ('<link rel="manifest" href="manifest.webmanifest">\n'
             '<link rel="apple-touch-icon" href="assets/icon-192.png">\n'
             f'<link rel="stylesheet" href="{stylesheet}">\n'

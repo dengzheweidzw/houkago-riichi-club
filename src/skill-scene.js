@@ -52,7 +52,7 @@ const SkillScene=(()=>{
     return el;
   }
   function paint(scene,c){
-    const {el,duration}=scene;
+    const {el}=scene;
     const canvas=el.querySelector('canvas');
     const ctx=canvas.getContext('2d');
     if(!ctx)return;
@@ -80,7 +80,7 @@ const SkillScene=(()=>{
       if(scene!==current)return;
       if(now-last>=31){
         last=now;
-        draw(Math.max(0,Math.min(1,(now-start)/duration)));
+        draw(Math.max(0,Math.min(1,(now-start)/scene.duration)));
       }
       scene.raf=requestAnimationFrame(animate);
     }
@@ -105,6 +105,7 @@ const SkillScene=(()=>{
     if(current)return;
     const duration=preview?2680:speed===2?1700:2240;
     const scene=current={onEnd,duration};
+    const start=performance.now();
     const skip=()=>finish(scene,true);
     // Even if effects are unavailable, the next action must always run once.
     scene.timeout=setTimeout(skip,duration);
@@ -118,7 +119,18 @@ const SkillScene=(()=>{
       });
       document.body.appendChild(el);
       el.showModal();
-      SkillAudio.play(c,{speed,blocked,duration});
+      // Let a long line finish at its own pace. A missing or cancelled clip
+      // never holds the table, and a manual skip always releases it at once.
+      function hold(remaining){
+        const total=Math.ceil(performance.now()-start+remaining);
+        if(current!==scene||total<=scene.duration)return;
+        scene.duration=total;
+        el.dataset.duration=total;
+        el.style.setProperty('--sc-length',total+'ms');
+        clearTimeout(scene.timeout);
+        scene.timeout=setTimeout(skip,remaining);
+      }
+      SkillAudio.play(c,{speed,blocked,duration,hold});
       paint(scene,c);
     }catch{
       if(!scene.el?.open)skip();

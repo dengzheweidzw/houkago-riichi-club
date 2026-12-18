@@ -94,7 +94,9 @@ const SkillSound=(()=>{
     if(ctx.state==='closed')return;
     const t=ctx.currentTime;
     // Fade this cue only. Speech, discard and settlement audio use other buses.
-    out.gain.setValueAtTime(out.gain.value,t);
+    const level=out.gain.value;
+    out.gain.cancelScheduledValues(t);
+    out.gain.setValueAtTime(level,t);
     out.gain.linearRampToValueAtTime(0,t+.024);
     for(const src of sources){
       try{src.stop(t+.03)}catch{/* Already ended on older WebKit. */}
@@ -113,6 +115,11 @@ const SkillSound=(()=>{
     const cue=active={ctx,out,sources:[]};
     try{
       out.gain.value=voiced ? .44 : .81;
+      // Keep the cue's attack, then make space for quieter syllables.
+      if(voiced){
+        out.gain.setValueAtTime(.44,start);
+        out.gain.linearRampToValueAtTime(.34,start+.09*scale);
+      }
       out.connect(ctx.destination);
       scene.connect(out);
       // A single, subdued early reflection. No feedback or long reverb tails.

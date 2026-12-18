@@ -39,6 +39,8 @@
 
 **切换配音**　打开「对局设置 → 技能演出、语音与牌桌反馈」，开启「游戏声音」和「技能语音」，在「配音语言」里选中文或日语。点「试听」可单独听自己所选雀士的台词。对局中也能通过「暂停 → 牌桌反馈」切换，从下一次技能发动起四家都用新配音，实战字幕保持中文。默认使用中文，浏览器会记住上次的选择。
 
+**听听角色的语气**　点宫永咲的「技能预览」，听「岭上的花」后短暂的停顿。换成池田华菜，听她从反问转到反击，再试试东横桃子的低声提醒。技能发动时配乐会降低，2× 对局也保留台词的原速和音高。点击演出画面可以立即跳过。
+
 ![园城寺怜发动「一巡先见」，金色时钟在角色身后转动，画面下方显示台词。](docs/images/skill.webp)
 
 - 50 位雀士都有专属音效，技能台词共收录 50 条普通话配音和 50 条日语配音。12 种特效主题随技能变化，例如宫永咲的「岭上之花」飘落花瓣，天江衣的「海底月影」泛起月光和水纹。
@@ -267,7 +269,7 @@ python3 build.py
 
 角色资料在 [src/cast.js](src/cast.js)，打牌流程与技能在 [src/game.js](src/game.js) 和 [src/tactical.js](src/tactical.js)，牌型与计分在 [src/rules.js](src/rules.js)。
 
-[技能演出](src/skill-scene.js) 由画布特效、动态立绘和字幕组成。各角色的[台词和主题](src/skill-lines.js)与[音效](src/skill-sound.js)按角色 ID 配置。[普通话语音](assets/voice)通过 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 和 [Kokoro-82M-v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) 预先合成。[日语配音](assets/voice-ja)使用 [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) 多语种模型、[Misaki](https://github.com/hexgrad/misaki) 和 ONNX Runtime 预先合成。两种配音均为合成语音，未使用动画原声。游戏只播放音频文件，无需安装语音模型。
+[技能演出](src/skill-scene.js) 由画布特效、动态立绘和字幕组成。各角色的[台词和主题](src/skill-lines.js)与[音效](src/skill-sound.js)按角色 ID 配置。50 位雀士共有 100 条技能台词录音，分为[中文](assets/voice)与[日语](assets/voice-ja)两套。使用 [Qwen3-TTS CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice) 的[量化模型](https://huggingface.co/onnx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice)和内置合成声线，按角色和语种分别指导表演，剪辑停顿并匹配响度。未使用动画原声或声优录音。游戏直接播放本地或按需加载的 MP3，无需安装语音模型。
 
 动态立绘在 [src/portraits.js](src/portraits.js) 中分层绘制。添加角色时，请同时在 [src/portrait-rigs.js](src/portrait-rigs.js) 中标出轮廓、眼睛和眼镜、发梢等遮挡区域。动效直接使用当前立绘，角色列表的缩略图保持静态。
 

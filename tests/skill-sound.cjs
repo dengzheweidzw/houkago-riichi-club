@@ -8,6 +8,7 @@ const {SkillSound,lines}=vm.runInNewContext(source+';({SkillSound,lines:SKILL_LI
 
 class Param {
   constructor(){ this.value=1;this.events=[]; }
+  cancelScheduledValues(time){ this.events=this.events.filter(e=>e[1]<time); }
   setValueAtTime(value,time){ this.events.push([value,time]); }
   linearRampToValueAtTime(value,time){ this.events.push([value,time]); }
   exponentialRampToValueAtTime(value,time){ this.events.push([value,time]); }
@@ -57,8 +58,12 @@ for(const character of ROSTER){
   SkillSound.play(fast,character,{speed:2,voiced:true});
   assert.ok(gains[0].gain.events.at(-1)[0]===0,'previous cue fades out');
   assert.ok(fast.gains[0].gain.value<gains[0].gain.value,'duck under speech');
+  const duck=fast.gains[0].gain.events;
+  assert.ok(duck[1][0]<duck[0][0] && duck[1][1]<=fast.currentTime+.075,'duck by the start of the first syllable');
   assert.ok(Math.max(...fast.sources.map(n=>n.end))<normalEnd);
   SkillSound.stop();
+  assert.equal(fast.gains[0].gain.events.at(-1)[0],0);
+  assert.ok(fast.gains[0].gain.events.every(([,t])=>t<=fast.currentTime+.03),'early skip cancels pending automation');
   assert.ok(fast.sources.every(n=>n.end===1.03));
 }
 assert.equal(signatures.size,ROSTER.length);
