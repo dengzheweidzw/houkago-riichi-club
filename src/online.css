@@ -31,3 +31,20 @@
 @media(max-width:480px) {
   .offline-links {width:100%;justify-content:center}
 }
+#waitTable {
+  background:linear-gradient(145deg,#413047,#261e2c);color:#fff5e8;
+  padding:22px 26px;text-align:center;border:1px solid #94706b;border-radius:16px;
+  box-shadow:0 18px 60px #08031080
+}
+#waitTable::backdrop {background:#100b19b8}
+#waitTable p {margin:0 0 16px}
+#waitTable button {min-height:40px;padding:7px 20px}
+#versionNotice {
+  position:fixed;z-index:22;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:8px;padding:8px 10px 8px 16px;border-radius:14px;
+  color:#fff3df;background:#322632;border:1px solid #be9d80;box-shadow:0 6px 34px #0009;
+  font-size:13px;white-space:nowrap
+}
+#versionNotice button {min-height:36px;border:0;background:none;padding:4px 9px;font-weight:650;border-radius:7px}
+#versionNotice button:first-of-type {color:#392225;background:#ffda91}
+body:has(#overlay:not([hidden])) #versionNotice {display:none}

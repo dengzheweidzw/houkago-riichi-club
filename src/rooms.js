@@ -56,9 +56,11 @@ const Rooms=(()=>{
  function apply(){
   const id=config.roomMode==='clock'?byHour(new Date().getHours()):config.room;
   if(id!==current){
+   const changed=!!current;
    current=id;
    const root=document.documentElement;
    root.dataset.room=id;
+   if(changed&&typeof RoomMusic!=='undefined'){RoomMusic.sync();app.refreshMixer();}
    const [,,glint,light,deep]=rooms[id];
    root.style.setProperty('--room-glint',glint);
    root.style.setProperty('--felt-light',light);

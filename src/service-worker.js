@@ -46,26 +46,38 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// Reuse already downloaded files on first activation. A stale HTTP-cache hit
+// cannot poison a release: retry against the network if integrity fails.
+const pending = new Map();
 async function loadArt(cache, source) {
   const key = artUrls.get(source);
   const cached = await cache.match(key);
-  if (cached) return cached;
-  const path = source.slice(scope.length);
-  const response = await fetch(source, {integrity: 'sha256-' + artwork[path], cache: 'no-cache'});
-  if (!response.ok) throw new Error('Missing artwork');
-  await cache.put(key, response.clone());
-  return response;
+  if (cached) return {response:cached, saved:true};
+  if (!pending.has(key)) {
+    const task = (async () => {
+      const integrity = 'sha256-' + artwork[source.slice(scope.length)];
+      let response;
+      try {
+        response = await fetch(source, {integrity, cache:'force-cache'});
+      } catch {
+        response = await fetch(source, {integrity, cache:'reload'});
+      }
+      if (!response.ok) throw new Error('Missing artwork');
+      // A full disk should not prevent display of a verified asset.
+      try { await cache.put(key, response.clone()); } catch { return {response, saved:false}; }
+      return {response, saved:true};
+    })();
+    pending.set(key, task.finally(() => pending.delete(key)));
+  }
+  const {response, saved} = await pending.get(key);
+  return {response:response.clone(), saved};
 }
 
 async function navigate(request) {
-  try {
-    const response = await fetch(request);
-    if (response.ok) return response;
-  } catch {
-    // The URL may contain an old version query or a shared game seed.
-  }
+  // Only a fully verified release can take control. The browser checks for
+  // worker updates independently; a slow origin must never stall repeat visits.
   const cache = await caches.open(shellName);
-  return (await cache.match(entry)) || Response.error();
+  return (await cache.match(entry)) || fetch(request);
 }
 
 self.addEventListener('fetch', event => {
@@ -80,7 +92,7 @@ self.addEventListener('fetch', event => {
       .then(cached => cached || fetch(request)));
   } else if (artUrls.has(address)) {
     event.respondWith(caches.open(artName).then(cache => loadArt(cache, address))
-      .catch(() => fetch(request)));
+      .then(item => item.response));
   }
 });
 
@@ -98,8 +110,7 @@ async function cacheStatus(port, download) {
     async function loadNext() {
       while (missing.length) {
         try {
-          await loadArt(cache, missing.pop());
-          done++;
+          if ((await loadArt(cache, missing.pop())).saved) done++;
           report(false);
         } catch {
           // The final count signals an incomplete download.
@@ -114,6 +125,16 @@ async function cacheStatus(port, download) {
 }
 
 self.addEventListener('message', event => {
+  // On the first visit the five visible images loaded before clients.claim().
+  // Copy only successfully displayed images, never arbitrary or voice URLs.
+  const visible = event.data?.visible;
+  if (Array.isArray(visible)) {
+    const urls = [...new Set(visible.slice(0, 5))].filter(item =>
+      artUrls.has(item) && /(?:\.avif|-mini\.webp)$/.test(item));
+    event.waitUntil(caches.open(artName).then(cache =>
+      Promise.allSettled(urls.map(item => loadArt(cache, item)))));
+    return;
+  }
   const port = event.ports[0];
   if (!port || !['art-status', 'art-download'].includes(event.data)) return;
   event.waitUntil(cacheStatus(port, event.data === 'art-download')

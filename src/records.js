@@ -286,7 +286,8 @@ const Records = (() => {
       if(!four(o.teams,validTeam) || new Set(o.teams.map(ids=>role(ids[0]).school)).size!==4)return false;
     }
     return (o.lineup==null || lineup(o.lineup)) && (o.characters==null || lineup(o.characters)) &&
-      [o.randomStart,o.sfx,o.skills,o.motion,o.portraits,o.haptics,o.voice,o.cutins].every(optionalBool) &&
+      [o.randomStart,o.sfx,o.skills,o.motion,o.portraits,o.haptics,o.voice,o.cutins,o.winShow,o.music,o.ambience].every(optionalBool) &&
+      (o.musicVolume==null || Number.isInteger(o.musicVolume) && o.musicVolume>=0 && o.musicVolume<=100) &&
       (o.room==null || Rooms.valid(o.room)) &&
       (o.roomMode==null || ['fixed','clock','random'].includes(o.roomMode)) &&
       (o.voiceLanguage==null || ['zh','ja'].includes(o.voiceLanguage)) &&

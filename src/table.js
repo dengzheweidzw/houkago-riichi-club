@@ -82,6 +82,7 @@ const Table = (() => {
     if(lobby){lobby.classList.toggle('hidden',view);lobby.hidden=view;}
   }
   function enter(s){
+    if(typeof WinShow!=='undefined')WinShow.cancel();
     stopClock(); TableFX.reset(); waitsOpen=false; state=s; modal=''; resetChoice(); setActive(true); save(); render();
     if(s.skills)SkillAudio.prepare(s.players.map(p=>p.character));
     window.scrollTo(0,0);
@@ -98,6 +99,9 @@ const Table = (() => {
     }
   }
   function leave(){
+    if(typeof WinShow!=='undefined')WinShow.cancel();
+    if(typeof RoomMusic!=='undefined')RoomMusic.setTable(null);
+    delete root().dataset.riichiCue;
     stopClock(); TableFX.reset(); if(state?.phase==='over') app.clearSave(); else save();
     document.getElementById('table-announce').textContent='';
     setActive(false); modal=''; app.goLobby();
@@ -663,6 +667,9 @@ const Table = (() => {
   }
   function render(before){
     if(!active||!state)return;
+    if(typeof RoomMusic!=='undefined')RoomMusic.setTable(state);
+    if(app.preferences.winShow!==false)root().dataset.riichiCue=String(speed);
+    else delete root().dataset.riichiCue;
     const previousDialog=root().querySelector('.m-dialog');
     const previouslyFocused=focusSelector(document.activeElement);
     stopClock(); actions=decisionOptions();
@@ -685,8 +692,12 @@ const Table = (() => {
     restoreFocus(target);
     announceDecision();
     TableFX.refresh(modal,state.phase);
-    if(before)TableFX.present(before,state,speed,schedule);
-    else schedule();
+    if(before){
+      TableFX.present(before,state,speed,schedule);
+      // Only a fresh transition can play. The saved result and its controls
+      // are already complete when the optional presentation opens.
+      if(!before.result && state.phase==='result' && typeof WinShow!=='undefined')WinShow.play(state,speed);
+    }else schedule();
   }
   function autoPass(){
     return options.noCalls && state.phase==='react' && actions.length===1 && actions[0].type==='pass';
@@ -741,6 +752,7 @@ const Table = (() => {
   }
   function onClick(e){
     const b=e.target.closest('button');if(!active||!b||!root().contains(b)||b.disabled)return;
+    if(typeof WinShow!=='undefined' && WinShow.active)return;
     if((state.result||modal)&&!b.closest('.m-dialog'))return;
     if(b.dataset.option){
       changeOption(b.dataset.option);
@@ -834,6 +846,7 @@ const Table = (() => {
     if(button){e.preventDefault();button.click();}
   }
   document.addEventListener('keydown',e=>{
+    if(typeof WinShow!=='undefined' && WinShow.active)return;
     if(!active||e.defaultPrevented||SkillScene.active||document.querySelector('#overlay:not([hidden])'))return;
     if(!modal&&!state.result){shortcut(e);return}
     if(e.key==='Escape' && modal){e.preventDefault();modal='';render();}

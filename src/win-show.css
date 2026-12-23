@@ -1,0 +1,175 @@
+/* A cut-paper backdrop. The artwork and the winning tile are the table's own. */
+#winShow {
+  --ws-base:#103448;--ws-shade:#070f22;--ws-mark:#88eee4;--ws-paper:#fff7dd;
+  --ws-unit:min(1vw,1.86vh);--ws-serif:"Kaiti SC","STKaiti","KaiTi","Songti SC","Noto Serif CJK SC","SimSun",serif;
+  position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100%;height:100dvh;
+  padding:0;border:0;margin:0;overflow:hidden;overscroll-behavior:contain;touch-action:manipulation;
+  color:var(--ws-paper);background:transparent;user-select:none;cursor:pointer;line-height:1.3
+}
+#winShow::backdrop{background:#06071d40}
+#winShow[data-kind=ron]{--ws-base:#571d3b;--ws-shade:#1b0c23;--ws-mark:#ff8b98}
+#winShow[data-kind=nagashi]{--ws-base:#19314b;--ws-mark:#9ddef6}
+#winShow[data-tier="1"]{--ws-mark:#ffe6a9}
+#winShow[data-tier="2"]{--ws-mark:#ffc984}
+#winShow[data-tier="3"]{--ws-base:#382960;--ws-mark:#edbdff}
+#winShow[data-tier="4"]{--ws-base:#672237;--ws-mark:#ffbf68}
+#winShow[data-tier="5"]{--ws-base:#81211c;--ws-shade:#200b1c;--ws-mark:#ffd370}
+.ws-stage,.ws-art,.ws-ink,.ws-sea,.ws-stars,.ws-actor img {
+  display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none
+}
+.ws-stage {
+  isolation:isolate;overflow:hidden;font-size:calc(1*var(--ws-unit));background:var(--ws-base);
+  animation:ws-fade var(--ws-length) linear both
+}
+.ws-art {
+  display:flex;left:auto;width:min(68vw,125vh);background:linear-gradient(155deg,var(--ws-color),var(--ws-base));
+  mask-image:linear-gradient(110deg,transparent 6%,#000 40%)
+}
+.ws-actor {
+  position:relative;overflow:hidden;flex:1;
+  animation:ws-frame var(--ws-length) cubic-bezier(.09,.71,.22,.98) both;
+  transform-origin:50% 30%
+}
+.ws-actor img{object-fit:cover;object-position:50% 30%}
+.ws-ink {
+  background:linear-gradient(0deg,#0f0a2290,transparent 29%,transparent 82%,#190b2845),
+    linear-gradient(105deg,var(--ws-shade),var(--ws-base) 30%,transparent 65%),
+    radial-gradient(ellipse 38% 85% at 34% 66%,var(--ws-shade),transparent)
+}
+.ws-sea {
+  color:var(--ws-mark);opacity:.22;
+  mask-image:linear-gradient(55deg,#000,transparent 45%)
+}
+.ws-dial {
+  position:absolute;top:50%;left:24%;width:59em;color:var(--ws-mark);opacity:.2;
+  animation:ws-turn var(--ws-length) cubic-bezier(.13,.76,.49,1) both
+}
+.ws-dial use{opacity:.46}
+[data-tier="5"] .ws-dial{opacity:.35}
+.ws-stars{mask-image:radial-gradient(ellipse 28% 36% at 67% 36%,transparent 55%,#000)}
+.ws-stars i {
+  position:absolute;left:var(--x);top:var(--y);width:calc(.18em * var(--s) + 2px);aspect-ratio:1;
+  background:var(--ws-mark);box-shadow:0 0 .74em var(--ws-mark);
+  animation:ws-lift calc(var(--ws-length)*.55) ease-out calc(var(--ws-length)*var(--d)*.01) both
+}
+.ws-stars i:nth-child(even){background:#fff;border-radius:90% 10%}
+.ws-stars i:nth-child(3n){scale:2;clip-path:polygon(50% 0,61% 40%,95% 50%,61% 60%,50% 100%,39% 60%,5% 50%,39% 40%)}
+.ws-stage:after,.ws-stage:before {
+  content:"";position:absolute;z-index:1;inset:0;height:.44em;
+  background:linear-gradient(100deg,var(--ws-mark),var(--ws-color),var(--ws-mark))
+}
+.ws-stage:after{top:auto;bottom:0;height:3px;opacity:.3}
+.ws-round,.ws-skip {
+  position:absolute;display:flex;align-items:center;gap:.65em;top:max(3.6%,env(safe-area-inset-top));
+  min-height:40px;font-size:clamp(12px,1.25em,21px);letter-spacing:.08em;font-weight:700
+}
+.ws-round{left:max(4%,env(safe-area-inset-left));text-shadow:0 1px 5px #0b051f}
+.ws-round svg{width:1.6em;color:var(--ws-mark)}
+.ws-round i{height:.4em;width:.4em;background:var(--ws-mark);transform:rotate(45deg)}
+.ws-skip {
+  right:max(3.5%,env(safe-area-inset-right));border:1px solid #ffedca96;border-radius:2em;background:#0c1122ab;
+  color:#fff;padding:0 1em;pointer-events:auto;font-size:clamp(12px,1.04em,17px)
+}
+.ws-skip svg{width:1.2em}
+.ws-skip:hover{background:#080d1f}
+.ws-skip:focus-visible{outline:2px solid var(--ws-mark);outline-offset:2px}
+.ws-time{position:absolute;bottom:0;left:0;width:100%;height:3px;background:var(--ws-mark);transform-origin:left;animation:ws-time var(--ws-length) linear both}
+.ws-text {
+  position:absolute;top:52%;left:max(7%,(100vw - 98em)/2);transform:translateY(-50%);
+  white-space:nowrap;text-shadow:0 2px 5px var(--ws-shade)
+}
+.ws-player,.ws-details,.ws-list>div,.ws-tally {
+  display:flex;align-items:center;font-size:1.68em;letter-spacing:.05em;gap:.68em;font-weight:600;
+  animation:ws-in var(--ws-length) both
+}
+.ws-player>span,.ws-list span {
+  color:var(--ws-mark);font-size:.86em;border:1px solid;border-radius:3px;padding:.21em .35em
+}
+.ws-player b {font:900 1.45em var(--ws-serif);letter-spacing:.1em;color:white}
+#ws-title {
+  display:flex;align-items:center;gap:.15em;margin:.04em 0 0 -.045em;line-height:1.15;
+  font-size:14.2em;font-weight:900;font-family:var(--ws-serif);letter-spacing:-.015em;
+  text-shadow:.02em .02em var(--ws-shade),.034em .048em var(--ws-mark),.05em .05em .081em var(--ws-shade);
+  transform:skewX(-8deg) rotate(-3deg)
+}
+#ws-title span:not(.ws-tile) {
+  animation:ws-hit var(--ws-length) calc(var(--ws-length)*.04*var(--i)) both
+}
+#ws-title span+span:not(.ws-tile){margin-left:-.16em}
+.ws-tile {
+  width:.38em;aspect-ratio:40/55;display:flex;background:linear-gradient(155deg,#fff,#fff6d8);border-radius:11%;
+  box-shadow:inset 0 -.016em .005em #d6b886,0 .02em #f8c458,0 .04em #bf6023,0 .05em .07em #200b07a3;
+  padding:.015em;transform:skewX(8deg) rotate(10deg);animation:ws-tile var(--ws-length) both
+}
+.ws-stroke {
+  display:block;width:37em;height:2.28em;margin:-1em 0 .6em -2.5em;position:relative;
+  color:var(--ws-mark);transform:rotate(-2deg);animation:ws-swipe var(--ws-length) both
+}
+.ws-tally,.ws-list{animation:ws-tally var(--ws-length) both}
+.ws-tally{gap:.35em;align-items:baseline}
+.ws-tally b{font:900 1.91em var(--ws-serif);color:var(--ws-mark);margin-right:.12em}
+.ws-tally strong,.ws-list strong{font:700 2.9em/1.16 Georgia,"Noto Serif CJK SC",serif;font-variant-numeric:lining-nums tabular-nums;color:#fff;letter-spacing:0}
+.ws-details{font-size:1.57em;gap:.48em .9em;margin-top:.55em;animation-name:ws-tally;flex-wrap:wrap;max-width:46vw}
+.ws-details span+span{padding-left:.85em;border-left:1px solid var(--ws-mark)}
+.ws-details sup{color:var(--ws-mark);margin-left:.1em;font-size:.8em}
+[data-kind=nagashi] #ws-title{font-size:9.8em}
+[data-kind=nagashi] .ws-stroke{width:44em;margin-top:-.55em}
+.ws-list>div{margin:.27em 0;font-size:1.95em}
+.ws-list strong{font-size:1.18em;margin-left:auto;color:var(--ws-mark)}
+#winShow:not([data-players="1"]) .ws-art {
+  width:52%;display:grid;grid-template-columns:repeat(2,1fr);gap:2px;
+  mask-image:linear-gradient(95deg,transparent,#000 13%)
+}
+#winShow:not([data-players="1"]) .ws-ink{background:linear-gradient(90deg,var(--ws-shade),var(--ws-base) 37%,transparent 60%)}
+#winShow:not([data-players="1"]) .ws-actor{animation:none}
+#winShow:not([data-players="1"]) .ws-actor img{object-position:59% 30%}
+#winShow[data-players="3"] .ws-actor:first-child{grid-column:span 2}
+#winShow:not([data-players="1"]) .ws-list>div{animation:none}
+@keyframes ws-fade{0%{opacity:.88}5%,88%{opacity:1}100%{opacity:0}}
+@keyframes ws-frame{from{transform:scale(1.24)}to{transform:scale(1)}}
+@keyframes ws-turn{from{transform:translate(-50%,-50%) rotate(-36deg)}to{transform:translate(-50%,-50%) rotate(4deg)}}
+@keyframes ws-lift{0%{opacity:0;transform:translateY(7em) rotate(0)}25%{opacity:.94}100%{opacity:0;transform:translateY(-8em) rotate(240deg)}}
+@keyframes ws-in{0%{opacity:0;transform:translateX(-15%)}15%{opacity:1;transform:none}}
+@keyframes ws-hit{0%,5%{opacity:0;transform:scale(1.6)}14%{opacity:1;transform:scale(.93)}20%{transform:none}}
+@keyframes ws-tile{0%,10%{opacity:0;transform:translate(65%,-8%) rotate(42deg) scale(1.5)}22%{opacity:1;transform:skewX(8deg) rotate(10deg)}}
+@keyframes ws-swipe{0%,13%{clip-path:inset(0 100% 0 0)}27%{clip-path:inset(0)}}
+@keyframes ws-tally{0%,12%{opacity:0;transform:translateY(.55em)}22%{opacity:1;transform:none}}
+@keyframes ws-time{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+@media(max-aspect-ratio:1/1){
+  #winShow{--ws-unit:min(2.03vw,1.27vh)}
+  .ws-art,#winShow:not([data-players="1"]) .ws-art{width:100%;height:69%;mask-image:linear-gradient(0deg,transparent,#000 30%)}
+  #winShow:not([data-players="1"]) .ws-art{top:max(9%,56px);height:54%}
+  .ws-stars{mask-image:radial-gradient(ellipse 49% 25% at 50% 23%,transparent 65%,#000)}
+  .ws-ink,#winShow:not([data-players="1"]) .ws-ink{background:linear-gradient(0deg,var(--ws-shade),var(--ws-base) 19%,transparent 58%,transparent 84%,#180c2452)}
+  .ws-dial{top:76%;left:40%}
+  .ws-sea{mask-image:linear-gradient(0deg,#000,transparent 48%)}
+  .ws-text{top:auto;bottom:max(8%,env(safe-area-inset-bottom));left:10%;transform:none}
+  .ws-player,.ws-details{font-size:max(12px,1.72em)}
+  .ws-details{max-width:86vw}
+  .ws-list>div{font-size:max(12px,1.95em)}
+}
+@media (max-width:350px){.ws-player b{font-size:1.25em}.ws-text{left:7%}}
+@media(max-height:420px) and (orientation:landscape){
+  .ws-text{top:55%;left:max(6%,env(safe-area-inset-left))}
+  .ws-round,.ws-skip{min-height:30px;top:4%}
+  .ws-player,.ws-details{font-size:max(11px,1.68em)}
+}
+
+/* A brief, non-interactive cut-in on the existing declaration marker. */
+#game[data-riichi-cue]~.fx-host[data-kind=riichi][data-motion=full] .fx-tag{
+  width:min(227px,var(--fx-width));height:68px;padding:2px 14px 12px min(98px,calc(var(--fx-width)*.43));
+  border-color:#ffe2a7;background:linear-gradient(110deg,#6e102d 30%,#351428 66%,#1c172a);
+}
+#game[data-riichi-cue]~.fx-host[data-kind=riichi] .fx-portrait{width:44%}
+#game[data-riichi-cue]~.fx-host[data-kind=riichi][data-motion=full] .fx-tag-copy strong {
+  font-size:30px;letter-spacing:.23em;text-shadow:2px 2px #c43042
+}
+#game[data-riichi-cue]~.fx-host[data-kind=riichi][data-motion=full] .fx-tag:after {
+  content:"";position:absolute;bottom:2px;left:39%;width:47%;height:7px;border-radius:2px;
+  background:radial-gradient(circle,#d0183c 2px,transparent 2.5px),linear-gradient(#fffbe7,#f5dfb6);
+  animation:ws-stick 650ms both
+}
+#game[data-riichi-cue="2"]~.fx-host[data-kind=riichi] .fx-tag,
+#game[data-riichi-cue="2"]~.fx-host[data-kind=riichi] .fx-tag:after{animation-duration:475ms}
+@keyframes ws-stick{0%,10%{transform:translateX(-110%)}36%{transform:translateX(3%)}45%{transform:none}}

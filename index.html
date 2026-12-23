@@ -1,10 +1,117 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#181620"><title>雀一下 · 天才麻将少女</title>
+<style>
+html{background:#191620;color:#fff7f2}
+#arrival{position:fixed;z-index:999;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,#473042,#191620 72%);text-align:center;font:14px system-ui,sans-serif}
+#arrival div{animation:arrival .3s .16s both}
+#arrival b{display:block;font:700 36px/1.5 "Noto Serif CJK SC",serif;letter-spacing:.13em;color:#ffdd9d}
+#arrival i{display:inline-block;width:16px;height:22px;background:#fff4dc;border-radius:3px;box-shadow:0 3px #7e9e90;margin:0 3px 14px;animation:deal .96s ease-in-out infinite}
+#arrival i+i{background:#ffbdc9;animation-delay:.13s}
+#arrival i:last-of-type{background:#fff4dc;animation-delay:.26s}
+#arrival p{color:#e1ccd5;letter-spacing:.08em;margin:9px}
+#arrival button{font:inherit;background:#ffdd9d;color:#302332;border:0;border-radius:8px;padding:10px 24px;margin-top:8px}
+@keyframes arrival{from{opacity:0}to{opacity:1}}
+@keyframes deal{40%{transform:translateY(-7px)}}
+@media(prefers-reduced-motion:reduce){#arrival i,#arrival div{animation:none}}
+#arrival~*{visibility:hidden}
+@media (scripting:none){#arrival{display:none}}
+</style>
+<script>
+window.arrival=(()=>{
+  let css=false,game=false,failed=false;
+  const slow=setTimeout(()=>update(true),8500);
+  function update(delayed){
+    const panel=document.getElementById('arrival');
+    if(!panel)return;
+    if(css&&game){
+      clearTimeout(slow);
+      panel.remove();
+      return;
+    }
+    if(failed||delayed){
+      panel.querySelector('p').textContent=failed?'大厅加载失败，请检查网络':'网络有点慢，仍在加载大厅…';
+      panel.querySelector('button').hidden=false;
+    }
+  }
+  // A normal refresh can replay a cached 404. Re-fetch only a missing
+  // resource when the user explicitly retries, leaving the lobby state alone.
+  function retry(){
+    const panel=document.getElementById('arrival');
+    if(!failed){location.reload();return;}
+    failed=false;
+    panel.querySelector('p').textContent='正在重新加载大厅…';
+    panel.querySelector('button').hidden=true;
+    const suffix='&retry='+Date.now();
+    if(!css){
+      const old=document.getElementById('lobbyStyle');
+      const link=old.cloneNode(false);
+      link.href=old.href.split('&retry=')[0]+suffix;
+      old.replaceWith(link);
+    }
+    if(!game){
+      if(typeof window.onlineArt!=='undefined'){location.reload();return;}
+      const script=document.createElement('script');
+      script.src=document.querySelector('script[defer]').src+suffix;
+      script.onerror=()=>window.arrival('error');
+      document.head.append(script);
+    }
+    setTimeout(()=>update(true),8500);
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    if(!game)failed=true;
+    const button=document.querySelector('#arrival button');
+    if(button)button.onclick=retry;
+    update();
+  });
+  return part=>{
+    if(part==='css')css=true;
+    if(part==='game')game=true;
+    if(part==='error')failed=true;
+    update();
+  };
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
-<link rel="stylesheet" href="web/game.css?v=48262f2daff676b4">
-<script defer src="web/game.js?v=c8dee6fa69862769"></script></head>
-<body><noscript>请在浏览器中启用 JavaScript 以开始牌局。</noscript>
+<link rel="preload" as="style" href="web/game.css?v=9ec17daf899938bc">
+<link rel="stylesheet" id="lobbyStyle" href="web/game.css?v=9ec17daf899938bc" media="print" onload="this.onload=null;this.media='all';arrival('css')" onerror="arrival('error')">
+<script defer src="web/game.js?v=9e44a07717000693" onerror="arrival('error')"></script>
+<script>// Start only the pictures the lobby will use. Saved values never become URLs
+// unless they match the build's asset list.
+(() => {
+  const read = key => {
+    try { return JSON.parse(localStorage.getItem('saki.after.school.' + key + '.v1')); }
+    catch { return null; }
+  };
+  const prefs = read('preferences') || {};
+  const cast = ["saki", "nodoka", "yuuki", "koromo", "hisa", "mako", "mihoko", "kana", "shizuno", "ako", "kuro", "yuu", "teru", "sumire", "toki", "ryuuka", "touka", "momoko", "yumi", "jun", "komaki", "tomoe", "haru", "hatsumi", "kasumi", "arata", "sera", "awai", "suzu", "yuuko", "hiroe", "kinue", "kyouko", "shiromi", "aislinn", "kurumi", "sae", "toyone", "hajime", "tomoki", "takami", "seiko", "izumi", "hiroko", "miharu", "sumiyo", "seika", "satomi", "kaori", "mutsuki"];
+  const rooms = ["clubroom", "sakura", "rain", "lodge", "snow", "arena"];
+  const byHour = h=>h<5?'rain':h<8?'snow':h<15?'sakura':h<17?'lodge':h<20?'clubroom':'rain';
+  const room = prefs.roomMode === 'clock' ? byHour(new Date().getHours())
+    : rooms.includes(prefs.room) ? prefs.room : 'sakura';
+  const team = prefs.mode === 'team';
+  const saved = !team && !prefs.lineup && read('match')?.players;
+  const seats = team ? (Array.isArray(prefs.teams) && prefs.teams.map(t => t?.[0]))
+    : prefs.lineup || (Array.isArray(saved) && saved.map(p => p?.character));
+  const ids = new Set(Array.isArray(seats) ? seats.filter(id => cast.includes(id)) : []);
+  if (!team) {
+    for (const id of [prefs.character, 'saki', 'nodoka', 'yuuki', 'koromo', ...cast]) {
+      if (ids.size >= 4) break;
+      if (cast.includes(id)) ids.add(id);
+    }
+  }
+  [room, ...ids].slice(0, 5).forEach((name, i) => {
+    const link = document.createElement('link');
+    link.rel = 'preload';
+    link.as = 'image';
+    link.type = 'image/avif';
+    link.href = 'assets/' + name + '.avif';
+    link.fetchPriority = i < 2 ? 'high' : 'auto';
+    document.head.append(link);
+  });
+})();
+</script></head>
+<body><noscript>请在浏览器中启用 JavaScript 以开始牌局。</noscript><div id="arrival"><div><i></i><i></i><i></i><b>雀一下</b><p role="status">正在加载大厅…</p><button type="button" hidden onclick="location.reload()">重新加载</button></div></div>
 <div id="lobby">
 <header class="l-head"><div class="l-shell head-row">
  <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 44 44"><path fill="#fff" d="M22 3c4 4 6 8 3 13 5-4 10-3 15-1-1 6-5 10-11 10 5 3 6 8 5 13-6 1-11-1-13-7-2 5-7 8-13 7-1-6 1-11 6-14-6 0-10-4-11-9 5-3 11-4 16 1-3-5-1-10 3-13Z"/><path d="m22 15 1 5 5-1-4 4 2 5-5-3-5 2 3-5-3-3 5 1Z" fill="#ca4663"/></svg></span>

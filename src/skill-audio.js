@@ -13,7 +13,11 @@ const SkillAudio=(()=>{
     return response.arrayBuffer();
   }
   function clip(ctx,key){
-    if(cache.has(key))return cache.get(key);
+    if(cache.has(key)){
+      const task=cache.get(key);
+      cache.delete(key);cache.set(key,task);
+      return task;
+    }
     if(cache.size>=10)cache.delete(cache.keys().next().value);
     const task=bytes(key).then(data=>new Promise((ok,fail)=>ctx.decodeAudioData(data,ok,fail)))
       .catch(()=>{if(cache.get(key)===task)cache.delete(key);return null;});
@@ -25,6 +29,15 @@ const SkillAudio=(()=>{
     const ctx=app.audioContext();
     if(ctx)for(const id of ids)clip(ctx,voiceKey(id));
   }
+  // A preview may wait briefly before raising its curtain. Live turns never wait.
+  function ready(id){
+    if(!app.preferences.voice||!app.preferences.sfx)return Promise.resolve();
+    const ctx=app.audioContext();
+    if(!ctx)return Promise.resolve();
+    let timer;
+    const limit=new Promise(resolve=>{timer=setTimeout(resolve,1600);});
+    return Promise.race([clip(ctx,voiceKey(id)),limit]).finally(()=>clearTimeout(timer));
+  }
   function endSample(status){
     const update=sample;
     sample=null;
@@ -32,7 +45,7 @@ const SkillAudio=(()=>{
   }
   function stop(){
     serial++;
-    SkillSound.stop();
+    if(typeof SkillSound!=='undefined')SkillSound.stop();
     endSample('idle');
     if(!speaking)return;
     const {source,gain,ctx}=speaking;
@@ -57,6 +70,7 @@ const SkillAudio=(()=>{
         endSample('idle');
       }
     };
+    if(typeof RoomMusic!=='undefined')RoomMusic.duck(buffer.duration+delay+.1);
     source.start(ctx.currentTime+delay);
     speaking={ctx,source,gain};
   }
@@ -83,6 +97,7 @@ const SkillAudio=(()=>{
     const ctx=app.audioContext();
     if(!ctx||document.hidden)return;
     const voiced=app.preferences.voice, stamp=serial, start=performance.now();
+    if(typeof RoomMusic!=='undefined')RoomMusic.duck(2.3);
     try{SkillSound.play(ctx,character,{speed,blocked:!!blocked,voiced});}catch{}
     if(!voiced)return;
     const key=voiceKey(character.id);
@@ -98,5 +113,5 @@ const SkillAudio=(()=>{
     }).catch(()=>{}); // Caption and the instrumental cue still work without a decoder.
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
-  return {prepare,play,audition,stop};
+  return {prepare,ready,play,audition,stop};
 })();

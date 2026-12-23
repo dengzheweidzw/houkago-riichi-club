@@ -82,9 +82,6 @@ body:has(#overlay:not([hidden])) {overflow:hidden}
 .seed-row input:focus-visible,.team-picker select:focus-visible {outline:2px solid #ffd690}
 .draft-keyboard .app-sheet.is-settings {max-height:100%;scroll-padding-block:12px}
 .draft-keyboard .is-settings .lineup-actions {position:static}
-.feedback-settings {margin-top:13px;border-top:1px solid #ffffff1a}
-.feedback-settings summary {padding:12px 0;color:#f4d2de;font-weight:650;font-size:13px;cursor:pointer}
-#voiceSummary {float:right;font-size:12px;color:#f9dfa3}
 .voice-setting {flex-wrap:wrap}
 .voice-controls,.voice-languages {display:flex;flex:none;align-items:stretch}
 .voice-controls {gap:7px}
@@ -214,7 +211,6 @@ body:has(#overlay:not([hidden])) {overflow:hidden}
  #teamLineup summary {padding:0}
  #teamLineup button {min-height:38px}
  .is-settings .setup-group {margin-block:6px}
- .feedback-settings {margin-top:7px}
  .lineup-actions {padding-block:8px 10px}
 }
 @media(max-height:510px) {

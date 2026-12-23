@@ -1,0 +1,72 @@
+/* Small, independent controls for the scene mix. */
+#musicPanel {
+  margin:10px 0;padding:11px 15px 5px;border:1px solid #98738478;border-radius:13px;
+  background:linear-gradient(118deg,#4934447d,#302f46b0 82%,#52406566);color:#fff2ed;
+}
+#musicPanel header {display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700;color:var(--room-glint,#ffdda1)}
+#musicPanel header i {display:flex;gap:2px;height:18px;align-items:center}
+#musicPanel header b {width:3px;height:14px;border-radius:3px;background:currentColor;animation:clubmeter .82s ease-in-out alternate infinite}
+#musicPanel header b:nth-child(2) {animation-delay:-.67s}
+#musicPanel header b:nth-child(3) {animation-delay:-.37s}
+#musicPanel header b:nth-child(4) {animation-delay:-.56s}
+#musicPanel header b:nth-child(5) {animation-delay:-.18s}
+@keyframes clubmeter {from {transform:scaleY(.27)}to{transform:scaleY(1)}}
+#musicPanel.quiet header {color:#c9b8ca}
+#musicPanel.quiet header b,html[data-motion=reduced] #musicPanel header b {animation:none;height:5px}
+#musicPanel .option-row {padding:7px 0;min-height:50px;gap:8px}
+#musicPanel .option-row strong {font-size:13px}
+#musicPanel .mix-level {display:grid;grid-template-columns:auto minmax(0,1fr) 36px;align-items:center;gap:10px;font-size:13px}
+#musicPanel label {margin:0;line-height:1.4;color:#efdee7}
+#musicPanel output {color:#ffdc96;font-variant-numeric:tabular-nums;text-align:right}
+#musicVolume {margin:0;width:100%;height:38px;appearance:none;accent-color:#ffd790;cursor:pointer;
+  background:linear-gradient(to right,#ffb496,#ffe0a7 var(--volume),#76637b var(--volume)) center/100% 4px no-repeat}
+#musicVolume:focus-visible {outline:2px solid #9be9e7;outline-offset:2px}
+#musicVolume:disabled {opacity:.48;cursor:default}
+#musicVolume::-webkit-slider-thumb {appearance:none;width:16px;height:16px;border-radius:50%;background:#ffe5ac;box-shadow:0 0 0 4px #ffdaa01a}
+#musicVolume::-moz-range-thumb {width:16px;height:16px;background:#ffe5ac;border:none;border-radius:50%}
+#portraitGallery [data-preview][aria-busy=true] {background:#46394d;color:#ffe5b0}
+@media (max-width:410px){
+  #musicPanel {padding-inline:10px}
+  #musicPanel .mix-level {font-size:12px;gap:7px}
+}
+
+/* The tabs and footer stay reachable even with a short landscape viewport. */
+.app-sheet:is(.is-settings,.is-feedback) {
+  width:min(550px,100%);display:flex;flex-direction:column;overflow:hidden;
+  padding:16px 20px 0;max-height:calc(100dvh - 32px);
+  background:linear-gradient(150deg,#34283a,#26212e 50%)
+}
+.app-sheet:is(.is-settings,.is-feedback) .sheet-heading {flex:none;margin-bottom:11px}
+:is(.is-settings,.is-feedback) #sheet-body {display:flex;flex-direction:column;min-height:0}
+.pref-tabs {display:flex;flex:none;gap:4px;padding:4px;border:1px solid #ffffff1a;border-radius:11px;background:#191521}
+.pref-tabs button {
+  flex:1;display:flex;align-items:center;justify-content:center;gap:7px;
+  color:#c7bacc;border:0;border-radius:7px;background:none;font-size:14px;font-weight:700;min-height:38px
+}
+.pref-tabs button[aria-selected=true]{background:linear-gradient(120deg,#614252,#553a4c);color:#ffdda4;box-shadow:0 1px 4px #1209124d}
+.pref-tabs button:focus-visible {outline-offset:0}
+.pref-tabs .ico {width:16px;height:16px}
+#pref-scroll {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#86617d transparent;
+  padding:5px 7px 10px 1px;margin-right:-7px;min-height:0}
+#pref-room button {margin:6px 0 3px}
+#prefs-audio .option-row,#prefs-effects .option-row {padding-block:8px;gap:8px}
+#prefs-effects .option-row:last-child {border:none}
+#pref-scroll #musicPanel {margin-bottom:2px}
+:is(.is-feedback,.is-settings) .lineup-actions {flex:none;position:static}
+@media(max-width:600px){
+  .app-overlay:has(.is-feedback) {padding:7px}
+  .app-sheet:is(.is-feedback,.is-settings) {padding:12px 13px 0;max-height:calc(100dvh - 16px)}
+  .pref-tabs button {font-size:13px;padding:0 3px;gap:4px}
+}
+@media(max-width:375px){
+  .pref-tabs button {font-size:12px}
+  .pref-tabs .ico {display:none}
+}
+@media(max-height:525px){
+  .app-sheet:is(.is-settings,.is-feedback) {padding-block:6px 0;max-height:calc(100dvh - 14px)}
+  .app-sheet:is(.is-settings,.is-feedback) .sheet-heading {margin-bottom:5px}
+  :is(.is-settings,.is-feedback) .sheet-heading h2 {font-size:17px}
+  :is(.is-settings,.is-feedback) .lineup-actions {padding-block:5px}
+  :is(.is-settings,.is-feedback) .lineup-actions button {min-height:36px;padding-block:4px}
+  .pref-tabs button {min-height:30px}
+}

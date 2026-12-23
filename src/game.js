@@ -44,10 +44,7 @@ const Game = (() => {
     return m.get(key);
   }
   function note(s,str){s.log.push(str)}
-  const schools=Object.fromEntries(ROSTER.map(c=>[c.id,c.school]));
-  const stages=['先锋战','次锋战','中坚战','副将战','大将战'];
-  const stageName=s=>s.mode==='team'?stages[s.roundIndex]:'东'+['一','二','三','四'][s.roundIndex]+'局';
-  const school=(s,i)=>schools[s.players[i].character];
+  const {schools,stages,stageName,school}=RoundInfo;
   function teamLineups(teams){
     if(teams==null){
       teams=[...new Set(Object.values(schools))].slice(0,4).map(name=>cast.filter(id=>schools[id]===name));

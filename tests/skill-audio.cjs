@@ -20,7 +20,7 @@ const ctx = {
 const document = {addEventListener: (key, fn) => { events[key] = fn; }};
 const env = {
   app: {preferences: prefs, audioContext: () => prefs.sfx ? ctx : null},
-  document, SkillSound: {stop() {}, play() {}}, performance: {now: () => now},
+  document, setTimeout, clearTimeout, SkillSound: {stop() {}, play() {}}, performance: {now: () => now},
   fetch(url) {
     requested.push(url);
     return new Promise(resolve => pending.set(url, (ok = true) =>
@@ -34,6 +34,7 @@ const saki = {id: 'saki'};
 
 (async () => {
   audio.prepare(['saki']);
+  const warming = audio.ready('saki');
   audio.play(saki);
   assert.deepEqual(requested, [zh]);
   prefs.voiceLanguage = 'ja';
@@ -47,6 +48,7 @@ const saki = {id: 'saki'};
   assert.equal(played[0].playbackRate.value, 1, 'Fast mode must preserve the original pitch');
   assert.ok(held > 1700, 'Fast mode still leaves room for the last syllable');
   pending.get(zh)();
+  await warming;
   await tick();
   assert.equal(played.length, 1, 'A late Chinese response must not overlap the Japanese line');
   prefs.voiceLanguage = 'zh';
@@ -111,6 +113,7 @@ const saki = {id: 'saki'};
   for (const key of ['sfx', 'voice']) {
     prefs[key] = false;
     const n = requested.length;
+    await audio.ready('koromo');
     audio.prepare(['koromo']);
     audio.play({id: 'koromo'});
     assert.equal(requested.length, n);

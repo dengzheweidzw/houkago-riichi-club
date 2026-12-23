@@ -11,17 +11,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT / 'src'
 ASSETS = ROOT / 'assets'
-STYLES = (
-    'lobby.css', 'table.css', 'anime-room.css', 'anime-board.css',
-    'fx.css', 'meld.css', 'skills-state.css', 'waits.css',
-    'records.css', 'table-v2.css', 'lobby-v2.css', 'gallery.css', 'portraits.css', 'skill-scene.css',
-    'draft-studio.css', 'board-finish.css', 'tile-finish.css', 'scenery.css',
+TABLE_STYLES = (
+    'table.css', 'anime-room.css', 'anime-board.css', 'fx.css', 'meld.css',
+    'skills-state.css', 'waits.css', 'table-v2.css', 'skill-scene.css',
+    'board-finish.css', 'tile-finish.css', 'win-show.css',
 )
-SCRIPTS = (
-    'cast.js', 'rules.js', 'tiles.js', 'tactical.js',
-    'game.js', 'fx.js', 'records.js', 'schools.js', 'rooms.js', 'portrait-rigs.js',
-    'table.js', 'lobby.js', 'gallery.js', 'portraits.js', 'skill-lines.js',
-    'skill-nature.js', 'skill-magic.js', 'skill-sound.js', 'skill-audio.js', 'skill-scene.js',
+LOBBY_STYLES = (
+    'lobby.css', 'records.css', 'lobby-v2.css', 'gallery.css', 'portraits.css',
+    'draft-studio.css', 'scenery.css', 'feedback.css',
+)
+LOBBY_SCRIPTS = (
+    'cast.js', 'rules.js', 'tiles.js', 'records.js', 'schools.js', 'rooms.js',
+    'portrait-rigs.js', 'lobby.js', 'gallery.js', 'portraits.js', 'skill-audio.js', 'music.js',
+)
+TABLE_SCRIPTS = (
+    'tactical.js', 'game.js', 'fx.js', 'table.js', 'skill-lines.js',
+    'skill-nature.js', 'skill-magic.js', 'skill-sound.js', 'skill-scene.js', 'win-show.js',
 )
 VOICE_DIRS = ('voice', 'voice-ja')
 SCENERY = ['hero', 'clubroom', 'sakura', 'rain', 'lodge', 'snow', 'arena']
@@ -78,8 +83,8 @@ def artwork_paths(names):
     return art
 
 
-def build_worker(names, stylesheet, script):
-    core = ['index.html', stylesheet, script, 'manifest.webmanifest',
+def build_worker(names, stylesheet, script, table_css, table_js):
+    core = ['index.html', stylesheet, script, table_css, table_js, 'manifest.webmanifest',
             'assets/icon-192.png', 'assets/icon-512.png']
     art = artwork_paths(names)
 
@@ -95,24 +100,39 @@ def build_worker(names, stylesheet, script):
     write_output('sw.js', worker)
 
 
-def build_online(shell, css, js, names):
+def build_online(shell, css, js, table_styles, table_code, names):
+    table_css = write_bundle('web/table.css', table_styles)
+    table_js = write_bundle('web/table.js', table_code)
+    table_loader = read_source('table-pack.js').replace('__TABLE_CSS__', table_css).replace('__TABLE_JS__', table_js)
     stylesheet = write_bundle('web/game.css', css + '\n' + read_source('online.css'))
     size = sum((ROOT / path).stat().st_size for path in artwork_paths(names))
     installer = read_source('install.js').replace('__ART_MB__', f'{size / 1_000_000:.1f}')
-    script = write_bundle('web/game.js', 'window.onlineArt=true;\n' + js + '\n' + installer)
-    head = ('<link rel="manifest" href="manifest.webmanifest">\n'
+    code = '\n'.join(('window.onlineArt=true;', table_loader, js, installer, "window.arrival('game');"))
+    script = write_bundle('web/game.js', code)
+    # Use the exact same time boundaries for the preload hints and the room picker.
+    clock = re.search(r'const byHour=([^;]+);', read_source('rooms.js')).group(1)
+    hints = read_source('launch.js').replace('__ROOM_CLOCK__', clock)
+    hints = hints.replace('__CAST_IDS__', json.dumps(names[:-len(SCENERY)]))
+    hints = hints.replace('__ROOM_IDS__', json.dumps(SCENERY[1:]))
+    head = (read_source('launch.html') +
+            '<link rel="manifest" href="manifest.webmanifest">\n'
             '<link rel="apple-touch-icon" href="assets/icon-192.png">\n'
-            f'<link rel="stylesheet" href="{stylesheet}">\n'
-            f'<script defer src="{script}"></script>')
+            f'<link rel="preload" as="style" href="{stylesheet}">\n'
+            f'<link rel="stylesheet" id="lobbyStyle" href="{stylesheet}" media="print" '
+            '''onload="this.onload=null;this.media='all';arrival('css')" onerror="arrival('error')">\n'''
+            f'''<script defer src="{script}" onerror="arrival('error')"></script>\n'''
+            f'<script>{hints}</script>')
     html = shell.replace('<style>/*__CSS__*/</style>', head)
     html = html.replace('<script>/*__JS__*/</script>', '')
-    html = html.replace('<body>', '<body><noscript>请在浏览器中启用 JavaScript 以开始牌局。</noscript>')
+    html = html.replace('<body>', '<body><noscript>请在浏览器中启用 JavaScript 以开始牌局。</noscript>'
+                        '<div id="arrival"><div><i></i><i></i><i></i><b>雀一下</b>'
+                        '<p role="status">正在加载大厅…</p><button type="button" hidden onclick="location.reload()">重新加载</button></div></div>')
     links = ('<div class="offline-links">'
              '<button class="offline-install" type="button" id="openInstall">安装与缓存</button>'
              '<a class="offline-download" href="./offline.html" download>下载离线版</a></div>')
     html = html.replace('</footer>', links + '</footer>')
     write_output('index.html', html)
-    build_worker(names, stylesheet, script)
+    build_worker(names, stylesheet, script, table_css, table_js)
 
 
 def build_offline(shell, css, js, names):
@@ -141,11 +161,15 @@ def build_offline(shell, css, js, names):
 
 def build():
     shell = read_source('shell.html')
-    css = '\n'.join(read_source(name) for name in STYLES)
-    js = '\n'.join(read_source(name) for name in SCRIPTS).replace('/*__ART__*/null', 'window.gameArt')
+    def join(files):
+        return '\n'.join(read_source(name) for name in files)
+
     names = image_names()
-    build_online(shell, css, js, names)
-    build_offline(shell, css, js, names)
+    css = join(LOBBY_STYLES)
+    js = join(LOBBY_SCRIPTS).replace('/*__ART__*/null', 'window.gameArt')
+    table_styles, table_code = join(TABLE_STYLES), join(TABLE_SCRIPTS)
+    build_online(shell, css, js, table_styles, table_code, names)
+    build_offline(shell, table_styles + '\n' + css, js + '\n' + table_code, names)
 
 
 if __name__ == '__main__':

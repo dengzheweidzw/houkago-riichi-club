@@ -92,7 +92,9 @@ const app=(()=>{
   randomStart:storedPrefs.randomStart!==false,sfx:storedPrefs.sfx===true,
   haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false,
   portraits:storedPrefs.portraits ?? (storedPrefs.motion!==false),
-  cutins:storedPrefs.cutins!==false,voice:storedPrefs.voice!==false,
+  cutins:storedPrefs.cutins!==false,winShow:storedPrefs.winShow!==false,voice:storedPrefs.voice!==false,
+  music:storedPrefs.music!==false,ambience:storedPrefs.ambience!==false,
+  musicVolume:Number.isInteger(storedPrefs.musicVolume)?Math.max(0,Math.min(100,storedPrefs.musicVolume)):35,
   voiceLanguage:storedPrefs.voiceLanguage==='ja'?'ja':'zh'
  };
  const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -166,12 +168,16 @@ const app=(()=>{
  function paintSound(){
   const b=$('toggleSound');
   b.innerHTML=icon(cfg.sfx?'sound':'mute');
-  b.setAttribute('aria-pressed',String(cfg.sfx));b.setAttribute('aria-label',cfg.sfx?'关闭音效':'开启音效');b.title=b.getAttribute('aria-label');
+  b.setAttribute('aria-pressed',String(cfg.sfx));b.setAttribute('aria-label',cfg.sfx?'关闭游戏声音':'开启游戏声音');b.title=b.getAttribute('aria-label');
  }
- function toggleSound(){
+ function toggleSound(warm=true){
   cfg.sfx=!cfg.sfx;remember();paintSound();
+  RoomMusic.sync();
   if(!cfg.sfx)SkillAudio.stop();
-  else sound();
+  else {
+   sound();
+   if(warm&&cfg.skills)SkillAudio.prepare([activeLineup()[0]]);
+  }
  }
  const activeLineup=()=>cfg.mode==='team'?cfg.teams.map(team=>team[0]):cfg.lineup;
  const skillLabel=s=>({standard:'标准规则',classic:'经典技能',super:'超能力'})[skillModeFor(s)];
@@ -233,8 +239,8 @@ const app=(()=>{
   const note=$('saveSummary');
   if(saved){
    note.hidden=false;
-   const p=saved.players[0],name=saved.mode==='team'?Game.school(saved,0):lookup(p.character).name;
-   const stage=Game.stageName(saved)+(saved.honba?' '+saved.honba+' 本场':'');
+   const p=saved.players[0],name=saved.mode==='team'?RoundInfo.school(saved,0):lookup(p.character).name;
+   const stage=RoundInfo.stageName(saved)+(saved.honba?' '+saved.honba+' 本场':'');
    note.textContent=[stage,name,p.score.toLocaleString('zh-CN')+' 点',saved.phase==='result'?'结算中':''].filter(Boolean).join(' · ');
   }
   paintSeed();paintSound();paintCards();
@@ -263,7 +269,7 @@ const app=(()=>{
   if($('overlay').hidden)focusReturn=opener||document.activeElement;
   const sheet=document.querySelector('.app-sheet');
   sheetType=type;
-  for(const kind of ['draft','team','records','settings','install','rules'])sheet.classList.toggle('is-'+kind,type===kind);
+  for(const kind of ['draft','team','records','settings','install','rules','feedback'])sheet.classList.toggle('is-'+kind,type===kind);
   $('sheet-title').textContent=title;$('sheet-body').innerHTML=body;
   $('lobby').inert=true;
   if(!$('game').hidden&&!$('game').classList.contains('hidden'))$('game').inert=true;
@@ -478,9 +484,16 @@ const app=(()=>{
   return {characters:activeLineup().slice(),mode,randomStart,skillMode,skills,difficulty,seed,
    teams:mode==='team'?cfg.teams.map(team=>team.slice()):undefined};
  }
+ function enterTable(run){
+  if(typeof TablePack==='undefined')run();
+  else TablePack.open(run);
+ }
  function start(options){
-  if(!$('overlay').hidden)closeSheet();
-  Rooms.newMatch();sound('skill');Table.start(options);
+  if(options.skills&&options.characters)SkillAudio.prepare(options.characters);
+  enterTable(()=>{
+   if(!$('overlay').hidden)closeSheet();
+   Rooms.newMatch();sound('skill');Table.start(options);
+  });
  }
  function requestStart(options=gameOptions(),challenge=false){
   if(!saved&&!challenge){start(options);return}
@@ -493,7 +506,7 @@ const app=(()=>{
   $('keepGame').onclick=()=>challenge?closeSheet():openDraft(editSeat);
   $('newGame').onclick=()=>start(options);
  }
- const settingLabels={randomStart:'随机起家',sfx:'游戏声音',voice:'技能语音',cutins:'全屏技能演出',motion:'牌桌动效',portraits:'动态立绘',haptics:'操作震动'};
+ const settingLabels={randomStart:'随机起家',sfx:'游戏声音',voice:'技能语音',music:'场景音乐',ambience:'环境音',cutins:'全屏技能演出',winShow:'立直与和牌演出',motion:'牌桌动效',portraits:'动态立绘',haptics:'操作震动'};
  function settingRow(key){
   const label=settingLabels[key];
   return '<div class="option-row"><div><strong>'+label+'</strong><small id="pref-note-'+key+'"></small></div><button type="button" class="switch" role="switch" aria-label="'+label+'" aria-describedby="pref-note-'+key+'" data-switch="'+key+'"><span></span></button></div>';
@@ -529,35 +542,84 @@ const app=(()=>{
  function syncVoice(){
   if(!cfg.sfx||!cfg.voice)SkillAudio.stop();
   else if(sheetType==='feedback')SkillAudio.prepare(voiceSeats());
+  else if(!$('prefs-audio').hidden)SkillAudio.prepare([voiceSeats()[0]]);
   sampleStatus();
-  if($('voiceSummary'))$('voiceSummary').textContent=voiceLabels[cfg.voiceLanguage]+'配音';
  }
+ function refreshMixer(){
+  const slider=$('musicVolume');
+  if(!slider)return;
+  const active=cfg.sfx&&(cfg.music||cfg.ambience);
+  slider.disabled=!active;
+  slider.value=cfg.musicVolume;
+  slider.style.setProperty('--volume',cfg.musicVolume+'%');
+  $('musicLevel').textContent=cfg.musicVolume+'%';
+  $('musicPanel').classList.toggle('quiet',!active||!cfg.musicVolume);
+  $('musicTitle').textContent=!cfg.sfx?'游戏声音已关闭':cfg.music?'♪ '+RoomMusic.title():cfg.ambience?'仅环境音':'音乐与环境音已关闭';
+ }
+ $('sheet-body').addEventListener('input',event=>{
+  if(event.target.id!=='musicVolume')return;
+  cfg.musicVolume=event.target.valueAsNumber;
+  refreshMixer();RoomMusic.sync();remember();
+ });
  function refreshSwitches(){
   const descriptions={
    randomStart:cfg.randomStart?'首局随机决定庄家。':'首局由你坐庄。',
-   sfx:'控制牌桌声音、技能音效与语音。',
+   sfx:'控制牌桌音效、配音、音乐和环境音。',
+   music:'随场景换曲，立直时节奏加快。',
+   ambience:'保留雨声、风声等场景细节。',
+   winShow:motionEnabled()?'立直时特写，和牌后可点击跳过。':'开启牌桌动效后可使用。',
    voice:cfg.sfx?'关闭后保留字幕和技能音效。':'开启游戏声音后可播放配音。',
    cutins:motionEnabled()?'点击画面可跳过。关闭后改为牌桌横幅。':'开启牌桌动效后可播放全屏演出。',
-   portraits:reducedMotion?.matches?'系统已启用减弱动态效果，立绘保持静止。':'大厅、角色大图和牌桌上的呼吸与眨眼。关闭可节省电量。',
+   portraits:reducedMotion?.matches?'系统已启用减弱动态效果，立绘保持静止。':'呼吸、眨眼和对局反应。关闭可节省电量。',
    motion:reducedMotion?.matches?'系统已启用减弱动态效果，直接显示出牌结果和静态提示。':'显示四家出牌的手部动作、鸣牌动效和技能演出。关闭后直接显示结果。',
    haptics:canVibrate()?'选牌轻振，出牌、鸣牌与和牌各有节奏。':'当前浏览器未提供震动，牌桌保留视觉提示。'
   };
   for(const button of $('sheet-body').querySelectorAll('[data-switch]')){
    const key=button.dataset.switch;
    button.disabled=(key==='haptics'&&!canVibrate())||(['motion','portraits'].includes(key)&&!!reducedMotion?.matches)||
-    (key==='cutins'&&!motionEnabled())||(key==='voice'&&!cfg.sfx);
+    (['cutins','winShow'].includes(key)&&!motionEnabled())||(['voice','music','ambience'].includes(key)&&!cfg.sfx);
    button.setAttribute('aria-checked',String(!button.disabled&&cfg[key]));
    $('pref-note-'+key).textContent=descriptions[key];
   }
+  refreshMixer();
  }
- const feedbackRows=()=>Rooms.row()+settingRow('sfx')+settingRow('voice')+
+ const soundRows=()=>settingRow('sfx')+settingRow('voice')+
   '<div class="option-row voice-setting"><div><strong>配音语言</strong><small id="voiceHint" aria-live="polite"></small></div>'+
   '<div class="voice-controls">'+voiceButtons()+
   '<button type="button" id="voiceSample" aria-describedby="voiceHint">试听</button></div></div>'+
-  ['motion','cutins','portraits','haptics'].map(settingRow).join('');
+  '<section id="musicPanel" aria-label="场景声音">'+
+  '<header><i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i><span id="musicTitle"></span></header>'+
+  settingRow('music')+settingRow('ambience')+
+  '<div class="mix-level"><label for="musicVolume">音乐与环境音量</label><input type="range" id="musicVolume" min="0" max="100" step="1"><output id="musicLevel" for="musicVolume"></output></div></section>';
+ function panels(rules){
+  const parts=[
+   ['audio','声音','sound',soundRows()],
+   ['effects','演出与反馈','bolt',['motion','cutins','winShow','portraits','haptics'].map(settingRow).join('')]
+  ];
+  if(rules)parts.unshift(['rules','对局','sliders',rules]);
+  return '<div class="pref-tabs" role="tablist" aria-label="设置分组">'+
+    parts.map(([key,title,symbol],i)=>'<button type="button" role="tab" id="pref-tab-'+key+'" aria-selected="'+(!i)+
+     '" tabindex="'+(i?-1:0)+'" data-pref-tab="'+key+'" aria-controls="prefs-'+key+'">'+icon(symbol)+title+'</button>').join('')+
+    '</div><div id="pref-scroll"><div id="pref-room"'+(rules?' hidden':'')+'>'+Rooms.row()+'</div>'+
+    parts.map(([key,,,content],i)=>'<div role="tabpanel" id="prefs-'+key+'" aria-labelledby="pref-tab-'+key+'"'+
+      (i?' hidden':'')+'>'+content+'</div>').join('')+'</div>';
+ }
+ function showTab(button){
+  if(button.getAttribute('aria-selected')==='true')return;
+  const tab=button.dataset.prefTab;
+  for(const item of $('sheet-body').querySelectorAll('[data-pref-tab]')){
+   item.setAttribute('aria-selected',String(item===button));
+   item.tabIndex=item===button?0:-1;
+   $(item.getAttribute('aria-controls')).hidden=item!==button;
+  }
+  $('pref-room').hidden=tab==='rules';
+  $('pref-scroll').scrollTop=0;
+  if(tab==='audio')syncVoice();else SkillAudio.stop();
+  sound();
+ }
  function showFeedback(opener){
-  showSheet('牌桌反馈',feedbackRows()+'<button class="btn-gold sheet-cta" id="backToPause">返回暂停菜单</button>','feedback',opener);
-  refreshSwitches();sampleStatus();Rooms.refreshLabels();
+  showSheet('牌桌反馈',panels()+'<div class="lineup-actions"><span>设置自动保存</span><button class="btn-gold" id="backToPause">返回暂停菜单</button></div>','feedback',opener);
+  refreshSwitches();syncVoice();Rooms.refreshLabels();
   $('backToPause').onclick=closeSheet;
  }
  const choiceGroups=[
@@ -589,17 +651,14 @@ const app=(()=>{
   refreshSwitches();
  }
  function showSettings(opener){
-  showSheet('对局设置',
+  const rules=
    choicesRow(choiceGroups[0])+'<div id="dealerOption">'+settingRow('randomStart')+'</div>'+
    choiceGroups.slice(1).map(choicesRow).join('')+
    '<div class="seed-row"><label for="seed">牌山种子</label><input id="seed" type="text" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="seed-tip" placeholder="留空随机"><button type="button" id="clearSeed">清空</button></div>'+
-   '<p class="sheet-note" id="seed-tip">同规则、同种子可重现起始牌山。后续摸牌受出牌和鸣牌等选择影响。</p>'+
-   '<details class="feedback-settings"><summary>技能演出、语音与牌桌反馈<span id="voiceSummary"></span></summary>'+feedbackRows()+'</details>'+
+   '<p class="sheet-note" id="seed-tip">同规则、同种子可重现起始牌山。后续摸牌受出牌和鸣牌等选择影响。</p>';
+  showSheet('对局设置',panels(rules)+
    '<div class="lineup-actions"><span>'+(saved?'规则下局生效，声音立即生效。':'设置自动保存')+'</span><button class="btn-gold" id="applySetup"></button></div>','settings',opener);
   syncVoice();Rooms.refreshLabels();
-  $('sheet-body').querySelector('.feedback-settings').addEventListener('toggle',e=>{
-   if(!e.target.open)SkillAudio.stop();
-  });
   const seedInput=$('seed');
   seedInput.value=cfg.seed;
   seedInput.oninput=()=>{
@@ -718,6 +777,7 @@ const app=(()=>{
    }
   }
   if(sheetType!=='settings'&&sheetType!=='feedback')return;
+  if(b.dataset.prefTab){showTab(b);return;}
   if(b.dataset.voiceLang){
    if(b.dataset.voiceLang!==cfg.voiceLanguage){
     selectVoice(b.dataset.voiceLang,$('sheet-body'));syncVoice();
@@ -732,13 +792,21 @@ const app=(()=>{
    if(key==='haptics'){if(cfg.haptics)feedback('selection');else stopVibration()}
    if(key==='motion'||key==='portraits')syncMotion();else refreshSwitches();
    if(key==='sfx')paintSound();
+   if(['sfx','music','ambience'].includes(key))RoomMusic.sync();
    if(key==='sfx'||key==='voice')syncVoice();
    sound();
   }
  });
  document.addEventListener('keydown',e=>{
-  if($('overlay').hidden)return;
+  if($('overlay').hidden||$('waitTable')?.open)return;
   if(e.isComposing||e.keyCode===229)return;
+  if(e.target.matches?.('[data-pref-tab]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+   e.preventDefault();
+   const tabs=Array.from($('sheet-body').querySelectorAll('[data-pref-tab]'));
+   const i=tabs.indexOf(e.target),n=tabs.length;
+   const next=tabs[({Home:0,End:n-1,ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n})[e.key]];
+   showTab(next);next.focus({preventScroll:true});return;
+  }
   if(sheetType==='rules'&&e.target.matches?.('[data-rule]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
    e.preventDefault();
    const index=({Home:0,End:2,ArrowLeft:(guidePage+2)%3,ArrowRight:(guidePage+1)%3})[e.key];
@@ -762,15 +830,15 @@ const app=(()=>{
  });
  $('cards').onclick=e=>{const b=e.target.closest('[data-edit-seat]');if(b){sound();openDraft(Number(b.dataset.editSeat),b)}};
  $('rosterPlay').onclick=e=>{sound();openDraft(0,e.currentTarget)};
- $('play').onclick=()=>{if(saved){sound();Table.resume(saved)}else requestStart()};
+ $('play').onclick=()=>{if(saved){sound();enterTable(()=>Table.resume(saved))}else requestStart()};
  $('setup').onclick=e=>{sound();showSettings(e.currentTarget)};$('openGuide').onclick=e=>{sound();showRules(0,e.currentTarget)};
  for(const button of document.querySelectorAll('[data-records]')){
   button.onclick=()=>{sound();Records.open(button.dataset.records,button)};
  }
- $('toggleSound').onclick=toggleSound;
+ $('toggleSound').onclick=()=>toggleSound();
  Rooms.start(cfg,remember);
  summary();
- return {goLobby,saveGame,clearSave,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
+ return {goLobby,saveGame,clearSave,refreshMixer,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
   startSeeded:options=>requestStart(options,true),validSave:valid,
   get savedGame(){return saved},get preferences(){return cfg},
   get motionEnabled(){return motionEnabled()},get storageOK(){return storageOK}};

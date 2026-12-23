@@ -1,4 +1,73 @@
 window.onlineArt=true;
+// A single in-flight promise covers both the gallery preview and the game.
+// CSS keeps its cascade position even if the lobby finished loading first.
+const TablePack = (() => {
+  const assets = new Map(), failed = new Set();
+  function request(href, script) {
+    if (assets.has(href)) return assets.get(href);
+    const task = new Promise((resolve, reject) => {
+      // Some HTTP caches remember a 404 across retries. Bypass just that
+      // response while keeping the original versioned key for healthy files.
+      const source = failed.has(href) ? href + '&retry=' + Date.now() : href;
+      const node = document.createElement(script ? 'script' : 'link');
+      node.onload = () => resolve();
+      node.onerror = () => {
+        node.remove();
+        failed.add(href);
+        assets.delete(href);
+        reject(new Error('Missing ' + href));
+      };
+      if (script) {
+        node.src = source;
+        document.head.append(node);
+      } else {
+        node.rel = 'stylesheet';
+        node.href = source;
+        document.head.insertBefore(node, document.getElementById('lobbyStyle'));
+      }
+    });
+    assets.set(href, task);
+    return task;
+  }
+  let ready = false;
+  function load() {
+    return Promise.all([request('web/table.css?v=aa9a9965c12457e7', false), request('web/table.js?v=f658b727f09270cc', true)]).then(() => {
+      if (typeof Table === 'undefined' || typeof SkillScene === 'undefined') throw new Error('Incomplete bundle');
+      ready = true;
+    });
+  }
+  function open(run) {
+    if (ready) return run();
+    if (document.getElementById('waitTable')) return;
+    const modal = document.createElement('dialog');
+    modal.id = 'waitTable';
+    modal.setAttribute('aria-label', '进入牌桌');
+    modal.innerHTML = '<p role="status">正在准备牌桌…</p><button class="btn-glass">取消</button> <button class="btn-gold" hidden>重试</button>';
+    const [cancel,retry] = modal.querySelectorAll('button');
+    cancel.onclick = () => modal.close();
+    modal.onclose = () => modal.remove();
+    document.body.append(modal);
+    modal.showModal();
+    function proceed() {
+      retry.hidden = true;
+      modal.querySelector('p').textContent = '正在准备牌桌…';
+      load().then(() => {
+        if (!modal.open) return;
+        modal.close();
+        run();
+      }, () => {
+        modal.querySelector('p').textContent = '牌桌未加载成功，请检查网络';
+        retry.hidden = false;
+      });
+    }
+    retry.onclick = proceed;
+    proceed();
+  }
+  // Let the lobby paint before spending bandwidth on table effects and logic.
+  requestAnimationFrame(() => setTimeout(() => load().catch(() => {}), 0));
+  return {open,load};
+})();
+
 const ROSTER = [
   {id:'saki',playstyle:'摸牌强化',name:'宫永咲',jp:'宮永 咲',rom:'SAKI',skill:'岭上之花',school:'清澄高校',desc:'发动后，下次开杠时从剩余岭上牌中优先摸取可和牌或更有利的一张。',passive:'每次开杠补牌优选前两张岭上牌。每第 4 摸也有机会把暗刻补成四张。',color:'#ffa2ac',icon:'flower'},
   {id:'nodoka',playstyle:'牌效进攻',name:'原村和',jp:'原村 和',rom:'NODOKA',skill:'数字演算',school:'清澄高校',desc:'分析手牌与明牌，指出推荐舍牌，并显示打出后的向听数和有效牌张数。',passive:'自己出牌时持续显示手牌向听数。',color:'#8addf1',icon:'scan'},
@@ -51,6 +120,15 @@ const ROSTER = [
   {id:'kaori',playstyle:'摸牌强化',name:'妹尾佳织',jp:'妹尾 佳織',rom:'KAORI',skill:'新手奇运',school:'鹤贺学园',desc:'手牌无副露、无暗杠时可发动。下次普通摸牌先在山顶至多三张中找可和牌的一张，再找能将幺九牌对子凑成刻子的一张。都没有则照常摸牌。照常摸牌且可自由舍牌时，若未自摸则提示牌效和可补刻的幺九牌余张。',passive:'无副露、无暗杠时每第 4 摸从山顶两张中找和牌或幺九刻子。',color:'#edc792',icon:'flower'},
   {id:'mutsuki',playstyle:'摸牌强化',name:'津山睦月',jp:'津山 睦月',rom:'MUTSUKI',skill:'静候两面',school:'鹤贺学园',desc:'手里有两面搭子时可发动。下次普通摸牌从山顶至多四张中寻找能让两面搭子成顺的牌，例如手持三、四万可找二万或五万。没有则照常摸牌。',passive:'每第 4 摸从山顶两张中找能补全两面搭子的牌。',color:'#91b8d1',icon:'moon'}
 ];
+
+// Shared with the lobby so a saved match can be described before loading the table.
+const RoundInfo=(()=>{
+  const schools=Object.fromEntries(ROSTER.map(c=>[c.id,c.school]));
+  const stages=['先锋战','次锋战','中坚战','副将战','大将战'];
+  const stageName=s=>s.mode==='team'?stages[s.roundIndex]:'东'+['一','二','三','四'][s.roundIndex]+'局';
+  const school=(s,i)=>schools[s.players[i].character];
+  return {schools,stages,stageName,school};
+})();
 
 const Rules = (() => {
   const orphans = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
@@ -496,1810 +574,6 @@ const tileSVG = (() => {
   return type=>faces[type]||'';
 })();
 
-const Tactical = (() => {
-  const honors = ['东','南','西','北','白','发','中'], suits = ['万','筒','索'];
-  const tileName = t => t < 27 ? t%9+1+suits[t/9|0] : honors[t-27];
-  const wind = (s,j) => honors[(4+j-s.dealer)%4]+'家';
-  const unique = a => [...new Set(a)];
-  const handWithout = (hand,tile) => {const h=hand.slice(); h.splice(h.indexOf(tile),1); return h;};
-  const hasRiver = (p,tile) => p.river.some(d => d.tile===tile);
-  const options = p => unique(p.hand).filter(t => !p.forbid?.includes(t));
-  function opponents(s,i) {
-    return [0,1,2,3].map(k => (s.dealer+k)%4).filter(j => j!==i);
-  }
-  function leader(s,i) {
-    return opponents(s,i).sort((a,b) => s.players[b].score-s.players[a].score)[0];
-  }
-  function target(s,i) {
-    const greater = opponents(s,i).filter(j => s.players[j].score>s.players[i].score);
-    return greater.sort((a,b) => s.players[a].score-s.players[b].score)[0] ?? leader(s,i);
-  }
-  function seenCounts(s,i) {
-    const seen = Array(34).fill(0);
-    for (const t of s.players[i].hand) seen[t]++;
-    for (const t of s.dora) seen[t]++;
-    for (const p of s.players) {
-      for (const d of p.river) if (!d.called) seen[d.tile]++;
-      for (const c of p.calls) for (const t of c.tiles) seen[t]++;
-    }
-    return seen;
-  }
-  function choices(s,i) {
-    const p=s.players[i], visible=seenCounts(s,i);
-    return options(p).map(tile => {
-      const h = handWithout(p.hand,tile), shanten=Rules.shanten(h,p.calls);
-      let ukeire=0;
-      const improving=[];
-      for (let t=0;t<34;t++) {
-        if(visible[t]<4 && Rules.shanten(h.concat(t),p.calls)<shanten){
-          ukeire+=4-visible[t];improving.push(t);
-        }
-      }
-      return {tile,h,shanten,ukeire,improving};
-    });
-  }
-  // A missed draw can still help plan this discard. Use only the owner's hand
-  // and visible tiles, with the role's specialty breaking efficiency ties.
-  function missAdvice(s,i){
-    const p=s.players[i],seen=seenCounts(s,i),dora=unique(s.dora.map(Rules.nextDora));
-    const copies=(hand,t)=>hand.filter(tile=>tile===t).length;
-    const targets=hand=>{
-      if(p.character==='kuro')return hand.filter(t=>dora.includes(t));
-      return unique(hand).filter(t=>{
-        if(seen[t]===4)return false;
-        if(p.character==='sumiyo')return t>=27&&copies(hand,t)===1;
-        return (t>=27||t%9===0||t%9===8)&&copies(hand,t)===2;
-      });
-    };
-    const rows=choices(s,i);
-    for(const row of rows)row.targets=targets(row.h);
-    const best=rows.sort((a,b)=>a.shanten-b.shanten||b.ukeire-a.ukeire||b.targets.length-a.targets.length)[0];
-    const {tile,shanten,ukeire}=best;
-    const remaining=tiles=>tiles.map(t=>tileName(t)+'×'+(4-seen[t])).join('、');
-    let detail;
-    if(p.character==='kuro')detail='明宝牌未见张数 '+remaining(dora);
-    else if(p.character==='sumiyo')detail=best.targets.length?'字牌配对余张 '+remaining(best.targets):'没有可补对的单张字牌';
-    else detail=best.targets.length?'幺九对子可补刻 '+remaining(best.targets):'没有可补刻的幺九对子';
-    const status=shanten===0?'听牌':shanten+' 向听';
-    return {intel:'建议打'+tileName(tile)+'，'+status+'，有效牌 '+ukeire+' 张。'+detail+'。',hint:{tile,shanten,ukeire}};
-  }
-  function tenpaiChoices(s,i,tsumo=true) {
-    const p=s.players[i], seen=seenCounts(s,i);
-    if(Rules.shanten(p.hand,p.calls)>0) return [];
-    const context={tsumo,seat:(i+4-s.dealer)%4,round:0,dora:s.dora};
-    const result=[];
-    for(const tile of options(p)){
-      const h=handWithout(p.hand,tile);
-      if(Rules.shanten(h,p.calls)!==0) continue;
-      const waits=Rules.waits(h,p.calls), outs=[], highTiles=[];
-      const furiten=waits.includes(tile)||p.river.some(d=>waits.includes(d.tile));
-      if(!tsumo && (furiten||p.furiten||p.riichiFuriten))continue;
-      let highest=0,remaining=0;
-      for(const t of waits){
-        if(seen[t]>=4)continue;
-        const score=Rules.score(h.concat(t),p.calls,t,context);
-        if(!score)continue;
-        outs.push(t);remaining+=4-seen[t];
-        if(score.base>highest){highest=score.base;highTiles.length=0;}
-        if(score.base===highest)highTiles.push(t);
-      }
-      if(!outs.length)continue;
-      result.push({tile,outs,furiten,remaining,seen,highest,highTiles});
-    }
-    return result;
-  }
-  function liveHonorPairs(s,i){
-    const p=s.players[i],seen=seenCounts(s,i),ownWind=27+(i+4-s.dealer)%4;
-    return unique([27,ownWind,31,32,33]).filter(t=>
-      seen[t]<4 && p.hand.filter(tile=>tile===t).length===2);
-  }
-  // A chi needs two other tiles of a single suit. Count the current player's
-  // concealed hand as known, along with every public discard, meld and indicator.
-  function impossibleChi(tile,seen){
-    if(tile>=27)return true;
-    const suit=tile-tile%9;
-    for(let low=Math.max(suit,tile-2);low<=Math.min(suit+6,tile);low++){
-      if([low,low+1,low+2].every(t=>t===tile||seen[t]<4))return false;
-    }
-    return true;
-  }
-  function cannotChiDiscards(s,i){
-    const p=s.players[i], next=s.players[(i+1)%4], legal=options(p);
-    if(next.riichi||next.calls.length===4||!s.wall.length)return legal;
-    const seen=seenCounts(s,i);
-    return legal.filter(t=>impossibleChi(t,seen));
-  }
-  function skillReason(s,i) {
-    const p=s.players[i];
-    if(!p)return '席位不可用';
-    if(p.riichi)return '立直后无法发动';
-    if(p.drawn==null&&p.character!=='yuuko'&&p.character!=='kurumi')return '需在自己摸牌后发动';
-    switch(p.character){
-      case 'shiromi':return options(p).length>=2?'':'需有两种不同的合法舍牌';
-      case 'tomoki':return '';
-      case 'kurumi':{
-        const next=s.players[(i+1)%4];
-        if(!next.river.length&&!next.calls.length)return '等待下家舍牌或鸣牌';
-        return cannotChiDiscards(s,i).length?'':'手中没有可确认下家无法吃的舍牌';
-      }
-      case 'hiroko':return opponents(s,i).some(j=>s.players[j].river.length>=3)?'':'等待一名对手舍满三张牌';
-      case 'miharu':{
-        const other=s.players[leader(s,i)];
-        return options(p).some(t=>handWithout(p.hand,t).some(k=>hasRiver(other,k)))?'':'需能留下一张领先对手的现物';
-      }
-      case 'sera':
-        if(!s.wall.length)return '牌山已空';
-        // Both skills need a discard with at least one unseen winning draw.
-      case 'hisa': return tenpaiChoices(s,i).length?'':'需能打入仍有自摸进张的听牌';
-      case 'hiroe':return tenpaiChoices(s,i,false).length?'':'需能打入有未见荣和张的有役非振听听牌';
-      case 'kyouko':return opponents(s,i).some(j=>s.players[j].riichi)?'':'等待对手立直';
-      case 'yuuko':{
-        const pairs=liveHonorPairs(s,i);
-        return options(p).some(tile=>pairs.some(t=>t!==tile))?'':'需能保留一对仍有未见牌的役牌';
-      }
-      case 'tomoe': return opponents(s,i).some(j=>s.players[j].calls.some(m=>m.type!=='ankan'))?'':'等待对手吃、碰或明杠';
-      case 'haru': {
-        if(p.calls.length)return '手牌须无副露、无暗杠';
-        const pairs=unique(p.hand).filter(t=>p.hand.indexOf(t)!==p.hand.lastIndexOf(t)).length;
-        return pairs>=2?'':'现有 '+pairs+' 种对子，需至少 2 种';
-      }
-      case 'mako': return options(p).some(t=>opponents(s,i).some(j=>hasRiver(s.players[j],t)))?'':'需持有对手舍过的牌';
-      case 'sumire': {
-        const j=target(s,i);
-        return options(p).some(t=>hasRiver(s.players[j],t))?'':'需持有'+wind(s,j)+'舍过的牌';
-      }
-      case 'mihoko': case 'teru': return '';
-      case 'toki': return s.wall.length>=4?'':'余 '+s.wall.length+' 张，至少需 4 张';
-      case 'ryuuka': return s.wall.length>=2?'':'余 '+s.wall.length+' 张，至少需 2 张';
-      default: return '技能不可用';
-    }
-  }
-  const can=(s,i)=>!skillReason(s,i);
-  function cast(s,i) {
-    const p=s.players[i], encode=(entry,intel)=>({intel,hint:{tile:entry.tile}});
-    if(!can(s,i))return {intel:'当前无法发动。',hint:null};
-    if(p.character==='hisa'){
-      const routes=tenpaiChoices(s,i);
-      const narrow=routes.slice().sort((a,b)=>a.remaining-b.remaining || +a.furiten-+b.furiten || b.highest-a.highest)[0];
-      const wide=routes.sort((a,b)=>+a.furiten-+b.furiten || b.remaining-a.remaining || b.highest-a.highest)[0];
-      const describe=e=>'打'+tileName(e.tile)+'听'+e.outs.map(tileName).join('、')+'（未见 '+e.remaining+' 张'+(e.furiten?'，振听':'')+'）';
-      const canBoost=narrow.remaining<=3 && s.wall.length>0;
-      const advice=canBoost && !narrow.furiten && narrow.remaining*3>=wide.remaining ? narrow : wide;
-      let intel=describe(narrow)+(canBoost?'，下次普通摸牌从山顶三张找自摸。':'。');
-      if(narrow.tile!==wide.tile)intel+='另可'+describe(wide)+'。';
-      return {intel,hint:{tile:advice.tile},narrowTile:canBoost?narrow.tile:null};
-    }
-    if(p.character==='sera'){
-      const e=tenpaiChoices(s,i).sort((a,b)=>b.highest-a.highest || b.remaining-a.remaining || +a.furiten-+b.furiten)[0];
-      const payment=multiple=>100*Math.ceil(e.highest*multiple/100);
-      const total=i===s.dealer?3*payment(2):payment(2)+2*payment(1);
-      return encode(e,'切'+tileName(e.tile)+'，自摸'+e.highTiles.map(tileName).join('、')+'时打点最高，通常自摸合计 '+total+' 点（不计本场和供托）。可自摸的待牌共余 '+e.remaining+' 枚未见。'+(e.furiten?'此听振听，仅可自摸。':''));
-    }
-    if(p.character==='hiroe'){
-      const entries=tenpaiChoices(s,i,false);
-      entries.sort((a,b)=>b.remaining-a.remaining || b.outs.length-a.outs.length || b.highest-a.highest);
-      const e=entries[0], waits=e.outs.map(t=>tileName(t)+'×'+(4-e.seen[t])).join('、');
-      return encode(e,'推荐切'+tileName(e.tile)+'。有役荣和听口为'+waits+'，共 '+e.remaining+' 枚未见；此听不振听。');
-    }
-    const rows=choices(s,i), others=opponents(s,i);
-    const bestEfficiency=(a,b)=>a.shanten-b.shanten || b.ukeire-a.ukeire;
-    if(p.character==='shiromi'){
-      const [first,second]=rows.sort(bestEfficiency);
-      const describe=e=>'切'+tileName(e.tile)+'：'+(e.shanten===0?'听牌':e.shanten+'向听')+'，进张 '+e.ukeire+' 枚未见';
-      return encode(first,describe(first)+'。另一路可'+describe(second)+'。');
-    }
-    if(p.character==='tomoki'){
-      const e=rows.sort(bestEfficiency)[0], seen=seenCounts(s,i);
-      const list=e.improving.map(t=>tileName(t)+'×'+(4-seen[t])).join('、');
-      return encode(e,'推荐切'+tileName(e.tile)+'。'+(list?'有效牌有'+list+'，共 '+e.ukeire+' 枚未见。':'目前没有仍有未见张数的进张。'));
-    }
-    if(p.character==='kurumi'){
-      const unclaimable=cannotChiDiscards(s,i);
-      const e=rows.filter(row=>unclaimable.includes(row.tile)).sort(bestEfficiency)[0];
-      return encode(e,'下家无法吃的舍牌为'+unclaimable.map(tileName).join('、')+'。推荐切'+tileName(e.tile)+'；碰、杠和荣和另按通常规则判定。');
-    }
-    if(p.character==='hiroko'){
-      const j=others.sort((a,b)=>s.players[b].river.length-s.players[a].river.length)[0];
-      const other=s.players[j], total=other.river.length;
-      const tsumogiri=other.river.filter(d=>d.tsumogiri===true).length;
-      const handCuts=other.river.filter(d=>d.tsumogiri===false).length, unknown=total-tsumogiri-handCuts;
-      const safe=rows.filter(row=>hasRiver(other,row.tile)),e=(safe.length?safe:rows).sort(bestEfficiency)[0];
-      return encode(e,wind(s,j)+'已舍 '+total+' 张，其中手切 '+handCuts+' 张、摸切 '+tsumogiri+' 张'+(unknown?'、来源未知 '+unknown+' 张':'')+'。推荐切'+tileName(e.tile)+(safe.length?'，是该家的现物。':'，手中没有该家的现物。'));
-    }
-    if(p.character==='miharu'){
-      const j=leader(s,i),other=s.players[j];
-      const reserves=e=>unique(e.h.filter(t=>hasRiver(other,t)));
-      const e=rows.filter(row=>reserves(row).length).sort(bestEfficiency)[0];
-      return encode(e,'推荐切'+tileName(e.tile)+'，手中保留'+reserves(e).map(tileName).join('、')+'，以后可对'+wind(s,j)+'打出现物。');
-    }
-    if(p.character==='kyouko'){
-      const threats=others.filter(j=>s.players[j].riichi);
-      for(const row of rows)row.safe=threats.filter(j=>hasRiver(s.players[j],row.tile));
-      const attack=rows.sort(bestEfficiency)[0];
-      const defense=rows.sort((a,b)=>b.safe.length-a.safe.length||bestEfficiency(a,b))[0];
-      const summary=e=>'切'+tileName(e.tile)+'（'+(e.shanten===0?'听牌':e.shanten+'向听')+'，进张 '+e.ukeire+' 枚未见）';
-      const guard=defense.safe.length?'防守可'+summary(defense)+'，是'+defense.safe.map(j=>wind(s,j)).join('、')+'的现物。':'手中没有立直家本人舍过的现物，保留进攻路线。';
-      return encode(defense.safe.length?defense:attack,'进攻可'+summary(attack)+'。'+guard);
-    }
-    if(p.character==='yuuko'){
-      const pairs=liveHonorPairs(s,i),seen=seenCounts(s,i);
-      const kept=e=>pairs.filter(t=>t!==e.tile);
-      const moves=rows.filter(e=>kept(e).length);
-      moves.sort((a,b)=>bestEfficiency(a,b)||kept(b).length-kept(a).length);
-      const e=moves[0], live=kept(e).map(t=>tileName(t)+'×'+(4-seen[t])).join('、');
-      return encode(e,'推荐切'+tileName(e.tile)+'，保留役牌对子。可碰成役牌刻子的未见牌为'+live+'。');
-    }
-    if(p.character==='tomoe'){
-      const opponentsByCalls=[1,2,3].map(step=>{
-        const seat=(i+step)%4;
-        return {seat,melds:s.players[seat].calls.filter(m=>m.type!=='ankan')};
-      }).sort((a,b)=>b.melds.length-a.melds.length);
-      const {seat,melds}=opponentsByCalls[0], counts=[0,0,0];
-      for(const m of melds)if(m.tiles[0]<27)counts[Math.floor(m.tiles[0]/9)]++;
-      const high=Math.max(...counts), dominant=[0,1,2].filter(k=>high>0 && counts[k]===high);
-      const inSuit=e=>dominant.includes(Math.floor(e.tile/9));
-      const safe=e=>hasRiver(s.players[seat],e.tile);
-      rows.sort((a,b)=>+safe(b)-+safe(a) || a.shanten-b.shanten || +inSuit(a)-+inSuit(b) || b.ukeire-a.ukeire);
-      const e=rows[0],suitInfo=high?'，其中'+dominant.map(k=>suits[k]+'子').join('、')+'最多':'，均为字牌';
-      return encode(e,wind(s,seat)+'已有 '+melds.length+' 组明副露'+suitInfo+'。建议切'+tileName(e.tile)+(safe(e)?'，是该家的现物。':'；手中没有该家的现物。'));
-    }
-    if(p.character==='haru'){
-      const seen=seenCounts(s,i);
-      for(const e of rows){
-        const counts=Array(34).fill(0);
-        for(const t of e.h)counts[t]++;
-        const pairs=counts.filter(n=>n>=2).length, types=counts.filter(n=>n>0).length;
-        e.pairDistance=6-pairs+Math.max(0,7-types);
-        e.singles=counts.flatMap((n,t)=>n===1&&seen[t]<4?[t]:[]);
-        e.pairOuts=e.singles.reduce((sum,t)=>sum+4-seen[t],0);
-      }
-      rows.sort((a,b)=>a.pairDistance-b.pairDistance || b.pairOuts-a.pairOuts || bestEfficiency(a,b));
-      const e=rows[0], detail=e.singles.map(t=>tileName(t)+'×'+(4-seen[t])).join('、');
-      return encode(e,'建议切'+tileName(e.tile)+'，七对子'+(e.pairDistance===0?'听牌':e.pairDistance+'向听')+'。'+(detail?'可配成对子的单张为'+detail+'，共 '+e.pairOuts+' 枚未见。':'现有单张没有尚未见到的配对牌。'));
-    }
-    if(p.character==='mako'){
-      for(const e of rows)e.safe=others.filter(j=>hasRiver(s.players[j],e.tile));
-      rows.sort((a,b)=>b.safe.length-a.safe.length || bestEfficiency(a,b));
-      const e=rows[0];
-      return encode(e,'牌河重现：'+tileName(e.tile)+'是'+e.safe.map(j=>wind(s,j)).join('、')+'的现物。推荐切出，对这 '+e.safe.length+' 家均安全。');
-    }
-    if(p.character==='mihoko'){
-      const j=leader(s,i), counts=[0,0,0];
-      for(const t of s.players[j].hand)if(t<27)counts[t/9|0]++;
-      const n=Math.max(...counts), dominant=counts.flatMap((c,k)=>c===n&&n?[k]:[]);
-      const inSuit=e=>dominant.includes(e.tile/9|0);
-      rows.sort((a,b)=>a.shanten-b.shanten || +inSuit(a)-+inSuit(b) || b.ukeire-a.ukeire);
-      const e=rows[0], info=n?'暗手以'+dominant.map(k=>suits[k]+'子').join('、')+'最多（'+n+' 张）':'暗手全为字牌';
-      return encode(e,'领先对手'+wind(s,j)+info+'。推荐切'+tileName(e.tile)+'，'+(n&&!inSuit(e)?'避开其主花色。':'保留牌形效率。'));
-    }
-    if(p.character==='teru'){
-      const reports=others.map(j=>({j,d:Rules.shanten(s.players[j].hand,s.players[j].calls)}));
-      const min=Math.min(...reports.map(r=>r.d)), threats=reports.filter(r=>r.d===min);
-      const safe=e=>threats.filter(r=>hasRiver(s.players[r.j],e.tile)).length;
-      rows.sort((a,b)=>a.shanten-b.shanten || safe(b)-safe(a) || b.ukeire-a.ukeire);
-      const e=rows[0], summary=reports.map(r=>wind(s,r.j)+(r.d<=0?'听牌':r.d+'向听')).join('、');
-      const safeNames=threats.filter(r=>hasRiver(s.players[r.j],e.tile)).map(r=>wind(s,r.j)).join('、');
-      return encode(e,summary+'。推荐切'+tileName(e.tile)+(safeNames?'，是'+safeNames+'的现物。':'，保持进张效率。'));
-    }
-    if(p.character==='sumire'){
-      const j=target(s,i), safe=rows.filter(e=>hasRiver(s.players[j],e.tile)).sort(bestEfficiency);
-      const e=safe[0], names=safe.map(x=>x.tile).sort((a,b)=>a-b).map(tileName).join('、');
-      return encode(e,'锁定'+wind(s,j)+'。手中对其安全的现物为'+names+'。建议切'+tileName(e.tile)+'。');
-    }
-    if(p.character==='toki'){
-      const next=s.wall[s.wall.length-4], seen=seenCounts(s,i);
-      seen[next]++;
-      for(const e of rows){
-        const future=e.h.concat(next);
-        const win=Rules.score(future,p.calls,next,{tsumo:true,round:0,seat:(i+4-s.dealer)%4,dora:s.dora});
-        if(win){e.nextDistance=-1;e.nextOuts=win.base;}
-        else{const h=Rules.hint(future,p.calls,seen);e.nextDistance=h.shanten;e.nextOuts=h.ukeire;}
-      }
-      rows.sort((a,b)=>a.nextDistance-b.nextDistance || b.nextOuts-a.nextOuts || bestEfficiency(a,b));
-      const e=rows[0];
-      return encode(e,'若无人鸣牌或改变摸牌，下一巡你会摸到'+tileName(next)+'。建议先切'+tileName(e.tile)+(e.nextDistance===-1?'，届时可自摸。':'。'));
-    }
-    const next=s.wall[s.wall.length-1], second=s.wall[s.wall.length-2];
-    function connection(a,b){
-      if(a===b)return 3;
-      if(a>=27||b>=27||Math.floor(a/9)!==Math.floor(b/9))return 0;
-      return Math.max(3-Math.abs(a-b),0);
-    }
-    const overlap=e=>connection(e.tile,next)+connection(e.tile,second);
-    rows.sort((a,b)=>a.shanten-b.shanten || overlap(a)-overlap(b) || b.ukeire-a.ukeire);
-    const e=rows[0];
-    return encode(e,'未鸣牌或改变摸牌时，下家将摸'+tileName(next)+'、对家将摸'+tileName(second)+'。建议切'+tileName(e.tile)+'，兼顾向听数与两枚预测牌的关联。');
-  }
-  return {can,cast,skillReason,missAdvice};
-})();
-
-const Game = (() => {
-  const cast = ROSTER.map(c=>c.id);
-  const names = Object.fromEntries(ROSTER.map(c=>[c.id,c.name]));
-  const titles = Object.fromEntries(ROSTER.map(c=>[c.id,c.skill]));
-  const tactical = new Set(['hisa','mako','mihoko','teru','sumire','toki','ryuuka','tomoe','haru','sera','hiroe','kyouko','yuuko',
-    'shiromi','kurumi','tomoki','hiroko','miharu']);
-  const drawPowers = {saki:4,hisa:3,yuuki:3,koromo:4,kana:5,kuro:6,yuu:5,komaki:5,hatsumi:3,kasumi:5,arata:5,kinue:4,suzu:4,
-    aislinn:4,toyone:4,takami:6,seiko:3,izumi:4,sumiyo:4,seika:5,kaori:3,mutsuki:4};
-  const postCallSkills = new Set(['ako','yuuko','kurumi','seiko']);
-  const warm = t=>t<9||[9,11,13,14,15,17,18,22,24,26,33].includes(t);
-  function lineup(opts){
-    const chosen=Array.isArray(opts.characters)?opts.characters:[opts.character];
-    const roster=Array(4).fill(null),used=new Set();
-    for(let i=0;i<4;i++)if(cast.includes(chosen[i])&&!used.has(chosen[i])){
-      roster[i]=chosen[i];used.add(chosen[i]);
-    }
-    return roster.map((id,seat)=>{
-      if(id)return id;
-      const fallback=seat===0&&cast.includes(opts.character)&&!used.has(opts.character)?opts.character:cast.find(c=>!used.has(c));
-      used.add(fallback);return fallback;
-    });
-  }
-  const honors = ['东','南','西','北','白','发','中'];
-  const terminal = t => t >= 27 || t % 9 === 0 || t % 9 === 8;
-  const nameTile = t => t >= 27 ? honors[t-27] : (t%9+1)+['万','筒','索'][Math.floor(t/9)];
-  const nextSeat = i => (i+1)%4;
-  const seatWind = (s,i) => (i+4-s.dealer)%4;
-  function rankOrder(s,scores=s.players.map(p=>p.score)){
-    const first=s.initialDealer ?? 0;
-    return [0,1,2,3].map(offset=>(first+offset)%4).sort((a,b)=>scores[b]-scores[a]);
-  }
-  const unique = a => [...new Set(a)];
-  const sort = a => a.sort((x,y)=>x-y);
-  const round100 = n => Math.ceil(n/100)*100;
-  const count = arr => {const v = Array(34).fill(0); for(const t of arr) v[t]++; return v};
-  const remove = (a,t) => {const i = a.indexOf(t); if(i<0) throw Error('缺少牌'); a.splice(i,1)};
-  const minus = (a,tiles) => {const b=a.slice();for(const t of tiles)remove(b,t);return b};
-  const closed = p => p.calls.every(c=>c.type==='ankan');
-  const cache = new WeakMap();
-  function memo(s,key,fn){
-    let m=cache.get(s);
-    if(!m){m=new Map();cache.set(s,m)}
-    if(!m.has(key))m.set(key,fn());
-    return m.get(key);
-  }
-  function note(s,str){s.log.push(str)}
-  const schools=Object.fromEntries(ROSTER.map(c=>[c.id,c.school]));
-  const stages=['先锋战','次锋战','中坚战','副将战','大将战'];
-  const stageName=s=>s.mode==='team'?stages[s.roundIndex]:'东'+['一','二','三','四'][s.roundIndex]+'局';
-  const school=(s,i)=>schools[s.players[i].character];
-  function teamLineups(teams){
-    if(teams==null){
-      teams=[...new Set(Object.values(schools))].slice(0,4).map(name=>cast.filter(id=>schools[id]===name));
-    }
-    const seen=new Set();
-    if(!Array.isArray(teams)||teams.length!==4)throw Error('请选择四所学校');
-    return teams.map(team=>{
-      const name=Array.isArray(team)&&schools[team[0]];
-      if(!name||seen.has(name)||team.length!==5||new Set(team).size!==5||
-        !team.every(id=>cast.includes(id)&&schools[id]===name))throw Error('每校须安排五名不同的本校雀士，四校不能重复');
-      seen.add(name);
-      return team.slice();
-    });
-  }
-  // Separate match identity from the reproducible shuffle. A seed challenge is a new match.
-  function newId(){
-    return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12);
-  }
-  function seedHash(text){
-    let hash=2166136261;
-    for(let i=0;i<text.length;i++)hash=Math.imul(hash^text.charCodeAt(i),16777619);
-    return hash>>>0;
-  }
-  function random(s){
-    if(s.rng==null)return Math.random();
-    s.rng=(s.rng+0x6d2b79f5)>>>0;
-    let n=s.rng;
-    n=Math.imul(n^(n>>>15),n|1);
-    n^=n+Math.imul(n^(n>>>7),n|61);
-    return ((n^(n>>>14))>>>0)/4294967296;
-  }
-  function optionsFor(s){
-    return {mode:s.mode,randomStart:s.randomStart,skills:s.skills,
-      difficulty:s.difficulty||'advanced',skillMode:s.skillMode||(s.skills?'classic':'standard'),
-      seed:s.seed||'',characters:s.players.map(p=>p.character),teams:s.teams?.map(ids=>ids.slice())};
-  }
-  function start(opts={}) {
-    const mode=['east','team'].includes(opts.mode)?opts.mode:'single';
-    const teams=mode==='team'?teamLineups(opts.teams):undefined;
-    const roster=teams?teams.map(team=>team[0]):lineup(opts);
-    const randomStart=mode!=='east' && opts.randomStart===true;
-    const skillMode=['standard','classic','super'].includes(opts.skillMode)?opts.skillMode:
-      opts.skills===false?'standard':'classic';
-    const difficulty=['casual','advanced','expert'].includes(opts.difficulty)?opts.difficulty:'advanced';
-    const seed=String(opts.seed??'').trim().slice(0,64)||newId();
-    const s={version:1,matchId:newId(),mode,teams,skillMode,skills:skillMode!=='standard',
-      difficulty,seed,rng:seedHash(seed),randomStart,roundIndex:0,honba:0,sticks:0,
-      players:roster.map(character=>({character,score:teams?100000:25000,winStreak:0})),roundHistory:[],log:[]};
-    s.initialDealer=randomStart?Math.floor(random(s)*4):0;
-    s.dealer=s.initialDealer;
-    setup(s);return s;
-  }
-  function setup(s){
-    cache.delete(s);
-    s.reviewFrames=[];
-    delete s.manualOrder;
-    if(s.mode==='team'){
-      s.players.forEach((p,i)=>{
-        p.character=s.teams[i][s.roundIndex];
-        p.winStreak=0;
-      });
-    }
-    s.handStartScores=s.players.map(p=>p.score);
-    // One shuffle per round, independent of how many skill or AI choices preceded it.
-    if(s.seed)s.rng=seedHash(s.seed+'|'+s.roundIndex+'|'+s.honba);
-    const deck=Array.from({length:136},(_,i)=>Math.floor(i/4));
-    for(let i=135;i>0;i--){const j=Math.floor(random(s)*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
-    const dead=deck.splice(-14);
-    s.rinshan=dead.slice(0,4); s.ind=[];s.ura=[];
-    for(let i=4;i<14;i+=2){s.ind.push(dead[i]);s.ura.push(dead[i+1])}
-    s.dora=s.ind.slice(0,1);s.deadUsed=[];s.kans=[];s.interrupted=false;s.pending=null;
-    s.lastDiscard=null;s.phase='draw';s.turn=s.dealer;s.result=null;s.log=[];
-    for(const p of s.players){
-      Object.assign(p,{hand:sort(deck.splice(-13)),calls:[],river:[],riichi:false,doubleRiichi:false,
-        ippatsu:false,furiten:false,riichiFuriten:false,missedWait:null,skillUsed:false,armed:false,drawn:null,
-        passiveIntel:null,passiveHint:null,passiveHits:0,passiveDraw:false,passiveVeil:false,
-        skillStatus:null,junChoice:false,narrowTile:null,
-        rinshanDraw:false,drawEffect:null,drawCount:0,hint:null,intel:null,veiled:false,ward:false,wardTarget:null,focusSuit:null,forbid:[]});
-    }
-    s.wall=deck;note(s,stageName(s)+'开局 · '+names[s.players[s.dealer].character]+'坐庄');
-  }
-  function visible(s,i){
-    const v=count(s.players[i].hand);
-    for(const p of s.players){
-      for(const d of p.river)if(!d.called)v[d.tile]++;
-      for(const c of p.calls)for(const t of c.tiles)v[t]++;
-    }
-    for(const t of s.dora)v[t]++;
-    return v;
-  }
-  function winScore(s,i,t,tsumo,{kanType=null,doubleYakuman=true}={}){
-    const p=s.players[i];
-    if(!tsumo&&(p.furiten||p.riichiFuriten))return null;
-    const ctx={tsumo,doubleYakuman,riichi:p.riichi,doubleRiichi:p.doubleRiichi,ippatsu:p.ippatsu,
-      seat:seatWind(s,i),round:0,rinshan:tsumo&&p.rinshanDraw,
-      chankan:kanType==='kakan',last:!kanType&&!s.wall.length&&!(tsumo&&p.rinshanDraw),
-      dora:s.dora,ura:p.riichi?s.ura.slice(0,s.dora.length):[],
-      firstWin:tsumo&&!s.interrupted&&p.drawCount===1&&!p.river.length?(s.dealer===i?'tenhou':'chiihou'):null};
-    const scoring=Rules.score(tsumo?p.hand:[...p.hand,t],p.calls,t,ctx);
-    if(!scoring||kanType==='ankan'&&(!p.hand.every(terminal)||!terminal(t)||unique([...p.hand,t]).length!==13))return null;
-    if(!tsumo&&p.river.length){
-      const waits=Rules.waits(p.hand,p.calls);
-      if(p.river.some(d=>waits.includes(d.tile)))return null;
-    }
-    return scoring;
-  }
-  function handShape(hand){
-    const c=count(hand);let n=0;
-    for(let t=0;t<34;t++)if(c[t]){
-      if(c[t]===4)n+=8;else n+=[0,0,7,16][c[t]];
-      if(t<27){if(t%9<8&&c[t+1])n+=6;if(t%9<7&&c[t+2])n+=2;if(t%9>=2&&t%9<=6)n+=0.35}
-    }
-    return n;
-  }
-  const fillsGap=(tile,counts)=>tile<27 && tile%9>0 && tile%9<8 && counts[tile-1]>0 && counts[tile+1]>0;
-  // Valid open-ended blocks start at ranks 2 to 7 (23 through 78).
-  function finishesRyanmen(tile,counts){
-    if(tile>=27)return false;
-    const rank=tile%9;
-    return (rank<=5 && counts[tile+1]>0 && counts[tile+2]>0) ||
-      (rank>=3 && counts[tile-1]>0 && counts[tile-2]>0);
-  }
-  function finishesSequence(tile,counts){
-    if(tile>=27)return false;
-    const rank=tile%9;
-    return fillsGap(tile,counts) || (rank>=2 && counts[tile-1]>0 && counts[tile-2]>0) ||
-      (rank<=6 && counts[tile+1]>0 && counts[tile+2]>0);
-  }
-  function drawPreference(s,i,active,rinshan){
-    const p=s.players[i],counts=count(p.hand);
-    switch(p.character){
-      case 'saki':return rinshan?()=>0:t=>counts[t]===3?0:-1;
-      case 'haru':return t=>counts[t]===1?0:-1;
-      case 'yuuki':{
-        if(active)return ()=>0;
-        const before=Rules.shanten(p.hand,p.calls);
-        return t=>Rules.shanten(p.hand.concat(t),p.calls)<before?0:-1;
-      }
-      case 'kuro':{
-        const bonuses=s.dora.map(Rules.nextDora);
-        return t=>bonuses.includes(t)?0:-1;
-      }
-      case 'yuu':return t=>warm(t)?0:-1;
-      case 'komaki':return t=>terminal(t)&&!counts[t]?0:-1;
-      case 'kasumi':{
-        const suit=active?p.focusSuit:dominantSuit(p);
-        return t=>Math.floor(t/9)===suit?0:-1;
-      }
-      case 'kinue':return t=>fillsGap(t,counts)?0:-1;
-      case 'aislinn':return t=>finishesSequence(t,counts)?0:-1;
-      case 'mutsuki':return t=>finishesRyanmen(t,counts)?0:-1;
-      case 'sumiyo':return t=>t>=27&&counts[t]===1?0:-1;
-      case 'takami':{
-        const sown=p.river.slice(0,3).map(d=>d.tile);
-        return t=>sown.includes(t)?0:-1;
-      }
-      case 'kaori':return t=>{
-        const hand=p.hand.concat(t);
-        if(Rules.shanten(hand,p.calls)<0 && Rules.score(hand,p.calls,t,{tsumo:true,seat:seatWind(s,i),round:0,
-          riichi:p.riichi,last:s.wall.length===1,dora:s.dora}))return 1;
-        return terminal(t)&&counts[t]===2?0:-1;
-      };
-      case 'suzu': case 'toyone': case 'izumi': case 'seika':{
-        const before=Rules.shanten(p.hand,p.calls);
-        return t=>{
-          if(p.character==='izumi'&&terminal(t))return -1;
-          if(p.character==='seika'&&counts[t]!==1)return -1;
-          return Rules.shanten(p.hand.concat(t),p.calls)<before?0:-1;
-        };
-      }
-      case 'hatsumi':{
-        const seat=27+seatWind(s,i);
-        return t=>{
-          if(t<=27||t>30||t===seat)return -1;
-          return counts[t]===2?2:counts[t]===1?1:0;
-        };
-      }
-      case 'arata':return t=>t>=9&&t<=17&&(counts[t]>=2||finishesSequence(t,counts))?0:-1;
-      default:return ()=>0;
-    }
-  }
-  function dominantSuit(p){
-    const counts=[0,0,0];
-    for(const tile of p.hand.concat(p.calls.flatMap(m=>m.tiles))){
-      if(tile<27)counts[Math.floor(tile/9)]++;
-    }
-    return counts.indexOf(Math.max(...counts));
-  }
-
-  // Passive timing is deterministic, so saving or replaying cannot reroll a perk.
-  // A fired active power uses its own window and takes precedence on that draw.
-  function passiveWindow(s,i,rinshan){
-    const p=s.players[i],turn=p.drawCount+1;
-    if(rinshan)return p.character==='saki'?2:0;
-    switch(p.character){
-      case 'yuuki':return turn===1||turn===3?2:0;
-      case 'koromo':
-        if(s.wall.length>24)return 0;
-        return turn%(s.wall.length<=12?2:3)===0?2:0;
-      case 'teru':
-        if(turn!==1||!p.winStreak)return 0;
-        return p.winStreak>=2?3:2;
-      case 'hisa':{
-        if(turn%3||Rules.shanten(p.hand,p.calls)!==0)return 0;
-        const seen=visible(s,i);
-        const remaining=Rules.waits(p.hand,p.calls).reduce((sum,t)=>sum+4-seen[t],0);
-        return remaining>0&&remaining<=3?2:0;
-      }
-      case 'kana':return turn%4===0&&s.players.some(o=>o.score>=p.score+8000)?2:0;
-      case 'hatsumi':return turn%(seatWind(s,i)===3?2:3)===0?2:0;
-      case 'suzu':return [6,10,14].includes(turn)?2:0;
-      case 'izumi':return turn===2||turn===4?2:0;
-      case 'takami':return [6,9,12,15].includes(turn)?2:0;
-      case 'komaki':return closed(p)&&turn%3===0?2:0;
-      case 'aislinn':return closed(p)&&turn%4===0?2:0;
-      case 'haru':case 'kaori':return !p.calls.length&&turn%4===0?2:0;
-      case 'toyone':return turn%3===0&&s.players.some(o=>o.riichi)?2:0;
-      case 'seiko':return !closed(p)&&turn%4===0?2:0;
-      case 'seika':return turn%3===0&&s.players.some(o=>o.score>p.score)?2:0;
-      case 'kuro':case 'arata':case 'kinue':case 'sumiyo':
-        return turn%3===0?2:0;
-      case 'saki':case 'yuu':case 'kasumi':case 'mutsuki':
-        return turn%4===0?2:0;
-      default:return 0;
-    }
-  }
-  const passiveAdviceTurns={
-    mako:3,mihoko:5,sumire:4,toki:5,ryuuka:6,tomoe:3,sera:3,
-    yuuko:3,hiroe:4,kyouko:4,shiromi:5,tomoki:4,hiroko:4,miharu:3
-  };
-  function passiveAdvice(s,i,afterCall=false){
-    const p=s.players[i],id=p.character,turn=p.drawCount;
-    if(id==='nodoka'){
-      const distance=Rules.shanten(p.hand,p.calls);
-      return {intel:distance<0?'和牌形':distance===0?'听牌':'当前 '+distance+' 向听'};
-    }
-    if(afterCall){
-      if(id==='ako')return openAdvice(s,i);
-      if(id==='kurumi'&&Tactical.can(s,i))return Tactical.cast(s,i);
-      return;
-    }
-    if(id==='momoko'&&turn===6){
-      p.passiveVeil=true;
-      return {intel:'本巡舍牌自动隐身，仍可被荣和。'};
-    }
-    if(id==='touka'&&closed(p)){
-      const dora=s.dora.map(Rules.nextDora);
-      const held=count(p.hand.concat(p.calls.flatMap(m=>m.tiles)));
-      return {intel:'手中明宝牌 '+dora.reduce((total,t)=>total+held[t],0)+' 张'};
-    }
-    if(id==='sae'){
-      const target=sealTarget(s,i);
-      if(target!=null)return {intel:'封印首选 '+names[s.players[target].character]};
-    }
-    if(id==='shizuno'){
-      const ready=s.players.filter(o=>o!==p&&o.armed);
-      if(ready.length)return {intel:'等待技能摸牌的对手有'+ready.map(o=>names[o.character]).join('、')+'。'};
-    }
-    if(id==='yumi'&&turn%3===0){
-      const threats=s.players.filter(o=>o!==p&&o.riichi);
-      if(threats.length){
-        const safe=unique(p.hand).filter(t=>threats.every(o=>o.river.some(d=>d.tile===t)));
-        return {intel:safe.length?'对所有立直家的现物有'+safe.map(nameTile).join('、')+'。':'手中没有对所有立直家都安全的现物。'};
-      }
-    }
-    if(id==='jun'&&turn%4===0&&s.wall.length)return {intel:'下家预计摸到'+nameTile(s.wall.at(-1))+'。'};
-    if(id==='hajime'&&turn%5===0&&s.wall.length)return {intel:'山底是'+nameTile(s.wall[0])+'。'};
-    if(id==='satomi'&&turn%5===0&&s.wall.length>=3)return {intel:'山顶第三张是'+nameTile(s.wall.at(-3))+'。'};
-    if(id==='awai'&&turn<=3&&s.wall.length){
-      const isDora=s.dora.some(t=>Rules.nextDora(t)===s.wall.at(-1));
-      return {intel:isDora?'山顶是明宝牌。':'山顶没有明宝牌。'};
-    }
-    const period=passiveAdviceTurns[id];
-    if(period&&turn%period===0&&Tactical.can(s,i))return Tactical.cast(s,i);
-  }
-  function updatePassive(s,i,afterCall=false){
-    const p=s.players[i];
-    p.passiveHint=null;
-    p.passiveIntel=null;
-    if(!s.skills||s.skillMode!=='super')return;
-    const advice=passiveAdvice(s,i,afterCall);
-    if(!advice&&!p.passiveDraw)return;
-    p.passiveHits=(p.passiveHits||0)+1;
-    p.passiveIntel=advice?.intel||'特性生效，摸入'+nameTile(p.drawn)+'。';
-    p.passiveHint=advice?.hint||null;
-  }
-  function drawScore(s,i,t,rinshan){
-    const p=s.players[i];
-    return Rules.score(p.hand.concat(t),p.calls,t,{
-      tsumo:true,rinshan,riichi:p.riichi,doubleRiichi:p.doubleRiichi,ippatsu:p.ippatsu,
-      seat:seatWind(s,i),round:0,last:!rinshan&&s.wall.length===1,dora:s.dora,
-      ura:p.riichi?s.ura.slice(0,s.dora.length):[],
-      firstWin:!s.interrupted&&!p.drawCount&&!p.river.length?(s.dealer===i?'tenhou':'chiihou'):null
-    });
-  }
-  function usefulDraw(s,i,candidates,rinshan,preference){
-    const p=s.players[i],natural=candidates[0];
-    // Never suppress a legal self-draw or give up an immediate improvement.
-    if(drawScore(s,i,natural,rinshan))return 0;
-    const baseline=Math.max(0,Rules.shanten(p.hand.concat(natural),p.calls));
-    let best=0,bestPriority=-1,bestVal=-Infinity;
-    for(let k=0;k<candidates.length;k++){
-      const t=candidates[k],priority=preference(t);
-      if(priority<0||priority<bestPriority)continue;
-      const h=p.hand.concat(t),distance=Rules.shanten(h,p.calls);
-      if(distance>baseline)continue;
-      const win=distance<0&&drawScore(s,i,t,rinshan);
-      if(p.character==='hisa'&&!win)continue;
-      const v=(win?10000+(p.character==='kana'?win.base:0):0)-distance*100+handShape(h);
-      if(priority>bestPriority||v>bestVal){best=k;bestPriority=priority;bestVal=v}
-    }
-    return best;
-  }
-  function draw(s,i,rinshan=false){
-    if(!s.wall.length){finishDraw(s);return}
-    cache.delete(s);
-    const p=s.players[i],pile=rinshan?s.rinshan:s.wall;
-    let windowSize=0;
-    p.drawEffect=null;
-    p.passiveDraw=false;
-    p.narrowTile=null;
-    const active=p.armed&&(p.character==='saki')===rinshan;
-    if(active){
-      p.armed=false;
-      if(blocked(s,i)){
-        p.drawEffect='blocked';
-        p.skillStatus='blocked';
-      }else{
-        windowSize=drawPowers[p.character]||1;
-        if(p.character==='hatsumi'&&seatWind(s,i)===3)windowSize=6;
-        if(p.character==='seiko')windowSize=Math.min(5,2+p.calls.filter(m=>m.type!=='ankan').length);
-      }
-    }else if(s.skills&&s.skillMode==='super'){
-      windowSize=passiveWindow(s,i,rinshan);
-    }
-    if(windowSize>0){
-      const candidates=pile.slice(-windowSize).reverse();
-      const offset=usefulDraw(s,i,candidates,rinshan,drawPreference(s,i,active,rinshan));
-      const end=pile.length-1;
-      const changed=pile[end]!==pile[end-offset];
-      [pile[end],pile[end-offset]]=[pile[end-offset],pile[end]];
-      if(active){
-        p.drawEffect=changed?'applied':'ordinary';
-        p.skillStatus=changed?'applied':'missed';
-        note(s,names[p.character]+'的「'+titles[p.character]+'」'+(changed?'生效':'照常摸牌'));
-      }else p.passiveDraw=changed;
-    }
-    const tile=pile.pop();
-    if(rinshan)s.deadUsed.push(s.wall.shift());
-    sort(p.hand);p.hand.push(tile);p.drawn=tile;p.drawCount++;p.rinshanDraw=rinshan;
-    p.furiten=false;p.forbid=[];p.hint=null;
-    if(!p.ward&&!p.veiled)p.intel=null;
-    s.turn=i;s.phase='discard';s.pending=null;
-    if(p.drawEffect==='ordinary'&&!p.riichi&&['kuro','sumiyo','kaori'].includes(p.character)
-      &&!winScore(s,i,tile,true))Object.assign(p,Tactical.missAdvice(s,i));
-    updatePassive(s,i);
-  }
-  // An empty reason is the game's permission to activate. The table displays the same result.
-  function skillReason(s,i){
-    return memo(s,'skill-status'+i,()=>{
-      const p=s.players[i],id=p.character,n=s.wall.length;
-      if(!s.skills)return '本场未启用技能';
-      if(s.result||s.phase==='over')return '本局已结束';
-      if(p.junChoice)return '请选择山顶牌的去留';
-      if(p.passiveVeil)return '特性隐身中 · 待舍牌';
-      if(p.ward)return p.wardTarget==null?'结界守护中':'封锁中 · '+names[s.players[p.wardTarget].character];
-      if(p.veiled)return '已隐身 · 待舍牌';
-      if(p.armed)return id==='saki'?'已发动 · 待开杠':'已发动 · 待摸牌';
-      if(p.skillUsed){
-        if(p.drawEffect && p.drawn!=null){
-          const status={applied:'生效',ordinary:'照常摸牌',blocked:'被结界抵消'}[p.drawEffect];
-          if(status)return status+' · 摸入'+nameTile(p.drawn);
-        }
-        if(p.skillStatus==='blocked')return '已被抵消';
-        if(p.skillStatus==='missed')return '已使用 · 未命中';
-        return '本局已使用';
-      }
-      if(p.riichi)return '立直后无法发动';
-      if(!n && (id in drawPowers||id==='shizuno'||id==='momoko'||id==='sae'))return '牌山已空';
-      if(id==='koromo'&&n>24)return '余 '+n+' 张，降至 24 张可用';
-      if(id==='shizuno'&&n>56)return '余 '+n+' 张，降至 56 张可用';
-      if((id==='yuuki'||id==='awai'||id==='izumi')&&p.river.length>=3)return '已过前三次舍牌的发动时机';
-      if(s.phase!=='discard'||s.turn!==i)return '等待自己的出牌回合';
-      if(p.drawn==null&&!postCallSkills.has(id))return '需在自己摸牌后发动';
-      if(tactical.has(id))return Tactical.skillReason(s,i);
-      switch(id){
-        case 'saki':return s.kans.length<4?'':'场上已有四杠';
-        case 'kinue':{
-          const counts=count(p.hand);
-          return counts.some((_,tile)=>fillsGap(tile,counts))?'':'需持有同花色、相隔两点的数牌';
-        }
-        case 'suzu':return p.river.length>=4?'':'已舍 '+p.river.length+' 张，至少需 4 张';
-        case 'aislinn':return closed(p)?'':'需保持门前清';
-        case 'toyone':return s.players.some((o,j)=>j!==i&&o.riichi)?'':'等待对手立直';
-        case 'sae':return sealTarget(s,i)!=null?'':'没有可封锁的对手技能';
-        case 'hajime':return n>=2?'':'活牌山至少需 2 张';
-        case 'satomi':return n>=3?'':'活牌山至少需 3 张';
-        case 'takami':return p.river.length>=3?'':'需先舍出三张牌';
-        case 'seiko':return closed(p)?'需先吃、碰或明杠':'';
-        case 'sumiyo':{
-          const counts=count(p.hand),seen=visible(s,i);
-          return counts.some((n,t)=>t>=27&&n===1&&seen[t]<4)?'':'需持有仍有未见张数的单张字牌';
-        }
-        case 'seika':return s.players.some(o=>o.score>p.score)?'':'需有对手点数领先';
-        case 'kaori':return p.calls.length?'需无副露、无暗杠':'';
-        case 'mutsuki':{
-          const counts=count(p.hand);
-          return counts.some((_,t)=>finishesRyanmen(t,counts))?'':'需有 23 至 78 的同花连续搭子';
-        }
-        case 'kana':return s.players.every(o=>o.score>=p.score)&&s.players.some(o=>o.score>p.score)?'':'需处于末位且有人领先';
-        case 'shizuno':return s.players.some((o,j)=>j!==i&&(!o.skillUsed||o.armed))?'':'对手已无可抵消的技能';
-        case 'ako':return closed(p)?'需先吃、碰或明杠':'';
-        case 'touka':return closed(p)?'':'需保持门前清';
-        case 'yumi':return s.players.some((o,j)=>j!==i&&o.riichi)?'':'等待对手立直';
-        case 'jun':case 'awai':return n>=2?'':'余 '+n+' 张，至少需 2 张';
-        case 'komaki': {
-          if(!closed(p))return '需保持门前清';
-          const kinds=unique(p.hand.filter(terminal)).length;
-          return kinds>=5?'':'幺九牌有 '+kinds+' 种，需至少 5 种';
-        }
-        case 'kasumi':return p.hand.some(t=>t<27)||p.calls.some(m=>m.tiles.some(t=>t<27))?'':'手牌或副露中需有数牌';
-        default:return '';
-      }
-    });
-  }
-  function sealTarget(s,i){
-    const order=[1,2,3].map(k=>(i+k)%4);
-    return order.find(j=>s.players[j].armed) ?? order.find(j=>!s.players[j].skillUsed&&!s.players[j].riichi);
-  }
-  function blocked(s,i){
-    const defender=s.players.find(p=>p.ward&&p.wardTarget===i) ??
-      s.players.find((p,j)=>j!==i&&p.ward&&p.wardTarget==null);
-    if(!defender)return null;
-    defender.ward=false;defender.wardTarget=null;defender.skillStatus='applied';
-    const name=names[s.players[i].character],title=titles[s.players[i].character];
-    defender.intel='「'+titles[defender.character]+'」抵消了'+name+'的「'+title+'」。';
-    note(s,defender.intel);return defender;
-  }
-  function prefer(s,i,choices){
-    const p=s.players[i];
-    let best=null,value=-Infinity;
-    for(const t of choices){
-      const rest=minus(p.hand,[t]),v=-100*Rules.shanten(rest,p.calls)+handShape(rest);
-      if(v>value){value=v;best=t}
-    }
-    return best;
-  }
-  function openAdvice(s,i){
-    const p=s.players[i],visibleTiles=visible(s,i),melds=p.calls.flatMap(m=>m.tiles);
-    const seat=seatWind(s,i),values=unique([27,27+seat,31,32,33]);
-    const scoredValue=p.calls.some(m=>m.type!=='chi'&&values.includes(m.tiles[0]));
-    let best=null,rank=-Infinity;
-    for(const tile of unique(p.hand).filter(t=>!p.forbid.includes(t))){
-      const rest=minus(p.hand,[tile]),counts=count(rest),distance=Rules.shanten(rest,p.calls);
-      const routes=[];
-      if(scoredValue||values.some(t=>counts[t]+4-visibleTiles[t]>=3)){
-        const cost=scoredValue?0:Math.min(...values.filter(t=>counts[t]+4-visibleTiles[t]>=3).map(t=>Math.max(0,3-counts[t])));
-        routes.push(['役牌',cost]);
-      }
-      if(melds.every(t=>!terminal(t)))routes.push(['断幺九',rest.filter(terminal).length]);
-      for(let k=0;k<3;k++){
-        const off=t=>t<27&&Math.floor(t/9)!==k;
-        if(!melds.some(off))routes.push([['万','筒','索'][k]+'子染手',rest.filter(off).length]);
-      }
-      if(p.calls.every(m=>m.type!=='chi')){
-        const trip=counts.filter(x=>x>=3).length,pairs=counts.filter(x=>x===2).length;
-        routes.push(['对对和',Math.max(0,(4-p.calls.length-trip)*2+1-pairs)]);
-      }
-      routes.sort((a,b)=>a[1]-b[1]);
-      const ctx={seat,round:0,tsumo:false},wins=distance===0?Rules.waits(rest,p.calls)
-        .filter(t=>visibleTiles[t]<4&&Rules.score([...rest,t],p.calls,t,ctx)):[];
-      const outs=wins.reduce((n,t)=>n+4-visibleTiles[t],0),route=routes[0];
-      const val=-100*distance+(wins.length?65:0)+outs-4*(route?route[1]:12)+handShape(rest)*0.15;
-      if(val>rank){rank=val;best={tile,wins,route}}
-    }
-    const {tile,wins,route}=best;
-    const advice=wins.length?'按当前牌形可有役和的待牌为'+wins.map(nameTile).join('、')+'（荣和仍受振听限制）。'
-      :route?'可往「'+route[0]+'」方向组牌。':'现有副露难以直接组成常见役，注意避免无役听牌。';
-    return {intel:'建议打'+nameTile(tile)+'。'+advice,hint:{tile}};
-  }
-  function privateIntel(s,i){
-    const p=s.players[i],id=p.character;
-    if(tactical.has(id))return Tactical.cast(s,i);
-    if(id==='ako')return openAdvice(s,i);
-    if(id==='touka'){
-      const indicator=s.ura[0],bonus=Rules.nextDora(indicator);
-      const candidates=unique(p.hand),best=Math.min(...candidates.map(t=>Rules.shanten(minus(p.hand,[t]),p.calls)));
-      const efficient=candidates.filter(t=>Rules.shanten(minus(p.hand,[t]),p.calls)===best);
-      const keep=efficient.filter(t=>t!==bonus),tile=prefer(s,i,keep.length?keep:efficient);
-      return {intel:'第一枚里宝牌指示是'+nameTile(indicator)+'，潜在里宝牌为'+nameTile(bonus)+'。建议打'+nameTile(tile)+'。',hint:{tile}};
-    }
-    const order=[1,2,3].map(k=>(i+k)%4);
-    const j=order.find(j=>s.players[j].riichi),threat=s.players[j],waits=Rules.waits(threat.hand,threat.calls);
-    const safe=unique(p.hand).filter(t=>!waits.includes(t)),tile=prefer(s,i,safe);
-    return {intel:names[threat.character]+'的待牌：'+waits.map(nameTile).join('、')+'。'+(tile===null?'手中每种牌都在待牌内。':'建议打'+nameTile(tile)+'。'),hint:tile===null?null:{tile}};
-  }
-  function resolveJun(s,i,bury){
-    const p=s.players[i];
-    if(bury)s.wall.unshift(s.wall.pop());
-    p.junChoice=false;p.skillStatus='applied';
-    p.intel=bury?'已将所见牌移至活牌山底。':'已保留山顶的'+nameTile(s.wall.at(-1))+'。';
-    note(s,names[p.character]+(bury?'将山顶牌移至山底':'保留山顶牌'));
-    cache.delete(s);
-  }
-  function activate(s,i){
-    const p=s.players[i],id=p.character;
-    p.skillUsed=true;
-    note(s,names[id]+'发动「'+titles[id]+'」');
-    const defender=blocked(s,i);
-    if(defender)p.intel='本次技能被「'+titles[defender.character]+'」抵消。';
-    else if(id==='nodoka')p.hint=Rules.hint(p.hand,p.calls,visible(s,i));
-    else if(tactical.has(id)||id==='touka'||id==='yumi'||id==='ako')Object.assign(p,privateIntel(s,i));
-    else if(id==='shizuno'){p.ward=true;p.intel='深山结界已布下，等待下一次对手技能。'}
-    else if(id==='sae'){
-      p.wardTarget=sealTarget(s,i);p.ward=true;
-      p.intel=names[id]+'锁定了'+names[s.players[p.wardTarget].character]+'，将抵消该对手下一次发动的技能或即将生效的摸牌技能。';
-      note(s,p.intel);
-    }
-    else if(id==='momoko'){p.veiled=true;p.intel='隐形步已发动，下一张舍牌不会被吃、碰或明杠。'}
-    else if(id==='jun'){
-      p.junChoice=true;
-      p.intel='山顶是'+nameTile(s.wall.at(-1))+'。请选择保留或移至山底。';
-    }
-    else if(id==='hajime'){
-      const end=s.wall.length-1;
-      [s.wall[0],s.wall[end]]=[s.wall[end],s.wall[0]];
-      p.intel='交换了活牌山的首尾。现在山顶是'+nameTile(s.wall[end])+'，山底是'+nameTile(s.wall[0])+'。';
-    }
-    else if(id==='satomi'){
-      const tile=s.wall.pop();
-      s.wall.splice(s.wall.length-2,0,tile);
-      p.intel='原山顶移至第三张。现在从山顶起依次为'+s.wall.slice(-3).reverse().map(nameTile).join('、')+'。';
-    }
-    else if(id==='awai'){
-      const next=s.players[nextSeat(i)],end=s.wall.length-1;
-      const distance=tile=>Rules.shanten(next.hand.concat(tile),next.calls);
-      if(distance(s.wall[end])<distance(s.wall[end-1])){
-        [s.wall[end],s.wall[end-1]]=[s.wall[end-1],s.wall[end]];
-      }
-      p.intel='星轨所见：当前山顶是'+nameTile(s.wall[end])+'。无人鸣牌或改变牌山时，下家将摸到它。';
-    }
-    else if(id==='kasumi'){
-      p.focusSuit=dominantSuit(p);p.armed=true;
-      p.intel='一色结界已锁定'+['万','筒','索'][p.focusSuit]+'子，下次普通摸牌时生效。';
-    }
-    else p.armed=true;
-    if(defender)p.skillStatus='blocked';
-    else if(p.ward||p.armed||p.junChoice||p.veiled)p.skillStatus='pending';
-    else p.skillStatus='applied';
-    cache.delete(s);
-  }
-  function normalOptions(s,i){
-    return memo(s,'own'+i,()=>{
-      const p=s.players[i],a=[],drawn=p.drawn;
-      if(p.junChoice)return [{type:'keepTop'},{type:'sendBottom'}];
-      if(drawn!==null&&winScore(s,i,drawn,true))a.push({type:'tsumo',tile:drawn});
-      const legal=p.riichi?[drawn]:unique(sort(p.hand.slice())).filter(t=>!p.forbid.includes(t));
-      for(const tile of legal)a.push(p.riichi?{type:'discard',tile,handIndex:p.hand.length-1}:{type:'discard',tile});
-      if(!p.riichi&&closed(p)&&p.score>=1000&&s.wall.length>=4&&drawn!==null&&Rules.shanten(p.hand,p.calls)<=0)
-        for(const tile of legal){const h=minus(p.hand,[tile]);if(Rules.shanten(h,p.calls)===0&&Rules.waits(h,p.calls).length)a.push({type:'riichi',tile})}
-      if(s.kans.length<4&&s.wall.length&&drawn!==null){
-        const c=count(p.hand);
-        for(let t=0;t<34;t++)if(c[t]===4&&(!p.riichi||t===drawn&&Rules.riichiKan(p.hand,p.calls,drawn)))a.push({type:'ankan',tile:t});
-        if(!p.riichi)for(const m of p.calls)if(m.type==='pon'&&c[m.tiles[0]])a.push({type:'kakan',tile:m.tiles[0]});
-      }
-      if(!p.river.length&&!s.interrupted&&drawn!==null&&unique(p.hand.filter(terminal)).length>=9)a.push({type:'kyuushu'});
-      if(!skillReason(s,i))a.push({type:'skill'});
-      return a;
-    });
-  }
-  function rememberDecision(s,tile,index,declare){
-    const p=s.players[0];
-    const frames=s.reviewFrames??=[];
-    const melds=s.players.map(player=>player.calls.map(m=>({...m,tiles:m.tiles.slice()})));
-    const frame={
-      kind:declare?'riichi':'discard',turn:p.river.length+1,tile,index,locked:p.riichi,
-      hand:p.hand.slice(),forbid:p.forbid.slice(),calls:melds[0],melds,
-      rivers:s.players.map(player=>player.river.map(d=>({...d}))),
-      dora:s.dora.slice(),riichi:s.players.map(player=>player.riichi)
-    };
-    // Keep the declaration and the last decision. Never include another player's hand or the wall.
-    if(frames.at(-1)?.kind==='discard')frames.pop();
-    frames.push(frame);
-  }
-  function discard(s,i,t,declare,handIndex){
-    const p=s.players[i];
-    const drawnIndex=p.drawn===null?-1:p.hand.length-1;
-    // A tile-only decision (AI or auto-discard) uses the drawn copy when it matches.
-    const index=handIndex??(drawnIndex>=0&&p.hand[drawnIndex]===t?drawnIndex:p.hand.indexOf(t));
-    if(index<0||p.hand[index]!==t)throw Error('缺少牌');
-    const tsumogiri=drawnIndex>=0&&index===drawnIndex;
-    if(i===0)rememberDecision(s,t,index,declare);
-    p.hand.splice(index,1);sort(p.hand);
-    if(p.drawEffect==='ordinary')p.intel=null;
-    p.ippatsu=false;p.drawn=null;p.drawEffect=null;p.forbid=[];p.hint=null;p.rinshanDraw=false;
-    p.river.push({tile:t,riichi:declare,called:false,tsumogiri});s.lastDiscard={seat:i,tile:t};
-    note(s,names[p.character]+(declare?' 立直 · ':' ')+(tsumogiri?'摸切 ':'手切 ')+nameTile(t));
-    if(p.veiled)p.skillStatus='applied';
-    if(p.narrowTile===t){
-      p.armed=true;
-      p.skillStatus='pending';
-      p.intel='已选窄听，下次普通摸牌优先寻找自摸牌。';
-    }
-    p.narrowTile=null;
-    s.pending={seat:i,tile:t,declare,veiled:!!(p.veiled||p.passiveVeil)};
-    p.veiled=false;p.passiveVeil=false;p.passiveDraw=false;p.passiveHint=null;
-    p.passiveIntel=s.skills&&s.skillMode==='super'&&p.character==='nodoka'?passiveAdvice(s,i).intel:null;
-    s.phase='react';s.turn=i;cache.delete(s);
-  }
-  function forbidden(tile,group,type){
-    const v=[tile];
-    if(type==='chi'){
-      if(tile===group[0]&&tile%9<6)v.push(tile+3);
-      if(tile===group[2]&&tile%9>2)v.push(tile-3);
-    }
-    return v;
-  }
-  function takeList(group,tile){return minus(group,[tile])}
-  function reactionOptions(s,i){
-    return memo(s,'react'+i,()=>{
-      const q=s.pending,p=s.players[i],a=[];
-      if(!q||i===q.seat)return a;
-      const t=q.tile;
-      if(winScore(s,i,t,false,{kanType:q.kan}))a.push({type:'ron',tile:t});
-      if(q.kan||q.veiled||p.riichi||!s.wall.length||isFourKanAbort(s))return a;
-      const c=count(p.hand);
-      function offer(type,tiles){
-        const rest=minus(p.hand,takeList(tiles,t));
-        if(type==='minkan'||rest.some(x=>!forbidden(t,tiles,type).includes(x)))a.push({type,tile:t,tiles});
-      }
-      if(c[t]>=2)offer('pon',[t,t,t]);
-      if(c[t]===3&&s.kans.length<4)offer('minkan',[t,t,t,t]);
-      if(nextSeat(q.seat)===i&&t<27)
-        for(let low=Math.max(t-t%9,t-2);low<=Math.min(t,t-t%9+6);low++){
-          const group=[low,low+1,low+2];
-          if(group.every(n=>n===t||c[n]))offer('chi',group);
-        }
-      return a;
-    });
-  }
-  function actions(s){
-    if(s.phase==='result')return [{type:'next'}];
-    if(s.phase==='discard'&&s.turn===0)return normalOptions(s,0);
-    if(s.phase==='react'){
-      const a=reactionOptions(s,0);if(a.length)return [...a,{type:'pass'}];
-    }
-    return [];
-  }
-  function breakFirst(s){s.interrupted=true;for(const p of s.players)p.ippatsu=false}
-  function declareKan(s,i,action){
-    s.pending={seat:i,tile:action.tile,kan:action.type};
-    s.phase='react';cache.delete(s);
-  }
-  function applyKan(s,i,type,t){
-    const p=s.players[i];
-    if(type==='ankan'){
-      p.hand=minus(p.hand,[t,t,t,t]);p.calls.push({type,tiles:[t,t,t,t],from:i,called:t});
-    }else if(type==='kakan'){
-      remove(p.hand,t);const m=p.calls.find(c=>c.type==='pon'&&c.tiles[0]===t);m.type=type;m.tiles.push(t);
-    }
-    breakFirst(s);s.kans.push(i);s.dora=s.ind.slice(0,s.kans.length+1);
-    note(s,names[p.character]+({ankan:' 暗杠 ',kakan:' 加杠 ',minkan:' 明杠 '}[type])+nameTile(t));
-    draw(s,i,true);
-  }
-  function applyMeld(s,i,action){
-    const q=s.pending,p=s.players[i],d=s.players[q.seat].river;
-    d[d.length-1].called=true;
-    p.hand=minus(p.hand,takeList(action.tiles,q.tile));sort(p.hand);
-    p.calls.push({type:action.type,tiles:action.tiles.slice(),from:q.seat,called:q.tile});
-    p.furiten=false;p.drawn=null;p.hint=null;p.rinshanDraw=false;
-    breakFirst(s);cache.delete(s);
-    if(action.type==='minkan'){applyKan(s,i,'minkan',q.tile);return}
-    p.forbid=forbidden(q.tile,action.tiles,action.type);
-    s.phase='discard';s.turn=i;s.pending=null;
-    updatePassive(s,i,true);
-    note(s,names[p.character]+(action.type==='chi'?' 吃 ':' 碰 ')+nameTile(q.tile));
-  }
-  function isFourKanAbort(s){return s.kans.length===4&&new Set(s.kans).size>1}
-  function recordRound(s){
-    const r=s.result, scores=s.players.map(p=>p.score);
-    if(!Array.isArray(s.roundHistory)){
-      s.roundHistory=[];
-      s.historyIncomplete=s.roundIndex>0||s.honba>0;
-    }
-    const last=s.roundHistory.at(-1);
-    if(last&&last.roundIndex===s.roundIndex&&last.honba===s.honba)return;
-    let delta=null;
-    if(s.handStartScores?.length===4){
-      delta=scores.map((score,i)=>score-s.handStartScores[i]);
-    }else if(r.delta?.length===4&&s.players.every(p=>typeof p.riichi==='boolean')){
-      // Older saves kept settlement transfers and the four accepted declarations.
-      delta=r.delta.map((value,i)=>value-(s.players[i].riichi?1000:0));
-    }
-    const detail=r.type==='tsumo'&&Number.isInteger(r.tile)?nameTile(r.tile):r.detail;
-    s.roundHistory.push({roundIndex:s.roundIndex,honba:s.honba,dealer:s.dealer,characters:s.players.map(p=>p.character),
-      title:r.title,detail,scores,delta,sticks:s.sticks});
-  }
-  function settle(s,r,repeat){
-    const p=s.players;
-    const team=s.mode==='team';
-    r.repeat=!team&&repeat;
-    r.final=team?s.roundIndex===stages.length-1:s.mode==='single'||p.some(x=>x.score<0)||
-      (s.roundIndex===3&&(!repeat||(r.type==='tsumo'||r.type==='ron'||r.type==='nagashi')&&rankOrder(s)[0]===s.dealer));
-    p.forEach((player,i)=>{
-      const won=(r.type==='tsumo'||r.type==='ron')&&r.winner===i;
-      player.winStreak=won?(player.winStreak||0)+1:0;
-    });
-    const last=s.reviewFrames?.at(-1);
-    if(last?.locked&&r.from!==0)s.reviewFrames.pop();
-    // At the end of a match any deposits still on the table go to first place (initial seat breaks ties).
-    if(r.final&&s.sticks){
-      const lead=rankOrder(s)[0];
-      const pot=1000*s.sticks;p[lead].score+=pot;r.delta[lead]+=pot;s.sticks=0;r.detail+=' · 供托 '+pot+' 点归首位';
-    }
-    s.phase='result';s.result=r;s.pending=null;cache.delete(s);
-    recordRound(s);
-    note(s,r.title+' · '+r.detail);
-  }
-  function winningPoints(s,winners,base,tsumo,from,deposit,payments){
-    const delta=[0,0,0,0],honba=s.honba*(tsumo?100:300);
-    for(const winner of winners){
-      const dealer=winner===s.dealer;
-      for(let payer=0;payer<4;payer++)if(payer!==winner&&(tsumo||payer===from)){
-        const factor=tsumo?(dealer||s.dealer===payer?2:1):(dealer?6:4);
-        const hand=round100(base*factor);
-        delta[payer]-=hand+honba;delta[winner]+=hand+honba;
-        if(payments)payments.push({from:payer,to:winner,hand,honba});
-      }
-    }
-    delta[winners[0]]+=deposit;
-    return delta;
-  }
-  function winDelta(s,i,base,tsumo,from){
-    return winningPoints(s,[i],base,tsumo,from,s.sticks*1000);
-  }
-  function winSettlement(s,winners,base,tsumo,from,deposit){
-    const breakdown={payments:[],deposit,recipient:winners[0]};
-    const delta=winningPoints(s,winners,base,tsumo,from,deposit,breakdown.payments);
-    return {delta,breakdown};
-  }
-  function paymentBreakdown(s,r){
-    if(r.breakdown)return r.breakdown;
-    // Older result saves include the four deltas. Their sum is the table's awarded deposit.
-    if(r.winner==null||!r.scoring?.base||r.delta?.length!==4)return null;
-    const deposit=r.delta.reduce((sum,n)=>sum+n,0);
-    if(deposit<0||deposit%1000!==0)return null;
-    const previous=winSettlement(s,r.winners||[r.winner],r.scoring.base,r.type!=='ron',r.from,deposit);
-    return previous.delta.every((n,j)=>n===r.delta[j])?previous.breakdown:null;
-  }
-  function finishWin(s,i,t,tsumo,from,kan=null){
-    const score=winScore(s,i,t,tsumo,{kanType:kan});
-    if(!score)throw Error('不成立的和牌');
-    const {delta,breakdown}=winSettlement(s,[i],score.base,tsumo,from,s.sticks*1000);
-    s.sticks=0;delta.forEach((d,j)=>s.players[j].score+=d);
-    const type=tsumo?'tsumo':'ron';
-    const decision=s.reviewFrames?.at(-1);
-    if(!tsumo&&from===0&&!kan&&decision?.tile===t)decision.kind='dealIn';
-    settle(s,{type,winner:i,from:tsumo?null:from,tile:t,scoring:score,delta,breakdown,tenpai:[],
-      title:names[s.players[i].character]+' · '+(tsumo?'自摸':'荣和'),detail:(tsumo?'自摸':names[s.players[from].character]+'放铳')+' · '+nameTile(t)},i===s.dealer);
-  }
-  function restoreWinScoring(s){
-    const r=s.result;
-    if(r?.scoring?.limit!=='累计役满'||(r.type!=='ron'&&r.type!=='tsumo'))return;
-    // Repair the old label using the multipliers that determined the saved payments.
-    const score=winScore(s,r.winner,r.tile,r.type==='tsumo',{doubleYakuman:false});
-    if(score?.limit==='役满'&&score.base===r.scoring.base)r.scoring=score;
-  }
-  function finishNagashi(s){
-    const eligible=s.players.map((p,i)=>i).filter(i=>{
-      const p=s.players[i];
-      return closed(p)&&p.river.length&&p.river.every(d=>terminal(d.tile)&&!d.called);
-    }).sort((a,b)=>seatWind(s,a)-seatWind(s,b));
-    if(!eligible.length)return false;
-    const {delta,breakdown}=winSettlement(s,eligible,2000,true,null,s.sticks*1000);
-    s.sticks=0;
-    delta.forEach((d,i)=>s.players[i].score+=d);
-    settle(s,{type:'nagashi',winner:eligible[0],winners:eligible,from:null,tile:null,
-      scoring:{han:5,fu:0,yaku:[['流局满贯',5]],base:2000,limit:'满贯'},delta,breakdown,tenpai:[],
-      title:'流局满贯',detail:eligible.map(i=>names[s.players[i].character]).join('、')+' · 全部弃牌均为未被鸣走的幺九牌'},eligible.includes(s.dealer));
-    return true;
-  }
-  function finishDraw(s,abort=''){
-    const tenpai=[],delta=[0,0,0,0];
-    if(!abort){
-      if(finishNagashi(s))return;
-      s.players.forEach((p,i)=>{if(Rules.waits(p.hand,p.calls).length)tenpai.push(i)});
-      if(tenpai.length&&tenpai.length<4){
-        for(let i=0;i<4;i++)delta[i]=tenpai.includes(i)?3000/tenpai.length:-3000/(4-tenpai.length);
-        delta.forEach((d,j)=>s.players[j].score+=d);
-      }
-    }
-    settle(s,{type:abort?'abort':'draw',winner:null,from:null,tile:null,scoring:null,delta,tenpai,
-      title:abort||'荒牌流局',detail:abort?'途中流局':tenpai.length?tenpai.map(i=>names[s.players[i].character]).join('、')+'听牌':'全员未听'},Boolean(abort)||tenpai.includes(s.dealer));
-  }
-  function chooseReact(s,i,a){
-    const p=s.players[i],ron=a.find(x=>x.type==='ron');if(ron)return ron;
-    if(!a.length)return null;
-    const old=Rules.shanten(p.hand,p.calls);
-    const threatened=cpuThreats(s,i).length>0;
-    const folding=threatened && lastRound(s) && rankOrder(s)[0]===i;
-    let selected=null,best=-Infinity;
-    for(const op of a){
-      const t=op.tile,rest=minus(p.hand,takeList(op.tiles,t)),calls=[...p.calls,op];
-      const valued=v=>v>=31||v===27||v===27+seatWind(s,i);
-      const hasValue=calls.some(c=>c.type!=='chi'&&valued(c.tiles[0]))||p.hand.some(v=>valued(v)&&p.hand.filter(n=>n===v).length>=3);
-      const noTerminals=calls.every(c=>c.tiles.every(x=>!terminal(x)))&&rest.filter(terminal).length<=1;
-      const suitSet=new Set(calls.flatMap(c=>c.tiles).filter(x=>x<27).map(x=>Math.floor(x/9)));
-      const flush=suitSet.size<=1&&[0,1,2].some(k=>(!suitSet.size||suitSet.has(k))&&rest.filter(x=>x<27&&Math.floor(x/9)!==k).length<=1);
-      if(!hasValue&&!noTerminals&&!flush)continue;
-      const f=forbidden(t,op.tiles,op.type);
-      const d=op.type==='minkan'?Rules.shanten(rest,calls):Math.min(...unique(rest).filter(x=>!f.includes(x)).map(x=>Rules.shanten(minus(rest,[x]),calls)));
-      if(d>=old&&!(op.type==='minkan'&&d<=old))continue;
-      if(threatened&&(folding||d>0||op.type==='minkan'))continue;
-      // Do not give up a closed hand for a speculative open kan.
-      if(op.type==='minkan'&&closed(p)&&p.character!=='saki'&&d>0)continue;
-      if(op.type==='minkan'&&wouldAbortOnKan(s,i))continue;
-      const value=-10*d+(op.type==='minkan'?3:0)+(valued(t)?1:0);
-      if(value>best){best=value;selected=op}
-    }
-    return selected;
-  }
-  function resolve(s,humanChoice){
-    const q=s.pending,i=q.seat,p=s.players[i],choices=[];
-    for(let k=1;k<=3;k++){
-      const j=(i+k)%4,a=reactionOptions(s,j);
-      const op=j===0?humanChoice:chooseReact(s,j,a);
-      if(op&&op.type!=='pass')choices.push([j,op]);
-      if(!op||op.type!=='ron'){
-        // A skipped tile that completes the shape also causes temporary furiten when no yaku existed.
-        const other=s.players[j];
-        if(!q.kan&&!other.furiten&&!other.riichiFuriten&&Rules.shanten(other.hand,other.calls)===0&&Rules.waits(other.hand,other.calls).includes(q.tile)
-           ||q.kan&&a.some(x=>x.type==='ron')){
-          if(!other.furiten&&!other.riichiFuriten)other.missedWait=q.tile;
-          other.furiten=true;if(other.riichi)other.riichiFuriten=true;
-        }
-      }
-    }
-    const win=choices.find(([,op])=>op.type==='ron');
-    if(win){finishWin(s,win[0],q.tile,false,i,q.kan);return}
-    if(q.kan){applyKan(s,i,q.kan,q.tile);return}
-    if(q.declare){
-      p.riichi=true;p.doubleRiichi=p.river.length===1&&!s.interrupted;p.ippatsu=true;p.score-=1000;s.sticks++;
-      const sealer=s.players.find(o=>o.ward&&o.wardTarget===i);
-      if(sealer&&!p.armed){
-        sealer.ward=false;sealer.wardTarget=null;sealer.skillStatus='missed';
-        sealer.intel=names[p.character]+'已立直，无法再发动技能，封印解除。';
-        note(s,sealer.intel);
-      }
-    }
-    if(isFourKanAbort(s)){finishDraw(s,'四杠散了');return}
-    const meld=choices.find(([,op])=>op.type==='pon'||op.type==='minkan')||choices.find(([,op])=>op.type==='chi');
-    if(meld){applyMeld(s,meld[0],meld[1]);return}
-    if(s.players.every(x=>x.riichi)){finishDraw(s,'四家立直');return}
-    if(!s.interrupted&&q.tile>=27&&q.tile<=30&&s.players.every(x=>x.river.length===1&&x.river[0].tile===q.tile)){finishDraw(s,'四风连打');return}
-    if(!s.wall.length){finishDraw(s);return}
-    s.turn=nextSeat(i);s.phase='draw';s.pending=null;cache.delete(s);
-  }
-  function next(s){
-    if(s.phase!=='result')return false;
-    if(!Array.isArray(s.roundHistory))recordRound(s);
-    if(s.result.final){s.phase='over';cache.delete(s);return true}
-    if(s.mode!=='team'&&(s.result.type==='draw'||s.result.type==='abort'||s.result.repeat))s.honba++;
-    else s.honba=0;
-    if(!s.result.repeat){s.dealer=nextSeat(s.dealer);s.roundIndex++}
-    setup(s);return true;
-  }
-  function execute(s,i,op,handIndex=op.handIndex){
-    if(op.type==='skill')activate(s,i);
-    else if(op.type==='keepTop'||op.type==='sendBottom')resolveJun(s,i,op.type==='sendBottom');
-    else if(op.type==='tsumo')finishWin(s,i,op.tile,true,null);
-    else if(op.type==='kyuushu')finishDraw(s,'九种九牌');
-    else if(op.type==='ankan'||op.type==='kakan')declareKan(s,i,op);
-    else discard(s,i,op.tile,op.type==='riichi',handIndex);
-  }
-  function act(s,requested){
-    if(!requested)return false;
-    const op=actions(s).find(a=>a.type===requested.type&&(requested.tile===undefined||a.tile===requested.tile)&&
-      (!a.tiles||!requested.tiles||a.tiles.join()===requested.tiles.join()));
-    if(!op)return false;
-    const handIndex=requested.handIndex;
-    if(handIndex!==undefined){
-      if(op.type!=='discard'&&op.type!=='riichi')return false;
-      if(!Number.isInteger(handIndex)||s.players[0].hand[handIndex]!==op.tile)return false;
-      if(op.handIndex!==undefined&&op.handIndex!==handIndex)return false;
-    }
-    if(op.type==='next')return next(s);
-    if(s.phase==='react')resolve(s,op);
-    else execute(s,0,op,handIndex);
-    return true;
-  }
-  const lastRound=s=>s.mode==='single'||s.roundIndex===(s.mode==='team'?4:3);
-  function expensiveMelds(s,player){
-    const open=player.calls.filter(m=>m.type!=='ankan');
-    if(open.length<2)return false;
-    const tiles=player.calls.flatMap(m=>m.tiles);
-    const bonuses=s.dora.map(Rules.nextDora);
-    const visibleDora=bonuses.reduce((sum,bonus)=>sum+tiles.filter(t=>t===bonus).length,0);
-    const dragonSets=player.calls.filter(m=>m.type!=='chi'&&m.tiles[0]>=31).length;
-    const suits=new Set(tiles.filter(t=>t<27).map(t=>Math.floor(t/9)));
-    return visibleDora>=3||dragonSets>=2||(open.length>=3&&suits.size<=1);
-  }
-  const playstyles=Object.fromEntries(ROSTER.map(c=>[c.id,c.playstyle]));
-  function cpuThreats(s,i){
-    if(s.difficulty==='casual')return [];
-    const checkMelds=s.difficulty==='expert'||lastRound(s);
-    return s.players.filter((other,j)=>j!==i && (other.riichi || s.pending?.seat===j&&s.pending.declare ||
-      checkMelds&&expensiveMelds(s,other)));
-  }
-  function liveWaitCount(hand,calls,seen){
-    return Rules.waits(hand,calls).reduce((total,t)=>total+4-seen[t],0);
-  }
-  function wouldAbortOnKan(s,i){
-    return s.kans.length===3&&s.kans.some(seat=>seat!==i);
-  }
-  function chooseKan(s,i,options){
-    const kans=options.filter(op=>op.type==='ankan'||op.type==='kakan');
-    if(!kans.length||wouldAbortOnKan(s,i))return;
-    const p=s.players[i],seen=visible(s,i),threatened=cpuThreats(s,i).length>0;
-    const before=options.filter(a=>a.type==='discard').map(a=>minus(p.hand,[a.tile]));
-    const nearest=Math.min(...before.map(h=>Rules.shanten(h,p.calls)));
-    const locked=lastRound(s)&&rankOrder(s)[0]===i;
-    const prefersKan=p.character==='saki';
-    if(threatened&&(nearest>0||locked))return;
-    if(!prefersKan&&s.difficulty==='expert'&&nearest>1&&s.wall.length<20)return;
-
-    const currentOuts=nearest===0?Math.max(...before.map(h=>liveWaitCount(h,p.calls,seen))):0;
-    for(const op of kans){
-      if(threatened&&(op.type==='kakan'||!prefersKan))continue;
-      const t=op.tile, quad={type:op.type,tiles:[t,t,t,t]};
-      const concealed=op.type==='ankan';
-      const hand=minus(p.hand,concealed?quad.tiles:[t]);
-      const calls=concealed?p.calls.concat(quad):p.calls.map(m=>m.type==='pon'&&m.tiles[0]===t?quad:m);
-      // Compare the guaranteed shape before drawing an unknown supplement.
-      if(Rules.shanten(hand,calls)>nearest)continue;
-      if(currentOuts>0){
-        const remaining=liveWaitCount(hand,calls,seen);
-        if(!remaining||remaining+(prefersKan?1:0)<currentOuts)continue;
-      }
-      return op;
-    }
-  }
-  function waitValue(s,i,tile,rest,seen){
-    const p=s.players[i],waits=Rules.waits(rest,p.calls);
-    const furiten=waits.includes(tile)||p.river.some(d=>waits.includes(d.tile));
-    const ctx={seat:seatWind(s,i),round:0,dora:s.dora,
-      riichi:closed(p)&&p.score>=1000&&s.wall.length>=4};
-    let live=0,ronOuts=0,points=0;
-    for(const wait of waits){
-      const copies=4-seen[wait];
-      if(!copies)continue;
-      const hand=rest.concat(wait);
-      const ron=!furiten&&Rules.score(hand,p.calls,wait,ctx);
-      const score=ron||Rules.score(hand,p.calls,wait,{...ctx,tsumo:true});
-      if(!score)continue;
-      live+=copies;
-      if(ron)ronOuts+=copies;
-      points+=copies*score.base;
-    }
-    if(!live)return -50;
-    const valuesPoints=['koromo','kana','sera','touka'].includes(p.character);
-    const weight=valuesPoints?2:s.difficulty==='expert'?1:0;
-    const narrow=p.character==='hisa'&&waits.length===1&&terminal(waits[0])&&ronOuts>=2;
-    return live+ronOuts+(ronOuts?0:-6)+weight*Math.min(6,points/live/500)+(narrow?1:0);
-  }
-  function hasDrawTarget(id,hand,seen){
-    const c=count(hand);
-    if(id==='kaori')return c.some((n,t)=>n===2&&terminal(t)&&seen[t]<4);
-    if(id==='sumiyo')return c.some((n,t)=>n===1&&t>=27&&seen[t]<4);
-    if(id==='kinue')return c.some((_,t)=>fillsGap(t,c)&&seen[t]<4);
-    return false;
-  }
-  function chooseDiscard(s,i,a){
-    const p=s.players[i],base=a.filter(x=>x.type==='discard');
-    if(p.riichi||base.length===1)return base[0].tile;
-    const threats=cpuThreats(s,i),expert=s.difficulty==='expert',casual=s.difficulty==='casual';
-    const order=rankOrder(s),final=lastRound(s);
-    const protectLead=final&&order[0]===i;
-    const chasing=expert&&final&&order[3]===i&&s.players[order[2]].score>p.score;
-    const seen=visible(s,i),style=playstyles[p.character];
-    const advice=p.hint?.tile??p.passiveHint?.tile;
-    const bonuses=s.dora.map(Rules.nextDora);
-    const candidates=base.map(({tile})=>{
-      const rest=minus(p.hand,[tile]),distance=Rules.shanten(rest,p.calls);
-      return {tile,rest,distance};
-    });
-    const closest=Math.min(...candidates.map(row=>row.distance));
-    let best=-Infinity,bestShape=-Infinity,choice=base[0].tile;
-    for(const {tile,rest,distance} of candidates){
-      if(!threats.length&&distance>closest)continue;
-      // In a quiet hand, prefer speed. At tenpai compare live, legal outs.
-      let value=-100*distance;
-      if(distance===0)value+=waitValue(s,i,tile,rest,seen);
-      else if(!casual||p.character==='nodoka'){
-        for(let draw=0;draw<34;draw++){
-          if(seen[draw]<4&&Rules.shanten(rest.concat(draw),p.calls)<distance)value+=(4-seen[draw])/2;
-        }
-      }
-      if(threats.length){
-        let safety=distance>=2?115:20;
-        if(protectLead)safety=155;
-        else if(chasing)safety=8;
-        else if(distance===0)safety=4;
-        if(style==='防守控场')safety*=1.25;
-        if(expert&&s.wall.length<=12&&!chasing&&distance>0)safety+=25;
-        const safeAgainst=threats.filter(o=>o.river.some(d=>d.tile===tile)).length;
-        value+=safety*safeAgainst/threats.length;
-        if(tile>=27)value+=seen[tile];
-        if(expert&&safeAgainst<threats.length&&tile<27&&tile%9>=3&&tile%9<=5)value-=2;
-      }
-      // A skill can break close decisions; a defensive tip alone cannot dismantle a ready hand.
-      if(tile===advice)value+=p.character==='yumi'&&threats.length?35:2;
-      if(p.armed&&hasDrawTarget(p.character,rest,seen))value+=2;
-      if(bonuses.includes(tile))value-=p.character==='kuro'?5:expert?2:0;
-      if(p.character==='saki'&&rest.filter(t=>t===tile).length===2)value-=4;
-      if(p.character==='hisa'&&distance===0&&p.narrowTile===tile)value+=2;
-      const valueHonor=tile>=31||tile===27||tile===27+seatWind(s,i);
-      const shape=handShape(rest)-(valueHonor&&rest.includes(tile)?3:0);
-      if(value>best||value===best&&shape>bestShape){
-        best=value;bestShape=shape;choice=tile;
-      }
-    }
-    return choice;
-  }
-  function shouldRiichi(s,i,discardTile){
-    const p=s.players[i],hand=minus(p.hand,[discardTile]);
-    const waits=Rules.waits(hand,p.calls),seen=visible(s,i);
-    const permanentFuriten=waits.includes(discardTile)||p.river.some(d=>waits.includes(d.tile));
-    const live=waits.reduce((total,t)=>total+4-seen[t],0);
-    if(!live||permanentFuriten)return false;
-    if(s.difficulty==='casual')return true;
-    if(!lastRound(s)){
-      if(s.difficulty==='expert'&&live<=2&&cpuThreats(s,i).length)return false;
-      return true;
-    }
-    const scores=s.players.map(player=>player.score),place=rankOrder(s,scores).indexOf(i);
-    const afterDeposit=scores.slice();afterDeposit[i]-=1000;
-    const risksPlace=rankOrder(s,afterDeposit).indexOf(i)>place;
-    const context={seat:seatWind(s,i),round:0,dora:s.dora};
-    let damaRonOuts=0,betterOutcomes=0,outcomes=0,damaCanClimb=false;
-    // Each possible payment is projected from public scores. A successful declarer
-    // recovers their own stick, so the net winning delta uses the existing pot.
-    function placeAfterWin(base,tsumo,from){
-      const delta=winDelta(s,i,base,tsumo,from);
-      return rankOrder(s,scores.map((score,j)=>score+delta[j])).indexOf(i);
-    }
-    for(const tile of waits){
-      const copies=4-seen[tile];
-      if(copies<=0)continue;
-      const complete=hand.concat(tile);
-      for(const tsumo of [false,true]){
-        const dama=Rules.score(complete,p.calls,tile,{...context,tsumo});
-        if(!tsumo&&dama)damaRonOuts+=copies;
-        const declared=Rules.score(complete,p.calls,tile,{...context,tsumo,riichi:true});
-        if(!declared)continue;
-        const payers=tsumo?[i]:[0,1,2,3].filter(j=>j!==i);
-        for(const from of payers){
-          const quietPlace=dama?placeAfterWin(dama.base,tsumo,from):place;
-          if(quietPlace<place)damaCanClimb=true;
-          if(placeAfterWin(declared.base,tsumo,from)<quietPlace)betterOutcomes+=copies;
-          outcomes+=copies;
-        }
-      }
-    }
-    if(!damaRonOuts)return true;
-    // A placement lost to the deposit needs more than a single unlikely payer/wait.
-    if(betterOutcomes && (!risksPlace||betterOutcomes*4>=outcomes))return true;
-    if(damaRonOuts*2<live && !risksPlace)return true;
-    // Fourth with no ordinary route up can still gain from ippatsu or unknown ura.
-    return place===3&&!damaCanClimb;
-  }
-  function timeForSkill(s,i,kan){
-    const p=s.players[i],id=p.character,turn=p.river.length;
-    if(id==='saki')return !!kan||!wouldAbortOnKan(s,i)&&count(p.hand).some((n,t)=>n===3&&visible(s,i)[t]<4);
-    if(id==='sae'||id==='shizuno'||id==='awai')return true;
-    const danger=cpuThreats(s,i).length>0;
-    if(id==='mako'||id==='sumire'||id==='tomoe')return danger||turn>=7;
-    if(id==='yuuki'||id==='izumi')return turn>=1||Rules.shanten(p.hand,p.calls)<=1;
-    if(id==='kuro'&&!s.dora.some(t=>visible(s,i)[Rules.nextDora(t)]<4))return false;
-    if(id==='kaori')return Rules.shanten(p.hand,p.calls)===0||hasDrawTarget(id,p.hand,visible(s,i));
-    if(id==='kinue'&&!hasDrawTarget(id,p.hand,visible(s,i)))return false;
-    if(danger||turn>=4||Rules.shanten(p.hand,p.calls)<=1)return true;
-    if(['jun','teru','mihoko','momoko','ryuuka','touka','nodoka','kana'].includes(id))return false;
-    return turn>=2||['kinue','yuuko','toki','komaki'].includes(id);
-  }
-  function shouldBury(s,i){
-    // Jun only sees the revealed tile and public information about the next seat.
-    const top=s.wall.at(-1),next=nextSeat(i),other=s.players[next];
-    if(s.dora.some(t=>Rules.nextDora(t)===top))return true;
-    if(other.riichi)return !other.river.some(d=>d.tile===top);
-    if(top>=27)return top>=31||top===27||top===27+seatWind(s,next);
-    return !terminal(top)||other.calls.some(c=>Math.floor(c.tiles[0]/9)===Math.floor(top/9));
-  }
-  function step(s,auto=false){
-    if(s.phase==='draw'){draw(s,s.turn);return true}
-    if(s.phase==='react'){
-      const options=reactionOptions(s,0);
-      if(options.length&&!auto)return false;
-      resolve(s,auto?chooseReact(s,0,options):null);return true;
-    }
-    if(s.phase!=='discard'||(s.turn===0&&!auto))return false;
-    const i=s.turn,p=s.players[i],a=normalOptions(s,i);
-    if(p.junChoice){resolveJun(s,i,shouldBury(s,i));return true}
-    const win=a.find(x=>x.type==='tsumo')||a.find(x=>x.type==='kyuushu'&&Rules.shanten(p.hand,p.calls)>=3);
-    if(win){execute(s,i,win);return true}
-    const kan=chooseKan(s,i,a);
-    if(a.some(x=>x.type==='skill')&&timeForSkill(s,i,kan)){
-      activate(s,i);
-      if(p.junChoice)resolveJun(s,i,shouldBury(s,i));
-    }
-    if(kan){execute(s,i,kan);return true}
-    const tile=chooseDiscard(s,i,a);
-    const declaration=a.find(x=>x.type==='riichi'&&x.tile===tile);
-    const op=declaration&&shouldRiichi(s,i,tile)?declaration:a.find(x=>x.type==='discard'&&x.tile===tile);
-    execute(s,i,op);return true;
-  }
-  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown,restoreWinScoring,
-    stageName,school,optionsFor};
-})();
-
-/* Animate the actual river tile. A redraw reattaches the hand at its elapsed time. */
-const DiscardFX = (() => {
-  let cue=null, contactTimer=0, endTimer=0;
-
-  function clear(){
-    clearTimeout(contactTimer);
-    clearTimeout(endTimer);
-    if(cue?.target){
-      cue.target.classList.remove('discard-moving');
-      cue.hand.remove();
-    }
-    cue=null;
-  }
-  function refresh(){
-    if(!cue)return;
-    const elapsed=performance.now()-cue.start;
-    const target=document.querySelector(cue.selector);
-    if(!target || elapsed>=cue.duration || !app.motionEnabled || document.hidden){clear();return;}
-    if(target===cue.target)return;
-    const rect=target.getBoundingClientRect();
-    if(!rect.width||!rect.height){clear();return;}
-    const unit=Math.min(rect.width,rect.height);
-    const reach=unit*(cue.tsumogiri?2.2:3.5);
-    const [x,y]=[[.26,1],[1,.06],[-.18,-1],[-1,.08]][cue.seat];
-    const dx=cue.seat===0 && Number.isFinite(cue.originX)
-      ? Math.max(-reach*.75,Math.min(reach*.75,(cue.originX-rect.left-rect.width/2)*.42)) : x*reach;
-    target.style.setProperty('--discard-x',dx+'px');
-    target.style.setProperty('--discard-y',(y*reach)+'px');
-    target.style.setProperty('--discard-ms',cue.duration+'ms');
-    target.style.setProperty('--discard-delay',-elapsed+'ms');
-    const hand=document.createElement('span');
-    hand.className='discard-fx';
-    hand.dataset.seat=String(cue.seat);
-    hand.dataset.riverIndex=String(cue.index);
-    hand.setAttribute('aria-hidden','true');
-    target.classList.add('discard-moving');
-    target.appendChild(hand);
-    cue.target=target;
-    cue.hand=hand;
-  }
-  function present(before,state,speed){
-    const last=state.lastDiscard;
-    if(!last || state.result)return;
-    const {seat}=last, river=state.players[seat].river;
-    if(river.length!==before.players[seat].discards+1)return;
-    const index=river.length-1, entry=river[index];
-    if(entry.called || entry.tile!==last.tile)return;
-    clear();
-    const contact=()=>{
-      app.sound('discard');
-      if(seat===0)app.feedback('discard');
-    };
-    if(app.motionEnabled){
-      const duration=Math.round((entry.tsumogiri ? 365 : 440) * (speed===2 ? .60 : 1));
-      cue={seat,index,tsumogiri:entry.tsumogiri,originX:before.originX,duration,start:performance.now(),
-        selector:'.m-river[data-inspect="'+seat+'"] .m-last-cut[data-river-index="'+index+'"]'};
-      refresh();
-      if(cue){
-        contactTimer=setTimeout(contact,duration*.43);
-        endTimer=setTimeout(clear,duration);
-        return;
-      }
-    }
-    contact();
-  }
-  return {present,refresh,clear};
-})();
-
-/* Present public table events once, after the engine resolves them. */
-const TableFX = (() => {
-  const titles = {chi:'吃',pon:'碰',ankan:'暗杠',minkan:'明杠',kakan:'加杠',
-    riichi:'立直',ron:'荣和',tsumo:'自摸',nagashi:'流局满贯'};
-  const families = {awai:'stars',touka:'stars',yuu:'wind',hatsumi:'wind',jun:'wind',
-    shizuno:'seal',komaki:'seal',kasumi:'seal',
-    aislinn:'whiteboard',sae:'monocle',toyone:'stars'};
-  const wins = new Set(['ron','tsumo','nagashi']);
-  function winTier(result){
-    const base=result?.scoring?.base||0;
-    if(base>=8000)return 5;
-    if(base>=6000)return 4;
-    if(base>=4000)return 3;
-    if(base>=3000)return 2;
-    return base>=2000?1:0;
-  }
-  const inbox = [];
-  let active = null, timeout = 0;
-  const announce = document.createElement('div');
-  announce.className = 'fx-sr';
-  announce.setAttribute('role','status');
-  announce.setAttribute('aria-atomic','true');
-  document.body.appendChild(announce);
-
-  function snapshot(state,sourceTile){
-    const source=sourceTile && app.motionEnabled ? sourceTile.getBoundingClientRect() : null;
-    return {originX:source?source.left+source.width/2:null,result:!!state.result,players:state.players.map(p=>({
-      discards:p.river.length,draws:p.drawCount,used:!!p.skillUsed,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
-    }))};
-  }
-
-  function changes(before,state){
-    const result=state.result;
-    if(before.result)return [];
-    if(result && wins.has(result.type))
-      return [{kind:result.type,seat:result.winner,tier:winTier(result),human:(result.winners||[result.winner]).includes(0)}];
-    const events=[];
-    state.players.forEach((p,seat)=>{
-      const prev=before.players[seat];
-      if(!prev.used && p.skillUsed){
-        const defender=before.players.findIndex((other,i)=>i!==seat && other.ward && !state.players[i].ward);
-        const blocked=defender<0?'':(CHARS.find(c=>c.id===state.players[defender].character)?.skill||'结界');
-        events.push({kind:'skill',seat,blocked});
-      }
-      if(!prev.riichi && p.riichi)events.push({kind:'riichi',seat});
-      // A promoted kan replaces a pon at the same index.
-      p.calls.forEach((meld,index)=>{
-        if(meld.type!==prev.calls[index])events.push({kind:meld.type,seat});
-      });
-    });
-    return events;
-  }
-
-  function element(tag,cls,text){
-    const el=document.createElement(tag);
-    el.className=cls;
-    if(text)el.textContent=text;
-    return el;
-  }
-
-  function particles(family){
-    const scene=element('span','fx-particles fx-'+family);
-    scene.appendChild(element('i','fx-emblem'));
-    for(let i=0;i<6;i++)scene.appendChild(element('i','fx-bit'));
-    return scene;
-  }
-
-  function illustration(character){
-    const frame=element('span','fx-portrait');
-    frame.innerHTML=characterPortrait(character);
-    return frame;
-  }
-
-  function layOut(){
-    if(!active)return;
-    const {node,victory}=active;
-    const target=document.querySelector(victory?'#game .m-result-heading':'#game .m-table');
-    if(!target){node.hidden=true;return;}
-    const rect=target.getBoundingClientRect();
-    if(!rect.width || !rect.height){node.hidden=true;return;}
-    if(victory){
-      node.hidden=false;
-      node.style.width=rect.width+'px';
-      node.style.height=rect.height+'px';
-      node.style.left=rect.left+rect.width/2+'px';
-      node.style.top=rect.top+rect.height/2+'px';
-      return;
-    }
-    const view=window.visualViewport;
-    const top=Math.max(rect.top+5,view?.offsetTop||0);
-    const bottom=Math.min(rect.bottom-5,(view?.offsetTop||0)+(view?.height||window.innerHeight));
-    node.style.setProperty('--fx-width',Math.min(rect.width*.88,545)+'px');
-    node.style.left=rect.left+rect.width/2+'px';
-    node.hidden=false;
-    node.hidden=bottom-top<node.offsetHeight;
-    if(node.hidden)return;
-    const half=node.offsetHeight/2;
-    node.style.top=(bottom-top<2*half?(top+bottom)/2:
-      Math.max(top+half,Math.min(bottom-half,rect.top+rect.height*.49)))+'px';
-  }
-
-  function clear(){
-    clearTimeout(timeout);
-    timeout=0;
-    if(active){
-      active.impact?.cancel();
-      active.node.remove();
-    }
-    active=null;
-  }
-  function reset(){
-    inbox.length=0;
-    clear();
-    SkillScene.cancel();
-    SkillAudio.stop();
-    DiscardFX.clear();
-    announce.textContent='';
-  }
-  function impact(kind,victory){
-    if(!victory && !['riichi','minkan','ankan','kakan'].includes(kind))return null;
-    const target=document.querySelector(victory?'#game .m-result-portrait':'#game .m-compass');
-    if(!target?.animate)return null;
-    const distance=kind==='riichi'?2:3;
-    return target.animate([
-      {transform:'translate(0,0)'},
-      {transform:'translate('+distance+'px,-1px)',offset:.22},
-      {transform:'translate(-2px,1px)',offset:.52},
-      {transform:'translate(1px,0)',offset:.75},
-      {transform:'translate(0,0)'}
-    ],{duration:145,easing:'ease-out'});
-  }
-  function showNext(){
-    clear();
-    if(document.hidden){reset();return;}
-    // At double speed, retain cues that are still relevant to the current turn.
-    while(inbox.length && performance.now()-inbox[0].time>2300)inbox.shift();
-    const cue=inbox.shift();
-    if(!cue)return;
-    const {kind,seat,character,blocked}=cue;
-    const victory=wins.has(kind), skill=kind==='skill', motion=app.motionEnabled;
-    const node=element('div','fx-host');
-    node.setAttribute('aria-hidden','true');
-    node.dataset.tableFx='';
-    node.dataset.kind=kind;
-    node.dataset.seat=String(seat);
-    node.dataset.motion=motion?'full':'reduced';
-    node.dataset.form=victory?'victory':skill?'skill':'call';
-    if(blocked)node.dataset.blocked='true';
-    node.style.setProperty('--fx-color',character.color);
-    const family=families[character.id]||character.icon;
-    node.dataset.family=family;
-    if(victory){
-      // The current result heading already contains the name, type and winning tile.
-      node.dataset.tier=String(cue.tier);
-      if(motion){
-        node.appendChild(particles('victory'));
-        if(cue.tier>=3)node.appendChild(particles('victory fx-echo'));
-      }
-    }else if(motion && skill){
-      const ribbon=element('div','fx-ribbon');
-      const copy=element('div','fx-title');
-      const speaker=element('span','fx-byline');
-      speaker.append(element('span','',character.name),element('small','',blocked?'被'+blocked+'抵消':'技能发动'));
-      copy.append(speaker,element('strong','',character.skill),element('span','fx-quote',SKILL_LINES[character.id].line));
-      ribbon.append(illustration(character),particles(family),copy);
-      node.appendChild(ribbon);
-    }else{
-      const label=element('div','fx-tag');
-      if(motion)label.appendChild(illustration(character));
-      const copy=element('span','fx-tag-copy');
-      copy.append(element('small','',character.name+(blocked?' · 被'+blocked+'抵消':'')),element('strong','',skill?character.skill:titles[kind]));
-      if(skill)copy.appendChild(element('span','fx-quote',SKILL_LINES[character.id].line));
-      label.appendChild(copy);
-      node.appendChild(label);
-    }
-    active={node,victory,cue,impact:motion?impact(kind,victory):null};
-    document.body.appendChild(node);
-    layOut();
-    timeout=setTimeout(showNext,victory?1020+cue.tier*80:skill?1650:770);
-  }
-
-  function present(before,state,speed,resume){
-    const events=changes(before,state);
-    const skill=events.find(cue=>cue.kind==='skill');
-    // One CPU decision can include a skill, discard and riichi. Play them in
-    // order without advancing the game or consuming any response opportunity.
-    const finish=()=>{
-      presentBoard(before,state,speed,events);
-      resume();
-    };
-    if(!document.hidden && !state.result && skill){
-      const c=CHARS.find(c=>c.id===state.players[skill.seat].character);
-      if(c && app.motionEnabled && app.preferences.cutins){
-        reset();
-        events.splice(events.indexOf(skill),1);
-        if(skill.seat===0)app.feedback('skill');
-        SkillScene.play(c,{speed,blocked:skill.blocked,onEnd:finish});
-        return;
-      }
-      if(c)SkillAudio.play(c,{speed,blocked:skill.blocked});
-    }
-    finish();
-  }
-  function presentBoard(before,state,speed,events){
-    if(!document.hidden)DiscardFX.present(before,state,speed);
-    const p=state.players[0];
-    if(!document.hidden&&app.motionEnabled&&p.drawn!=null&&p.drawCount!==before.players[0].draws){
-      const tile=document.querySelector('#game .m-handtile.m-drawn');
-      tile?.animate?.([
-        {transform:'translateY(-5px)',filter:'brightness(1.25)'},
-        {transform:'translateY(0)',filter:'brightness(1)'}
-      ],{duration:300,easing:'ease-out'});
-    }
-    if(!events.length || document.hidden)return;
-    const spoken=[];
-    for(const event of events){
-      const character=CHARS.find(c=>c.id===state.players[event.seat].character)||CHARS[0];
-      const {kind}=event;
-      if(wins.has(kind)){
-        reset();
-        if(event.human)app.sound('win',event.tier);
-      }
-      if(event.human??(event.seat===0))app.feedback(kind==='nagashi'?'win':
-        ['ankan','minkan','kakan'].includes(kind)?'kan':kind);
-      // An accepted fourth riichi can end the hand immediately in an abortive draw.
-      if(state.result && !wins.has(kind))continue;
-      if(!wins.has(kind))spoken.push(character.name+(kind==='skill'?'发动'+character.skill:titles[kind])+(event.blocked?'，被'+event.blocked+'抵消':''));
-      inbox.push({...event,character,time:performance.now()});
-    }
-    if(spoken.length)announce.textContent=spoken.join('。');
-    if(!active)showNext();
-  }
-
-  function refresh(modal,phase){
-    if(modal || phase==='over' || (phase==='result' && !active?.victory))reset();
-    else {DiscardFX.refresh();layOut();}
-  }
-  window.addEventListener('resize',layOut,{passive:true});
-  document.addEventListener('scroll',layOut,{capture:true,passive:true});
-  window.visualViewport?.addEventListener('resize',layOut,{passive:true});
-  new MutationObserver(()=>{
-    if(!app.motionEnabled)DiscardFX.clear();
-    if(active?.node.dataset.motion==='full' && !app.motionEnabled){
-      inbox.unshift({...active.cue,time:performance.now()});
-      showNext();
-    }
-  }).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
-  return {snapshot,present,reset,refresh,winTier};
-})();
-
 // Personal records contain only the local player's choices and public table information.
 const Records = (() => {
   const keys = {
@@ -2588,7 +862,8 @@ const Records = (() => {
       if(!four(o.teams,validTeam) || new Set(o.teams.map(ids=>role(ids[0]).school)).size!==4)return false;
     }
     return (o.lineup==null || lineup(o.lineup)) && (o.characters==null || lineup(o.characters)) &&
-      [o.randomStart,o.sfx,o.skills,o.motion,o.portraits,o.haptics,o.voice,o.cutins].every(optionalBool) &&
+      [o.randomStart,o.sfx,o.skills,o.motion,o.portraits,o.haptics,o.voice,o.cutins,o.winShow,o.music,o.ambience].every(optionalBool) &&
+      (o.musicVolume==null || Number.isInteger(o.musicVolume) && o.musicVolume>=0 && o.musicVolume<=100) &&
       (o.room==null || Rooms.valid(o.room)) &&
       (o.roomMode==null || ['fixed','clock','random'].includes(o.roomMode)) &&
       (o.voiceLanguage==null || ['zh','ja'].includes(o.voiceLanguage)) &&
@@ -2885,9 +1160,11 @@ const Rooms=(()=>{
  function apply(){
   const id=config.roomMode==='clock'?byHour(new Date().getHours()):config.room;
   if(id!==current){
+   const changed=!!current;
    current=id;
    const root=document.documentElement;
    root.dataset.room=id;
+   if(changed&&typeof RoomMusic!=='undefined'){RoomMusic.sync();app.refreshMixer();}
    const [,,glint,light,deep]=rooms[id];
    root.style.setProperty('--room-glint',glint);
    root.style.setProperty('--felt-light',light);
@@ -3243,859 +1520,6 @@ const PORTRAIT_RIGS = {
   },
 };
 
-const Table = (() => {
-  const winds = ['东','南','西','北'];
-  const honors = ['东','南','西','北','白','发','中'];
-  const labels = {chi:'吃',pon:'碰',minkan:'明杠',ankan:'暗杠',kakan:'加杠',kyuushu:'九种九牌',tsumo:'自摸',ron:'荣和',pass:'跳过',keepTop:'留在山顶',sendBottom:'送到山底'};
-  const paths = {
-    back:'m14 5-7 7 7 7',play:'m9 5 10 7-10 7Z',pause:'M8 5v14m8-14v14',
-    log:'M6 6h12M6 12h12M6 18h8',fast:'m4 6 6 6-6 6m9-12 6 6-6 6',
-    skill:'m14 2-9 12h6l-2 8 10-14h-7Z',dora:'m12 2 8 10-8 10-8-10Z',
-    flag:'M5 21V4m0 1c5-6 9 6 15 0l-2 8c-4 4-9-5-13-1',close:'m6 6 12 12m0-12L6 18',
-    help:'M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4m0 3h.01',feedback:'M3 8h3l3-5 3 18 3-12 2 5h4',
-    tuning:'M4 7h6m4 0h6M4 17h3m4 0h9M10 5h4v4h-4zM7 15h4v4H7z',
-    crown:'m3 7 4 3 5-6 5 6 4-3-2 11H5Z',seat:'M3 17h18M6 14v-2a6 6 0 0 1 12 0v2'
-  };
-  const icon = (name,size=18) => '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>';
-  const esc = value => String(value ?? '').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
-  const char = id => CHARS.find(c=>c.id===id) || CHARS[0];
-  const name = tile => tile >= 27 ? honors[tile-27] : (tile%9+1)+['万','筒','索'][Math.floor(tile/9)];
-  const signed = n => (n>0?'+':'')+n.toLocaleString('en-US');
-  const points = n => Number(n).toLocaleString('en-US');
-  const root = () => document.getElementById('game');
-  const faceCache = [];
-  const face = t => faceCache[t] || (faceCache[t] = tileSVG(t));
-  const small = (t,extra='') => '<span class="m-tile m-small '+extra+'" title="'+name(t)+'">'+face(t)+'</span>';
-  const roundName = () => Game.stageName(state);
-  const school = i => state.mode==='team'?Game.school(state,i):'';
-  const sound = kind => { if (app.sound) app.sound(kind); };
-  let state=null, timer=0, active=false, modal='', selected=-1, declaring=false, speed=1, actions=[];
-  let dialogOpener='',waitsOpen=false,arranging=false;
-  const tableKey='saki.after.school.table.v2';
-  const options={autoWin:false,noCalls:false,autoSort:true};
-  try{
-    const stored=JSON.parse(localStorage.getItem(tableKey));
-    for(const key of Object.keys(options))if(typeof stored?.[key]==='boolean')options[key]=stored[key];
-  }catch{}
-  function changeOption(key){
-    if(!Object.hasOwn(options,key))return;
-    options[key]=!options[key];
-    try{localStorage.setItem(tableKey,JSON.stringify(options))}catch{}
-    if(key==='autoSort')resetChoice();
-    save();
-  }
-  // Keep display order independent of the engine's hand indices and drawn tile.
-  function handSlots(player){
-    const indices=player.hand.map((_,i)=>i);
-    if(options.autoSort||!Array.isArray(state.manualOrder)||!state.manualOrder.length)return indices;
-    const drawn=player.drawn!=null?indices.pop():null;
-    const ordered=[];
-    for(const tile of state.manualOrder){
-      const k=indices.findIndex(i=>player.hand[i]===tile);
-      if(k>=0)ordered.push(...indices.splice(k,1));
-    }
-    ordered.push(...indices);
-    if(drawn!=null)ordered.push(drawn);
-    return ordered;
-  }
-  function saveOrder(){
-    if(options.autoSort){delete state.manualOrder;return}
-    const p=state.players[0], slots=handSlots(p);
-    if(p.drawn!=null)slots.pop();
-    state.manualOrder=slots.map(j=>p.hand[j]);
-  }
-  function swapSlot(index){
-    if(selected===-1){selected=index;return}
-    const order=state.manualOrder, slots=handSlots(state.players[0]);
-    const a=slots.indexOf(selected),b=slots.indexOf(index);
-    [order[a],order[b]]=[order[b],order[a]];
-    selected=-1;
-    save();
-  }
-  function stopClock(){ clearTimeout(timer); timer=0; }
-  function save(){
-    if(!state||state.phase==='over')return;
-    saveOrder();
-    app.saveGame(state);
-    if(state.phase==='result')Records.capture(state);
-  }
-  function setActive(view){
-    active=view;
-    root().classList.toggle('hidden',!view);
-    root().hidden=!view;
-    const lobby=document.getElementById('lobby');
-    if(lobby){lobby.classList.toggle('hidden',view);lobby.hidden=view;}
-  }
-  function enter(s){
-    stopClock(); TableFX.reset(); waitsOpen=false; state=s; modal=''; resetChoice(); setActive(true); save(); render();
-    if(s.skills)SkillAudio.prepare(s.players.map(p=>p.character));
-    window.scrollTo(0,0);
-  }
-  function start(lineup,mode='single',skills=true,randomStart=false,settings={}){
-    if(lineup && !Array.isArray(lineup) && typeof lineup==='object')return enter(Game.start(lineup));
-    const roster=Array.isArray(lineup)?{characters:lineup}:{character:lineup};
-    enter(Game.start({...roster,mode,skills,randomStart,...settings}));
-  }
-  function resume(s){
-    if(s?.players?.length===4){
-      Game.restoreWinScoring(s);
-      enter(s);
-    }
-  }
-  function leave(){
-    stopClock(); TableFX.reset(); if(state?.phase==='over') app.clearSave(); else save();
-    document.getElementById('table-announce').textContent='';
-    setActive(false); modal=''; app.goLobby();
-  }
-  function imageOf(c){
-    return characterPortrait(c,'m-face');
-  }
-  function sealed(i){
-    return !state.result && state.players.some(p=>p.ward && p.wardTarget===i);
-  }
-  function riverLabel(i,selectedTile,matches){
-    const p=state.players[i];
-    const count=selectedTile==null?'':'，其中'+name(selectedTile)+' '+matches+' 张';
-    return '放大'+char(p.character).name+'的牌河'+(p.riichi?'，已立直':'')+'，共 '+p.river.length+' 张'+count;
-  }
-  function badge(i){
-    const p=state.players[i], c=char(p.character), seat=['自己','下家','对家','上家'][i];
-    const current=i===state.turn&&!state.result;
-    const marked=sealed(i);
-    return '<button type="button" class="m-badge '+(current?'m-current':'')+'" data-inspect="'+i+'" title="查看'+esc(c.name)+'的牌河" aria-label="'+seat+'，'+esc(c.name)+'，'+points(p.score)+' 点'+(marked?'，已被臼泽塞锁定':'')+(p.riichi?'，已立直':'')+(current?'，当前回合':'')+'。查看牌河与副露" style="--mc:'+c.color+'">'+
-      '<span class="m-avatar">'+imageOf(c)+'</span><span class="m-btext"><b>'+esc(c.name)+'</b><span>'+points(p.score)+'</span></span>'+
-      '<span class="m-board-position"><span class="m-wind '+(i===state.dealer?'m-dealer':'')+'">'+winds[Game.seatWind(state,i)]+'</span><small class="'+(marked?'m-sealed':p.riichi?'m-declared':'')+'">'+(marked?(p.riichi?'立直·封':'封印'):p.riichi?'立直':seat)+'</small></span></button>';
-  }
-  function river(i){
-    const player=state.players[i], pile=player.river, last=state.lastDiscard;
-    const selectedTile=state.players[0].hand[selected];
-    let matches=0;
-    const rows=[];
-    for(let j=0;j<pile.length;j+=6){
-      const faces=pile.slice(j,j+6).map((d,k)=>{
-        const latest=!d.called && last && last.seat===i && j+k===pile.length-1;
-        const sameTile=d.tile===selectedTile;
-        if(sameTile)matches++;
-        const origin=d.tsumogiri===true?'摸切':d.tsumogiri===false?'手切':'';
-        const cut=[name(d.tile),origin,d.riichi?'立直':'',d.called?'被鸣':''].filter(Boolean).join(' · ');
-        return '<span class="m-discard '+(d.riichi?'m-sideways ':'')+(d.called?'m-taken ':'')+(sameTile?'m-hand-match ':'')+(latest?'m-last-cut':'')+'" data-river-index="'+(j+k)+'" title="'+cut+'">'+small(d.tile)+'</span>';
-      }).join('');
-      rows.push('<span class="m-river-row">'+faces+'</span>');
-    }
-    const marker=player.riichi?'<span class="m-riichi-mark" aria-hidden="true">立直</span>':'';
-    return '<button type="button" class="m-river" data-inspect="'+i+'" aria-label="'+esc(riverLabel(i,selectedTile,matches))+'" title="放大牌河">'+marker+rows.join('')+'</button>';
-  }
-  function renderMeld(seat,meld,detail=false){
-    const type=meld.type, tiles=meld.tiles.slice();
-    const hasSource=Number.isInteger(meld.from)&&meld.from>=0&&meld.from<4&&meld.from!==seat;
-    const from=hasSource?meld.from:type==='chi'?(seat+3)%4:null;
-    const relative=from===null?0:(from-seat+4)%4;
-    const open=type!=='ankan';
-    const caption=(labels[type]||type)+(open&&relative?' · 来自'+winds[Game.seatWind(state,from)]+'家（'+['','下家','对家','上家'][relative]+'）':'');
-    const called=type==='chi'?meld.called:tiles[0];
-    const index=tiles.indexOf(called);
-    let sideways=-1;
-    // Read each group from the caller's seat. Keep legacy groups with unknown provenance upright.
-    if(open&&relative&&index!==-1){
-      if(type==='kakan')tiles.pop();
-      tiles.splice(index,1);
-      sideways=relative===3?0:relative===2?1:tiles.length;
-      tiles.splice(sideways,0,called);
-    }
-    const faces=tiles.map((t,j)=>{
-      if(!open&&(j===0||j===tiles.length-1))return '<span class="m-tile m-small m-back"></span>';
-      if(j!==sideways)return small(t);
-      const turned='<span class="m-meld-layer">'+small(t)+'</span>';
-      return '<span class="m-meld-called">'+(type==='kakan'?turned:'')+turned+'</span>';
-    }).join('');
-    const title=caption+'，'+meld.tiles.map(name).join('、')+(sideways>=0?'，鸣入'+name(called):'');
-    const group='<span class="m-meld" role="img" aria-label="'+esc(title)+'" title="'+esc(title)+'">'+faces+'</span>';
-    return detail?'<div class="m-check-meld"><span>'+esc(caption)+'</span>'+group+'</div>':group;
-  }
-  function calls(i,compact){
-    const melds=state.players[i].calls;
-    if(!melds.length)return '';
-    return '<span class="m-melds '+(compact?'m-meldcompact':'')+'">'+melds.map(m=>renderMeld(i,m)).join('')+'</span>';
-  }
-  function opponent(i,dir){
-    const p=state.players[i];
-    const backs='<div class="m-concealed" aria-label="暗手 '+p.hand.length+' 张">'+p.hand.map((t,j)=>
-      '<i'+(p.drawn!==null && j===p.hand.length-1?' class="m-separated"':'')+'></i>').join('')+'</div>';
-    return '<section class="m-opp m-'+dir+'">'+badge(i)+'<div class="m-board-hand">'+backs+calls(i,true)+'</div>'+river(i)+'</section>';
-  }
-  function core(){
-    return '<div class="m-core"><div class="m-compass">'+[0,1,2,3].map(i=>
-      '<i class="m-comp-'+i+(i===state.turn&&!state.result?' m-on':'')+'" aria-hidden="true">'+winds[Game.seatWind(state,i)]+'</i>').join('')+
-      '<strong>'+roundName()+'</strong><span>余 <b>'+state.wall.length+'</b> 枚</span></div></div>';
-  }
-  function stage(){
-    const reserve='<i class="m-unturned" aria-hidden="true"></i>'.repeat(Math.max(0,5-state.dora.length));
-    return '<section class="m-table" aria-label="四人麻将牌桌"><div class="m-felt">'+
-      '<div class="m-dora"><span>'+icon('dora',13)+' 宝牌指示</span><div>'+state.dora.map(t=>small(t)).join('')+reserve+'</div></div>'+
-      '<div class="m-bets"><span><i class="m-stick m-honba"></i> 本场 <b>'+state.honba+'</b></span><span><i class="m-stick m-kyou"></i> 供托 <b>'+state.sticks+'</b></span></div>'+
-      opponent(2,'north')+opponent(3,'west')+core()+opponent(1,'east')+
-      '<section class="m-selfriver">'+river(0)+'<span class="m-home-seat '+(state.turn===0&&!state.result?'m-home-turn':'')+'"><b>'+winds[Game.seatWind(state,0)]+'</b> 我的牌河'+(state.players[0].riichi?' <i>立直</i>':'')+'</span></section></div></section>';
-  }
-  function actionLabel(a){
-    if(a.type==='chi')return '吃 '+a.tiles.map(t=>t%9+1).join('')+['万','筒','索'][Math.floor(a.tiles[0]/9)];
-    if(['ankan','kakan'].includes(a.type)) return labels[a.type]+' '+name(a.tile);
-    return labels[a.type]||a.type;
-  }
-  function actionButton(i,a,warnPass){
-    const label=actionLabel(a);
-    if(a.type==='chi'){
-      const sequence=a.tiles.map(t=>small(t,t===a.tile?'m-chi-called':'')).join('');
-      return '<button type="button" class="m-btn m-call m-chi-option" data-act="'+i+'" aria-label="'+
-        esc(label+'，鸣'+name(a.tile))+'"><span>'+esc(label)+'</span>'+
-        '<span class="m-chi-tiles" aria-hidden="true">'+sequence+'</span></button>';
-    }
-    const style=['ron','tsumo'].includes(a.type)?'m-hot':a.type==='pass'?'m-quiet':'m-call';
-    const description=a.type==='pass'&&warnPass?' aria-describedby="m-pass-note"':'';
-    return '<button type="button" class="m-btn '+style+'" data-act="'+i+'"'+description+'>'+esc(label)+'</button>';
-  }
-  function skillText(){
-    const reason=Game.skillReason(state,0);
-    const p=state.players[0];
-    if(p.junChoice)return '已发动 · 选择牌山顺序';
-    if(sealed(0) && (!reason || p.armed))return '已被臼泽塞锁定 · 技能将被抵消';
-    if(p.skillStatus==='applied'&&reason==='本局已使用')return '本局已生效';
-    if(p.skillStatus==='missed')return '已使用 · 未命中';
-    if(p.skillStatus==='blocked')return '已使用 · 被抵消';
-    return reason||'可发动';
-  }
-  function passiveInfo(c){
-    return state.skillMode==='super'&&c.passive?
-      '<p class="m-passive-info"><b>被动</b>'+esc(c.passive)+'</p>':'';
-  }
-  function skillInfo(){
-    const c=char(state.players[0].character);
-    return dialog('<div class="m-modalhead"><h2>'+esc(c.skill)+'</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
-      '<div class="m-skill-art">'+characterPortrait(c)+'</div>'+
-      '<p class="m-kicker">'+esc(c.name)+' · '+esc(c.school)+'</p><p class="m-skill-desc">'+esc(c.desc)+'</p>'+
-      '<p class="m-skill-state">'+icon('skill',16)+' '+esc(skillText())+'</p>'+passiveInfo(c),'m-skill-info-sheet');
-  }
-  function waitShape(player, index=-1){
-    let hand=player.hand;
-    const discard=index>=0?hand[index]:null;
-    if(index>=0)hand=hand.filter((_,j)=>j!==index);
-    else if(player.drawn!=null)hand=hand.slice(0,-1);
-    const tiles=hand.length+3*player.calls.length===13 && Rules.shanten(hand,player.calls)===0 ?
-      Rules.waits(hand,player.calls) : [];
-    const riverHits=[...new Set(player.river.map(d=>d.tile).filter(tile=>tiles.includes(tile)))];
-    return {hand,discard,tiles,riverHits,furiten:player.riichiFuriten||player.furiten||
-      riverHits.length>0||tiles.includes(discard)};
-  }
-  function furitenReasons(player,shape){
-    const lines=[];
-    if(shape.riverHits.length)lines.push('自己打过待牌'+shape.riverHits.map(name).join('、')+'，整手振听。');
-    if(shape.tiles.includes(shape.discard))lines.push('要打出的'+name(shape.discard)+'也是待牌，打出后整手振听。');
-    const missed=Number.isInteger(player.missedWait)?name(player.missedWait):'待牌';
-    if(player.riichiFuriten)lines.push('立直后放过'+missed+'，本局余下时间均不能荣和。');
-    else if(player.furiten)lines.push('本巡放过'+missed+'，临时振听，自己再次摸牌或鸣牌后解除。');
-    return lines.map(line=>'<p class="m-wait-reason">'+line+'</p>').join('');
-  }
-  function waitDetails(player,shape,withRiichi){
-    const visible=Game.visible(state,0);
-    const ctx={riichi:player.riichi||withRiichi,seat:Game.seatWind(state,0),round:0};
-    let total=0,situational=false;
-    const items=shape.tiles.map(tile=>{
-      const count=Math.max(0,4-visible[tile]);
-      total+=count;
-      let status='';
-      if(!withRiichi){
-        const full=[...shape.hand,tile];
-        const ron=!!Rules.score(full,player.calls,tile,ctx);
-        const tsumo=!!Rules.score(full,player.calls,tile,{...ctx,tsumo:true});
-        const actual=shape.discard===null && actions.find(a=>a.tile===tile && (a.type==='ron'||a.type==='tsumo'));
-        if(actual)status=actual.type==='ron'?'此刻可荣和':'此刻可自摸';
-        else if(ron && !shape.furiten)status=tsumo?'荣和／自摸':'可荣和';
-        else if(tsumo)status=!ron&&!shape.furiten?'自摸有役 · 荣和通常无役':'可自摸';
-        else status=ron?'振听':'通常无役';
-        if(!ron||!tsumo)situational=true;
-      }
-      return '<li class="'+(count?'':'m-wait-exhausted')+'"><span aria-hidden="true">'+small(tile)+'</span>'+
-        '<span>'+name(tile)+'</span><b>×'+count+'</b>'+(status?'<small class="m-wait-method">'+status+'</small>':'')+'</li>';
-    }).join('');
-    const totalLabel='<span class="'+(total?'m-wait-total':'m-wait-total m-wait-none')+'" title="按你的手牌、牌河、副露和已翻开的宝牌指示牌计算">未见 '+total+' 枚</span>';
-    const warning=shape.furiten?'<b class="m-wait-warning">'+(withRiichi?'振听 · 仅可自摸':'振听 · 不能荣和')+'</b>':'';
-    const rows='<ul class="m-wait-list" aria-label="待牌与未见枚数">'+items+'</ul>'+furitenReasons(player,shape)+
-      (situational?'<p class="m-wait-note">通常无役的和法，需要海底、河底或抢杠等额外条件。</p>':'');
-    return {totalLabel,warning,rows};
-  }
-  function riichiPreview(player,shape){
-    const {totalLabel,warning,rows}=waitDetails(player,shape,true);
-    return '<div id="m-riichi-preview" class="m-wait-preview" role="status" aria-atomic="true">'+
-      '<div class="m-wait-heading"><strong>打'+name(shape.discard)+'后听牌</strong>'+totalLabel+warning+'</div>'+rows+'</div>';
-  }
-  function waitsPanel(player,shape,current){
-    if(state.result||declaring||(!shape.tiles.length&&!current.tiles.length&&!waitsOpen))return '';
-    const lastDraw=player.drawn!=null&&shape.discard===null;
-    let caption;
-    if(shape.discard!==null)caption='打'+name(shape.discard)+'后'+(shape.tiles.length?'听牌':'未听牌');
-    else if(shape.tiles.length)caption=lastDraw?'摸牌前的听口':'已听牌';
-    else caption=player.hand.length+3*player.calls.length===14?'选牌后查看':'当前未听牌';
-    const toggle='<button type="button" class="m-waits-toggle" data-ui="waits" aria-controls="m-waits-detail" aria-expanded="'+waitsOpen+'">'+
-      '<strong>我的听口</strong><span>'+caption+'</span><i aria-hidden="true"></i></button>';
-    let body='';
-    if(waitsOpen&&shape.tiles.length){
-      const {totalLabel,warning,rows}=waitDetails(player,shape,false);
-      body='<div class="m-wait-heading">'+totalLabel+warning+'</div>'+rows+
-        '<p class="m-wait-note">未见枚数已扣除自己的手牌和桌面可见牌。</p>';
-    }
-    if(waitsOpen&&!body)body='<p class="m-wait-note">'+(shape.discard!==null?'这张舍牌打出后还没有待牌。':
-      '手牌摸切或鸣牌后，这里会更新听口。')+'</p>';
-    return '<div class="m-waits-panel">'+toggle+'<div id="m-waits-detail"'+(waitsOpen?'':' hidden')+'>'+body+'</div></div>';
-  }
-  function handPanel(){
-    const p=state.players[0], c=char(p.character), hasDiscard=actions.some(a=>a.type==='discard');
-    const riichi=actions.some(a=>a.type==='riichi'), sk=actions.findIndex(a=>a.type==='skill');
-    const allowed=actions.filter(a=>a.type===(declaring?'riichi':'discard'));
-    const legalAt=index=>allowed.some(a=>a.tile===p.hand[index] && (a.handIndex===undefined || a.handIndex===index));
-    const chosen=!arranging && selected>=0 && legalAt(selected);
-    const currentWaits=waitShape(p);
-    const shownWaits=chosen?waitShape(p,selected):currentWaits;
-    const preview=declaring && chosen ? riichiPreview(p,shownWaits) : '';
-    const skillDisabled = sk<0 || arranging;
-    const choosingTop=p.junChoice && actions.some(a=>a.type==='keepTop');
-    const suggested=p.hint?.tile??p.passiveHint?.tile;
-    const reacting=state.phase==='react' && actions.length>0 && !!state.pending;
-    const warnPass=reacting && actions.some(a=>a.type==='ron');
-    const restricted=hasDiscard ? (p.forbid||[]).filter(t=>p.hand.includes(t)) : [];
-    let passNote='';
-    if(warnPass){
-      const effect=p.riichi?'立直后跳过荣和，本局余下只能自摸。':'跳过荣和将临时振听，到自己下次摸牌或鸣牌时解除。';
-      passNote='<p id="m-pass-note" class="m-choice-note">'+effect+'</p>';
-    }
-    let guide='';
-    if(arranging)guide=selected<0?'点两张手牌交换位置':'再点一张牌交换位置';
-    else if(choosingTop)guide='<span aria-hidden="true">'+small(state.wall.at(-1))+'</span> 山顶 · '+name(state.wall.at(-1));
-    else if(declaring)guide=chosen?'确认宣言牌':'点选宣言牌查看听口';
-    else if(reacting){
-      const q=state.pending;
-      guide='<span aria-hidden="true">'+small(q.tile)+'</span><span>'+
-        esc(char(state.players[q.seat].character).name)+(q.kan?' 杠 ':' 打出 ')+'<strong>'+name(q.tile)+'</strong></span>';
-    }
-    else if(restricted.length){
-      const call=p.calls.at(-1);
-      const source=call&&Number.isInteger(call.called)?labels[call.type]+name(call.called)+'后，':'';
-      guide='<span id="m-kuikae-note">'+source+'受食替限制，本巡不能打'+restricted.map(name).join('、')+'。</span>';
-    }
-    else if(actions.some(a=>a.type==='tsumo'))guide='可以自摸和牌';
-    else if(hasDiscard && chosen)guide=(p.drawn!==null && selected===p.hand.length-1?'摸切':'手切')+' · 再点一次可打出';
-    else if(hasDiscard)guide=p.drawn===null?'选择要打出的手牌':'摸入 <strong>'+name(p.drawn)+'</strong> · 选择舍牌';
-    else if(state.phase==='result'||state.phase==='over')guide='本局结束';
-    else guide=esc(char(state.players[state.turn].character).name)+' 的回合';
-    let hint='';
-    if(p.intel && !p.junChoice){
-      hint='<div class="m-hint m-intel">'+icon('skill',13)+'<span>'+esc(p.intel)+'</span></div>';
-    }else if(p.hint && typeof p.hint.tile==='number' && hasDiscard && typeof p.hint.shanten==='number' && typeof p.hint.ukeire==='number'){
-      const h=p.hint;
-      hint='<div class="m-hint">'+icon('skill',13)+' 建议打 '+name(h.tile)+' · '+(h.shanten===0?'听牌':h.shanten+' 向听')+' · 有效牌 '+h.ukeire+' 枚</div>';
-    }
-    if(state.skillMode==='super'&&p.passiveIntel&&!state.result){
-      hint+='<div class="m-passive-alert" role="status"><b>被动</b><span>'+esc(p.passiveIntel)+'</span></div>';
-    }
-    const decisionButtons=declaring||autoPass()?'':actions.map((a,i)=>['riichi','discard','skill','next'].includes(a.type)?'':actionButton(i,a,warnPass)).join('');
-    const riichiButton=riichi?'<button type="button" class="m-btn m-riichi '+(declaring?'m-choosing':'')+'" data-ui="riichi" aria-pressed="'+declaring+'">'+(declaring?'取消立直':'立直')+'</button>':'';
-    const discardButton=hasDiscard?'<button type="button" class="m-btn m-play" data-ui="discard" '+(preview?'aria-describedby="m-riichi-preview" ':'')+(!chosen?'disabled':'')+'>'+(declaring?'宣言立直':chosen?'打出 '+name(p.hand[selected]):'出牌')+'</button>':'';
-    const arrangeButton=!options.autoSort&&hasDiscard&&!p.riichi&&!declaring?
-      '<button type="button" class="m-btn m-quiet" data-ui="arrange" aria-pressed="'+arranging+'">'+(arranging?'完成':'理牌')+'</button>':'';
-    const commands=arranging?'<button type="button" class="m-btn" data-ui="sort">按花色排</button>'+arrangeButton:
-      arrangeButton+decisionButtons+(preview?discardButton+riichiButton:riichiButton+discardButton);
-    return '<section class="m-rack'+(reacting||choosingTop?' m-rack-reacting':'')+'" aria-label="我的手牌与操作" style="--actor-color:'+c.color+'"><div class="m-rackhead"><button type="button" class="m-human" data-inspect="0" aria-label="查看我的牌河与副露" title="查看我的牌河" style="--mc:'+c.color+'">'+
-      '<span class="m-avatar">'+imageOf(c)+'</span><b>'+esc(c.name)+(school(0)?'<small class="m-school">'+esc(school(0))+'</small>':'')+'</b><span class="m-wind '+(state.dealer===0?'m-dealer':'')+'">'+winds[Game.seatWind(state,0)]+'</span>'+
-      '<strong>'+points(p.score)+'</strong>'+(p.riichi?'<em>立直</em>':'')+(currentWaits.furiten?'<em class="m-furiten" title="振听期间仅可自摸">振听</em>':'')+'</button>'+
-      '<div class="m-skill-tools" data-status="'+esc(p.skillStatus||'')+'"><button type="button" class="m-skill '+((p.armed||p.ward||p.veiled||p.junChoice)?'m-armed':'')+'" data-act="'+sk+'" '+(skillDisabled?'disabled':'')+' aria-describedby="m-skill-why" title="'+esc(c.desc)+'">'+icon('skill',15)+'<span>'+esc(c.skill)+'</span></button>'+
-      '<button type="button" class="m-skill-info" data-ui="skill-info" aria-label="查看'+esc(c.skill)+'的技能说明" title="技能说明">?</button>'+
-      '<small id="m-skill-why" class="m-skill-why">'+esc(skillText())+'</small></div></div>'+
-      '<div class="m-hand" role="group" aria-label="手牌">'+handSlots(p).map(j=>{
-        const t=p.hand[j],drawn=p.drawn!=null && j===p.hand.length-1;
-        const legal=arranging?!drawn:legalAt(j);
-        const skillDraw=drawn && (p.drawEffect==='applied'||p.passiveDraw);
-        const kuikae=restricted.includes(t);
-        return '<button type="button" class="m-tile m-handtile '+(j===selected?'m-selected ':'')+(drawn?'m-drawn ':'')+
-          (skillDraw?'m-skill-drawn ':'')+(declaring&&!legal?'m-dim ':'')+(kuikae?'m-kuikae ':'')+(suggested===t && hasDiscard?'m-suggest':'')+'" data-hand="'+j+'" aria-label="'+name(t)+(kuikae?'，食替，本巡禁打':'')+(skillDraw?p.passiveDraw?'，被动摸牌':'，'+esc(c.skill)+'摸牌':drawn?'，摸牌':'')+'" aria-pressed="'+(j===selected)+'" '+(kuikae?'aria-describedby="m-kuikae-note" ':'')+(legal?'':'disabled')+'>'+face(t)+
-          (kuikae?'<span class="m-forbid-mark" aria-hidden="true">禁</span>':'')+
-          (drawn?'<span class="m-draw-mark" aria-hidden="true">'+(p.passiveDraw?'被动':skillDraw?'技摸':'摸')+'</span>':'')+'</button>';
-      }).join('')+calls(0,false)+'</div>'+
-      '<div class="m-decision'+(preview?' m-decision-preview':'')+'">'+preview+'<div class="m-command">'+
-      (preview?'':'<span class="m-guide '+(actions.length?'m-yourturn':'')+'" role="status"><i></i><span>'+guide+'</span></span>')+
-      '<div class="m-buttons">'+commands+'</div></div>'+passNote+'</div>'+hint+waitsPanel(p,shownWaits,currentWaits)+'</section>';
-  }
-  function scores(delta,ranked){
-    const seats=ranked?Game.rankOrder(state):[0,1,2,3];
-    return '<div class="m-score-sheet"><div class="m-score-columns" aria-hidden="true"><span>'+(ranked?'顺位':'席位')+'</span>'+(delta?'<span>结算变动</span>':'')+'<span>持点</span></div><div class="m-scores">'+seats.map((i,j)=>{
-      const p=state.players[i], c=char(p.character), change=delta?delta[i]:0;
-      return '<div class="'+(i===0?'m-you':'')+'">'+(ranked?'<small>'+String(j+1).padStart(2,'0')+'</small>':'')+
-        '<span class="m-wind">'+winds[Game.seatWind(state,i)]+'</span><b>'+esc(school(i)||c.name)+(i===0?' <i>你</i>':'')+'</b>'+
-        (delta?'<em class="'+(change<0?'m-loss':change>0?'m-gain':'')+'">'+signed(change)+'</em>':'')+'<strong>'+points(p.score)+'</strong></div>';
-    }).join('')+'</div></div>';
-  }
-  function dialog(content,className=''){
-    const name=modal==='pause'?'aria-label="对局暂停，'+roundName()+'"':'aria-labelledby="table-dialog-title"';
-    return '<div class="m-curtain"><div class="m-dialog '+className+'" role="dialog" aria-modal="true" tabindex="-1" '+name+'>'+content+'</div></div>';
-  }
-  function resultIndicators(label,tiles){
-    return '<div class="m-indicators"><strong>'+label+'</strong><div>'+tiles.map(t=>{
-      const target=name(Rules.nextDora(t));
-      return '<span class="m-indicator-pair" role="img" aria-label="'+label+'：'+name(t)+'，对应宝牌：'+target+'">'+
-        small(t)+'<i aria-hidden="true">→</i><b>'+target+'</b></span>';
-    }).join('')+'</div></div>';
-  }
-  function paymentDetail(r){
-    const breakdown=Game.paymentBreakdown(state,r);
-    if(!breakdown)return '';
-    const winners=r.winners||[r.winner],multiple=winners.length>1;
-    const label={ron:'荣和',tsumo:'自摸',nagashi:'流局满贯'}[r.type];
-    let summary='';
-    const groups=winners.map(winner=>{
-      const received=breakdown.payments.filter(row=>row.to===winner);
-      const hand=received.reduce((sum,row)=>sum+row.hand,0);
-      const honba=received.reduce((sum,row)=>sum+row.honba,0);
-      const deposit=breakdown.recipient===winner?breakdown.deposit:0;
-      const formula='<p class="m-payment-summary"><span>'+label+' '+points(hand)+'</span>'+
-        '<span>＋ 本场 '+points(honba)+'</span><span>＋ 供托 '+points(deposit)+'</span></p>';
-      if(!multiple)summary=formula;
-      const rows=received.map(({from,hand,honba})=>{
-        const payer=state.players[from];
-        const math=honba?points(hand)+' ＋ 本场 '+points(honba)+' ＝ ':'';
-        return '<li><span>'+winds[Game.seatWind(state,from)]+'家 · '+esc(char(payer.character).name)+'</span>'+
-          '<span>'+math+'<b>'+points(hand+honba)+' 点</b></span></li>';
-      }).join('');
-      const title=multiple?'<h3>'+esc(char(state.players[winner].character).name)+'收取</h3>'+formula:'';
-      return title+'<ul>'+rows+'</ul>';
-    }).join('');
-    return '<section class="m-payment-breakdown" aria-label="得点明细">'+summary+
-      '<details class="m-payment-detail"><summary>'+(multiple?'各家互付明细':'查看各家支付')+'</summary>'+
-      groups+'</details></section>';
-  }
-  function scoredHand(r){
-    const p=state.players[r.winner], d=r.scoring;
-    const nagashi=r.type==='nagashi', yakuman=/^(?:\d+倍)?役满$/.test(d.limit);
-    let tiles;
-    if(nagashi){
-      const winners=r.winners?.length?r.winners:[r.winner];
-      tiles=winners.map(i=>{
-        const player=state.players[i];
-        return (winners.length>1?'<strong>'+esc(char(player.character).name)+'</strong>':'')+
-          '<div class="m-winhand">'+player.river.map(discard=>small(discard.tile)).join('')+'</div>';
-      }).join('');
-    }else{
-      const before=p.hand.slice();
-      if(r.type==='tsumo')before.splice(before.lastIndexOf(r.tile),1);
-      tiles='<div class="m-winhand">'+before.map(t=>small(t)).join('')+calls(r.winner,false)+
-        '<span class="m-wintile" role="img" aria-label="和牌张：'+name(r.tile)+'" title="和牌张 · '+name(r.tile)+'">'+small(r.tile)+'</span></div>';
-    }
-    const limit=d.limit?'<strong>'+esc(d.limit)+'</strong>':'';
-    const total=limit+(yakuman?'':'<span>'+d.han+' 番'+(d.fu?' · '+d.fu+' 符':'')+'</span>');
-    const gain=(r.winners?.length||1)===1?'<div class="m-result-gain"><span>结算得点</span><b>'+signed(r.delta[r.winner])+'</b></div>':'';
-    const indicators=nagashi?'':resultIndicators('宝牌指示',state.dora)+
-      (p.riichi?resultIndicators('里宝指示',state.ura.slice(0,state.dora.length)):'');
-    const yaku=d.yaku.map(([name,han])=>{
-      let value=han+'番';
-      if(yakuman)value=han===13?'役满':(han/13)+'倍役满';
-      return '<span>'+esc(name)+' <b>'+value+'</b></span>';
-    }).join('');
-    return '<div class="m-result-stats">'+gain+'<p class="m-scoretotal">'+total+'</p></div>'+paymentDetail(r)+
-      '<div class="m-result-hand" aria-label="'+(nagashi?'流局满贯牌河':'和牌手牌')+'">'+tiles+'</div><div class="m-yaku">'+yaku+'</div>'+indicators;
-  }
-  function resultHeading(kicker,title,detail,character){
-    const portrait=character?'<span class="m-result-portrait">'+imageOf(char(character))+'</span>':'';
-    return '<div class="m-result-heading">'+portrait+'<div><div class="m-kicker">'+kicker+'</div>'+
-      '<h2>'+esc(title)+'</h2><p class="m-detail">'+esc(detail)+'</p></div></div>';
-  }
-  function matchRecap(){
-    const history=state.roundHistory||[];
-    const hands=history.map(hand=>{
-      const round=Game.stageName({mode:state.mode,roundIndex:hand.roundIndex});
-      const own=hand.delta?'你 '+signed(hand.delta[0]):'';
-      const rows=hand.scores.map((score,i)=>{
-        const player=char(hand.characters?.[i]||state.players[i].character);
-        const change=hand.delta?.[i];
-        const team=state.mode==='team'?'<small class="m-recap-school">'+esc(player.school)+'</small>':'';
-        return '<tr><th scope="row">'+team+winds[(i+4-hand.dealer)%4]+'家 · '+esc(player.name)+(i===0?'（你）':'')+'</th>'+
-          '<td>'+ (change==null?'—':signed(change))+'</td><td>'+points(score)+'</td></tr>';
-      }).join('');
-      const endPot=1000*hand.sticks;
-      const startPot=hand.delta?endPot+hand.delta.reduce((sum,n)=>sum+n,0):null;
-      const pot=startPot!==null && (startPot||endPot)?'<p>桌上供托　局首 '+points(startPot)+' 点 → 局末 '+points(endPot)+' 点</p>':'';
-      return '<details class="m-recap-hand"><summary><span><strong>'+round+' · '+hand.honba+' 本场</strong>'+
-        '<b>'+esc(own)+'</b></span><span>'+esc(hand.title)+' · '+esc(hand.detail)+'</span></summary>'+
-        '<table aria-label="'+round+' '+hand.honba+' 本场点数"><thead><tr><th scope="col">雀士</th><th scope="col">本局净变动</th><th scope="col">局末持点</th></tr></thead>'+
-        '<tbody>'+rows+'</tbody></table>'+pot+(hand.delta?'':'<p>这局旧存档仅能还原局末持点。</p>')+'</details>';
-    }).join('');
-    const legacy=state.historyIncomplete?'<p>旧存档中更早的对局未记录。</p>':'';
-    return '<section class="m-recap"><h3>逐局回顾</h3><p>展开查看四家得失。本局净变动包含本局投入的立直棒。</p>'+legacy+hands+'</section>';
-  }
-  function results(){
-    const review='<button class="m-btn" data-ui="review">牌谱复盘</button>';
-    if(state.phase==='over'){
-      const rank=Game.rankOrder(state).indexOf(0)+1;
-      const me=state.players[0];
-      return dialog(resultHeading(icon('crown',16)+' 终场顺位','第'+['一','二','三','四'][rank-1]+'位',
-        (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+scores(null,true)+matchRecap()+
-        '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button>'+review+
-        '<button class="m-btn m-play" data-ui="replay">再来一场</button></div>','m-result');
-    }
-    const r=state.result; if(!r)return '';
-    const scored=r.scoring && r.winner!=null?scoredHand(r):'';
-    const character=r.winner!=null&&(r.winners?.length||1)===1?state.players[r.winner].character:null;
-    const tier=TableFX.winTier(r);
-    const unlocked=Records.unlocked(state);
-    const achievement=unlocked.length?'<p class="m-first-yaku"><b>图鉴首次达成</b>'+esc(unlocked.join(' · '))+'</p>':'';
-    const next=r.final?'查看最终顺位':state.mode==='team'?'交棒给'+char(state.teams[0][state.roundIndex+1]).name:'进入下一局';
-    return dialog(resultHeading(icon('flag',15)+' '+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+scores(r.delta,false)+
-      '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(app.storageOK===false?'返回大厅':'保存退出')+'</button>'+review+
-      '<button class="m-btn m-play" data-ui="next">'+esc(next)+'</button></div>','m-result m-tier-'+tier);
-  }
-  function inspectSeat(i){
-    const p=state.players[i],c=char(p.character);
-    const used={pending:'已发动 · 待触发',applied:'本局已生效',blocked:'已被抵消',missed:'已使用 · 未命中'};
-    const skillStatus=state.skills?(p.skillUsed?used[p.skillStatus]||'本局已发动':'本局未发动'):'本桌关闭';
-    const tabs=state.players.map((player,j)=>{
-      const seat=char(player.character);
-      return '<button class="m-insp-tab" data-inspect="'+j+'" aria-pressed="'+(i===j)+'"><span class="m-insp-portrait">'+imageOf(seat)+'</span>'+
-        '<span><small>'+winds[Game.seatWind(state,j)]+'家</small><b>'+esc(seat.name)+'</b></span></button>';
-    }).join('');
-    const grid=p.river.map((d,j)=>{
-      const origin=d.tsumogiri===true?'摸切':d.tsumogiri===false?'手切':'';
-      const flags=[d.riichi?'立直':'',d.called?'被鸣':''].filter(Boolean);
-      const description=['第'+(j+1)+'张',name(d.tile),origin||'出牌方式未记录',...flags].join('，');
-      return '<span class="m-check-tile" role="img" aria-label="'+description+'" title="'+description+'">'+
-        small(d.tile,(d.riichi?'m-standing ':'')+(d.called?'m-taken':''))+
-        '<small class="m-cut-meta"><span>'+(j+1)+'</span><b class="m-cut-origin" data-origin="'+origin+'">'+(origin||'—')+'</b></small>'+
-        (flags.length?'<small class="m-cut-flags">'+flags.join('·')+'</small>':'')+'</span>';
-    }).join('');
-    const legacy=p.river.some(d=>typeof d.tsumogiri!=='boolean');
-    const melds=p.calls.map(m=>renderMeld(i,m,true)).join('');
-    return dialog('<div class="m-modalhead"><h2>牌河与副露</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
-      '<div class="m-insp-tabs">'+tabs+'</div>'+
-      '<details class="m-seat-skill"><summary>'+icon('skill',15)+'<strong>'+esc(c.skill)+'</strong><small>'+skillStatus+'</small></summary>'+
-      '<p>'+esc(c.desc)+'</p>'+passiveInfo(c)+'</details>'+
-      (sealed(i)?'<p class="m-skill-state">臼泽塞已锁定'+esc(c.name)+'。下次发动技能或摸牌技能生效时，将被抵消。</p>':'')+
-      '<h3 class="m-insp-h">'+(school(i)?esc(school(i))+' · ':'')+esc(c.name)+'的牌河 <small>'+p.river.length+' 张</small></h3>'+
-      (grid?'<div class="m-check-grid">'+grid+'</div>':'<p class="m-empty">还没有舍牌</p>')+
-      (legacy?'<p class="m-cut-legacy">— 表示该张牌的出牌方式未记录。</p>':'')+
-      '<h3 class="m-insp-h">副露与暗杠 <small>'+p.calls.length+' 组</small></h3>'+(melds||'<p class="m-empty">暂无鸣牌或暗杠</p>'),'m-inspect');
-  }
-  const settings=[
-    ['autoWin','自动和牌','可自摸或荣和时自动确认。'],
-    ['noCalls','不鸣牌','自动跳过吃、碰、明杠。仍可荣和。'],
-    ['autoSort','自动理牌','关闭后，出牌时可点「理牌」交换手牌位置。']
-  ];
-  function tuningPanel(){
-    const rows=settings.map(([key,title,help])=>
-      '<button type="button" class="m-toggle" role="switch" aria-checked="'+options[key]+'" data-option="'+key+'">'+
-        '<span><b>'+title+'</b><small>'+help+'</small></span><i aria-hidden="true"></i></button>'
-    ).join('');
-    return dialog('<div class="m-modalhead"><h2>操作设置</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
-      rows+'<div class="m-shortcuts"><h3>键盘操作</h3><p>← → 选牌，Enter 确认，Esc 取消。</p>'+
-      '<p>R 立直　S 技能　W 和牌　P 跳过鸣牌</p></div>','m-tuning');
-  }
-  function panel(){
-    if(modal==='tuning')return tuningPanel();
-    if(modal==='skill-info')return skillInfo();
-    if(modal.startsWith('river'))return inspectSeat(Number(modal.slice(5)));
-    if(modal==='log') return dialog('<div class="m-modalhead"><h2>对局记录</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
-      '<div class="m-kicker">'+roundName()+' · '+state.honba+' 本场</div><ol class="m-history">'+state.log.slice().reverse().map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol>','m-log');
-    if(modal==='pause')return dialog('<div class="m-kicker">'+icon('pause',14)+' 对局暂停</div><h2>'+roundName()+'</h2><div class="m-pause-round">'+state.honba+' 本场<span>·</span>余牌 '+state.wall.length+' 枚</div>'+
-      '<p class="m-detail">'+(app.storageOK===false?'进度仅在本次会话内保留。':'牌局进度已自动保存。')+'</p><div class="m-menubtns">'+
-      '<button class="m-btn m-play" data-ui="close">'+icon('play',15)+' 继续对局</button>'+
-      '<button class="m-btn" data-ui="tuning">'+icon('tuning',15)+' 操作设置</button>'+
-      '<button class="m-btn" data-ui="feedback">'+icon('feedback',15)+' 牌桌反馈</button>'+
-      '<button class="m-btn" data-ui="rules">'+icon('help',15)+' 对局规则</button>'+
-      '<button class="m-btn m-quiet" data-ui="lobby">'+icon('back',15)+(app.storageOK===false?' 返回大厅':' 保存并返回大厅')+'</button></div>','m-pause');
-    if(state.phase==='result'||state.phase==='over')return results();
-    return '';
-  }
-  function focusSelector(button){
-    if(!button || !root().contains(button) || !button.matches('button'))return '';
-    for(const key of ['hand','ui','inspect']){
-      if(button.hasAttribute('data-'+key)){
-        return 'button.'+button.classList[0]+'[data-'+key+'="'+button.dataset[key]+'"]';
-      }
-    }
-    return '';
-  }
-  function tableHeader(){
-    const mode=state.mode==='team'?'团体战':state.mode==='east'?'东风战':'一局战';
-    const enabled=settings.filter(([key])=>options[key]&&key!=='autoSort').map(([,title])=>title).join('、');
-    const compact=(options.autoWin?'<span>自和</span>':'')+(options.noCalls?'<span>不鸣</span>':'');
-    const myDecision=actions.length>0 && !autoPass() && !['result','over'].includes(state.phase);
-    let status;
-    if(state.phase==='result'||state.phase==='over')status='本局结束';
-    else if(state.phase==='react')status=autoPass()?'自动跳过':myDecision?'等你应答':'等待应答';
-    else if(state.turn===0)status=state.phase==='draw'?'你摸牌':state.players[0].riichi&&actions.every(a=>a.type==='discard')?'自动摸切':'你的回合';
-    else status=['','下家','对家','上家'][state.turn]+(state.phase==='draw'?'摸牌':'行动中');
-    return '<header class="m-header"><div class="m-heading"><span class="m-logo" aria-hidden="true">'+face(33)+'</span>'+
-      '<div><strong>雀一下</strong><small>'+mode+' <i></i><span'+(myDecision?' class="m-turn-now"':'')+'>'+status+'</span></small></div></div>'+
-      '<div class="m-tools">'+(enabled?'<span class="m-auto-label" aria-hidden="true"><span>'+enabled+'</span><span>'+compact+'</span></span>':'')+'<button class="m-speed" data-ui="speed" title="切换电脑速度" aria-label="电脑速度 '+speed+' 倍，点击切换">'+icon('fast',16)+'<span>'+speed+'×</span></button>'+
-      '<button class="m-iconbtn m-quick'+(enabled?' m-quick-on':'')+'" data-ui="tuning" aria-label="操作设置'+(enabled?'，已开启'+enabled:'')+'" title="操作设置">'+icon('tuning')+'</button>'+
-      '<button class="m-iconbtn" data-ui="log" aria-label="对局记录" title="对局记录">'+icon('log')+'</button>'+
-      '<button class="m-iconbtn" data-ui="pause" aria-label="暂停菜单" title="暂停菜单">'+icon('pause')+'</button></div></header>';
-  }
-  function tableRail(){
-    const kan=state.phase==='react' && state.pending?.kan?state.pending:null;
-    const play=kan || state.lastDiscard;
-    const seat=play?play.seat:state.dealer;
-    const player=state.players[seat], actor=char(player.character);
-    const discard=play&&!kan?player.river.at(-1):null;
-    const title=(kan?'杠牌宣言':play?'最近舍牌':'本局庄家')+(school(seat)?' · '+school(seat):'');
-    const marks=[winds[Game.seatWind(state,seat)]+'家'];
-    if(kan)marks.push(labels[kan.kan]||'杠');
-    else if(discard){
-      if(typeof discard.tsumogiri==='boolean')marks.push(discard.tsumogiri?'摸切':'手切');
-      if(discard.riichi)marks.push('立直宣言');
-      if(discard.called)marks.push('已被鸣走');
-    }else marks.push(points(player.score)+' 点');
-    const subject=play?name(play.tile):actor.name;
-    const caption=play?actor.name+' · '+marks.join(' · '):marks.join(' · ');
-    const my=state.players[0], c=char(my.character);
-    const status=skillText();
-    const entries=state.log.slice(-5).reverse().map(line=>'<li>'+esc(line)+'</li>').join('');
-    return '<aside class="m-live" aria-label="牌桌动态">'+
-      '<button class="m-spot'+(play?'':' m-opening')+'" style="--spot-color:'+actor.color+'" type="button" data-inspect="'+seat+'" title="查看'+esc(actor.name)+'的牌河" aria-label="'+esc(title+'，'+subject+'，'+caption+'，查看牌河')+'">'+characterPortrait(actor,'m-spot-portrait')+
-      '<span class="m-spot-caption"><span class="m-spot-label">'+esc(title)+'</span>'+
-      '<span class="m-spot-main">'+(play?small(play.tile):'')+'<span><strong>'+esc(subject)+'</strong><span>'+esc(caption)+'</span></span></span></span></button>'+
-      '<section class="m-feed"><div class="m-feed-head"><h2>本局记录</h2><button class="m-feed-open" data-ui="log" aria-label="查看完整对局记录">查看全部 <span aria-hidden="true">›</span></button></div>'+
-      '<ol>'+entries+'</ol></section>'+
-      '<section class="m-ability-note" style="--spot-color:'+c.color+'"><div class="m-ability-head"><span>'+icon('skill',15)+' 我的技能</span><small>'+esc(status)+'</small></div>'+
-      '<h2>'+esc(c.skill)+'</h2><p>'+esc(c.desc)+'</p>'+passiveInfo(c)+'</section></aside>';
-  }
-  function announceDecision(){
-    const region=document.getElementById('table-announce');
-    let notice='';
-    if(!modal && state.phase==='react' && actions.length && !autoPass()){
-      const q=state.pending;
-      notice=char(state.players[q.seat].character).name+(q.kan?'宣告杠牌':'打出')+name(q.tile)+'。可以'+actions.map(actionLabel).join('、')+'。';
-    }else if(!modal && actions.some(a=>a.type==='keepTop')){
-      notice='山顶是'+name(state.wall.at(-1))+'。请决定保留或送到山底。';
-    }else if(!modal && state.phase==='discard' && state.turn===0 && !state.players[0].riichi){
-      const p=state.players[0];
-      notice='你的回合。'+(p.drawn==null?'请选择舍牌。':'摸入'+name(p.drawn)+'。')+
-        (actions.some(a=>a.type==='tsumo')?'可以自摸。':'')+
-        (state.skillMode==='super'&&p.passiveIntel?'被动，'+p.passiveIntel:'');
-    }
-    if(region.textContent!==notice)region.textContent=notice;
-  }
-  function restoreFocus(target){
-    if(target && !document.hidden && !document.querySelector('#overlay:not([hidden])'))target.focus({preventScroll:true});
-  }
-  // Selecting and previewing a tile never changes the engine state. Reuse the
-  // board, portraits and live discard animations, and patch just the rack and matches.
-  function updateChoice(){
-    const focused=focusSelector(document.activeElement);
-    root().querySelector('.m-shell').classList.toggle('m-declaring',declaring);
-    root().querySelector('.m-rack').outerHTML=handPanel();
-    const tile=state.players[0].hand[selected];
-    for(const river of root().querySelectorAll('.m-river')){
-      const seat=Number(river.dataset.inspect),entries=state.players[seat].river;
-      let matches=0;
-      for(const slot of river.querySelectorAll('[data-river-index].m-discard')){
-        const same=entries[Number(slot.dataset.riverIndex)].tile===tile;
-        slot.classList.toggle('m-hand-match',same);
-        if(same)matches++;
-      }
-      river.setAttribute('aria-label',riverLabel(seat,tile,matches));
-    }
-    if(focused)restoreFocus(root().querySelector(focused+':enabled'));
-    TableFX.refresh('',state.phase);
-  }
-  function decisionOptions(){
-    const available=Game.actions(state);
-    if(options.noCalls && state.phase==='react')return available.filter(a=>a.type==='ron'||a.type==='pass');
-    return available;
-  }
-  function render(before){
-    if(!active||!state)return;
-    const previousDialog=root().querySelector('.m-dialog');
-    const previouslyFocused=focusSelector(document.activeElement);
-    stopClock(); actions=decisionOptions();
-    root().classList.toggle('m-threat',!state.result&&state.players.slice(1).some(p=>p.riichi));
-    root().classList.toggle('m-final-draws',!state.result&&state.wall.length<=12);
-    root().innerHTML='<div class="m-shell'+(declaring?' m-declaring':'')+'">'+tableHeader()+stage()+handPanel()+tableRail()+panel()+'</div>';
-    const currentDialog=root().querySelector('.m-dialog');
-    let target=null;
-    if(currentDialog){
-      currentDialog.querySelector('h2').id='table-dialog-title';
-      if(previousDialog && previouslyFocused)target=currentDialog.querySelector(previouslyFocused);
-      target ||= currentDialog;
-    }else if(previousDialog){
-      target=dialogOpener && root().querySelector(dialogOpener);
-      target ||= root().querySelector('button[data-hand]:enabled') || root().querySelector('.m-tools button');
-      dialogOpener='';
-    }else if(previouslyFocused){
-      target=root().querySelector(previouslyFocused+':enabled');
-    }
-    restoreFocus(target);
-    announceDecision();
-    TableFX.refresh(modal,state.phase);
-    if(before)TableFX.present(before,state,speed,schedule);
-    else schedule();
-  }
-  function autoPass(){
-    return options.noCalls && state.phase==='react' && actions.length===1 && actions[0].type==='pass';
-  }
-  function schedule(){
-    if(modal||document.hidden||!active||SkillScene.active||['result','over'].includes(state.phase))return;
-    const autoRiichi=state.players[0].riichi && state.phase==='discard' && state.turn===0 &&
-      actions.length && actions.every(a=>a.type==='discard');
-    const win=actions.find(a=>a.type==='ron'||a.type==='tsumo');
-    const automatic=autoRiichi||autoPass()?actions[0]:options.autoWin&&win;
-    if(actions.length && !automatic)return;
-    const wait=state.phase==='draw'?225:state.phase==='react'?340:550;
-    timer=setTimeout(()=>{
-      if(!active||modal||document.hidden)return;
-      if(automatic){act(automatic,true);return}
-      const before=TableFX.snapshot(state);
-      const ok=Game.step(state);
-      if(ok===false)return;
-      resetChoice();save();render(before);
-    },Math.round(wait/speed));
-  }
-  function resetChoice(){selected=-1; declaring=false;arranging=false;}
-  function act(action,automatic=false){
-    if(!action)return;
-    const discarding=action.type==='discard'||action.type==='riichi';
-    const source=discarding&&Number.isInteger(action.handIndex)&&root().querySelector('[data-hand="'+action.handIndex+'"]');
-    const before=TableFX.snapshot(state,source);
-    if(!options.autoSort && discarding){
-      const p=state.players[0];
-      state.manualOrder=handSlots(p).filter(j=>j!==action.handIndex).map(j=>p.hand[j]);
-    }
-    if(Game.act(state,action)===false){render();return;}
-    if(!automatic&&!discarding&&!state.result&&action.type!=='skill')sound('tap');
-    resetChoice(); save(); render(before);
-  }
-  function discardSelected(){
-    const tile=state.players[0].hand[selected];
-    const op=actions.find(a=>a.type===(declaring?'riichi':'discard')&&a.tile===tile);
-    if(op)act({...op,handIndex:selected});
-  }
-  function revealDecision(){
-    if(!window.matchMedia('(max-width:520px), (max-width:940px) and (max-height:500px) and (orientation:landscape)').matches)return;
-    const confirm=root().querySelector('[data-ui="discard"]:enabled');
-    if(!confirm)return;
-    const viewport=window.visualViewport;
-    const height=viewport?viewport.height:window.innerHeight;
-    const bottom=(viewport?.offsetTop||0)+height;
-    const preview=confirm.closest('.m-decision-preview')?.getBoundingClientRect();
-    const bounds=preview && preview.height+12<=height?preview:confirm.getBoundingClientRect();
-    const overflow=bounds.bottom-bottom;
-    if(overflow>0)window.scrollBy(0,Math.ceil(overflow)+6);
-  }
-  function onClick(e){
-    const b=e.target.closest('button');if(!active||!b||!root().contains(b)||b.disabled)return;
-    if((state.result||modal)&&!b.closest('.m-dialog'))return;
-    if(b.dataset.option){
-      changeOption(b.dataset.option);
-      b.setAttribute('aria-checked',String(options[b.dataset.option]));
-      sound('tap');return;
-    }
-    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info','tuning'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
-    if(b.hasAttribute('data-inspect')){modal='river'+b.dataset.inspect;sound('tap');render();return;}
-    if(b.hasAttribute('data-hand')){
-      const j=Number(b.dataset.hand);
-      if(arranging)swapSlot(j);
-      else if(selected===j){discardSelected();return}
-      else selected=j;
-      app.feedback('selection');sound('tap');updateChoice();revealDecision();return;
-    }
-    if(b.hasAttribute('data-act')){act(actions[Number(b.dataset.act)]);return;}
-    switch(b.dataset.ui){
-      case 'discard':discardSelected();return;
-      case 'waits':waitsOpen=!waitsOpen;sound('tap');updateChoice();return;
-      case 'riichi':declaring=!declaring;selected=-1;sound('tap');updateChoice();return;
-      case 'arrange':arranging=!arranging;selected=-1;sound('tap');updateChoice();return;
-      case 'sort':delete state.manualOrder;selected=-1;save();sound('tap');updateChoice();return;
-      case 'tuning':modal='tuning';break;
-      case 'pause':modal='pause';save();break;
-      case 'skill-info':modal='skill-info';break;
-      case 'log':modal='log';break;
-      case 'close':modal='';break;
-      case 'speed':speed=speed===1?2:1;break;
-      case 'rules':app.showRules();return;
-      case 'feedback':app.showFeedback(b);return;
-      case 'lobby':leave();return;
-      case 'next':waitsOpen=false;TableFX.reset();Game.next(state);resetChoice();save();
-        if(state.skills&&state.mode==='team'&&state.phase!=='over')SkillAudio.prepare(state.players.map(p=>p.character));break;
-      case 'review':Records.open('review',b,state);return;
-      case 'replay':{
-        const settings=Game.optionsFor(state);
-        delete settings.seed;
-        start(settings);
-        return;
-      }
-      default:return;
-    }
-    sound('tap');render();
-  }
-  document.addEventListener('click',onClick);
-  function shortcut(e){
-    if(e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
-    const key=e.key.toLowerCase();
-    if(key==='escape'){
-      if(arranging||declaring||selected!==-1){resetChoice();updateChoice();}
-      else root().querySelector('[data-ui="pause"]').click();
-      return;
-    }
-    if(key==='arrowleft'||key==='arrowright'){
-      const tiles=[...root().querySelectorAll('.m-handtile:enabled')];
-      if(!tiles.length)return;
-      e.preventDefault();
-      const i=tiles.indexOf(document.activeElement);
-      const step=key==='arrowleft'?-1:1;
-      const next=i<0?(step<0?tiles.length-1:0):(i+step+tiles.length)%tiles.length;
-      const target=tiles[next];
-      restoreFocus(target);
-      if(!arranging){
-        selected=Number(target.dataset.hand);
-        updateChoice();
-        revealDecision();
-      }
-      return;
-    }
-    if(e.repeat){
-      if(key==='enter'||key===' ')e.preventDefault();
-      return;
-    }
-    if(key==='enter' && document.activeElement?.matches('#game .m-handtile:enabled')){
-      e.preventDefault();
-      document.activeElement.click();
-      return;
-    }
-    if(arranging)return;
-    const keys={r:'[data-ui="riichi"]',s:'.m-skill'};
-    let selector=keys[key];
-    if(key==='p'||key==='w'){
-      const win=actions.findIndex(a=>a.type==='ron'||a.type==='tsumo');
-      if(key==='p'&&win>=0)return;
-      const index=key==='w'?win:actions.findIndex(a=>a.type==='pass');
-      if(index<0)return;
-      selector='[data-act="'+index+'"]';
-    }
-    if(!selector)return;
-    const button=root().querySelector(selector+':enabled');
-    if(button){e.preventDefault();button.click();}
-  }
-  document.addEventListener('keydown',e=>{
-    if(!active||e.defaultPrevented||SkillScene.active||document.querySelector('#overlay:not([hidden])'))return;
-    if(!modal&&!state.result){shortcut(e);return}
-    if(e.key==='Escape' && modal){e.preventDefault();modal='';render();}
-    else if((e.key==='Tab'||e.code==='Tab') && (modal||state.phase==='result'||state.phase==='over')){
-      const items=[...root().querySelectorAll('.m-dialog button:enabled, .m-dialog summary')].filter(el=>el.getClientRects().length);
-      if(!items.length)return;
-      const focused=document.activeElement;
-      if(!items.includes(focused)||(!e.shiftKey&&focused===items[items.length-1])||(e.shiftKey&&focused===items[0])){
-        e.preventDefault();items[e.shiftKey?items.length-1:0].focus();
-      }
-    }
-  });
-  document.addEventListener('visibilitychange',()=>{if(!active)return;if(document.hidden){stopClock();TableFX.reset();save();}else render();});
-  window.addEventListener('pagehide',()=>{TableFX.reset();if(active && state?.phase!=='over')save();});
-  return {start,resume,pauseToLobby:leave};
-})();
-
 const CHARS=ROSTER.map(c=>({...c}));
 const embeddedArt=window.gameArt;
 function portraitURL(encoded){
@@ -4190,7 +1614,9 @@ const app=(()=>{
   randomStart:storedPrefs.randomStart!==false,sfx:storedPrefs.sfx===true,
   haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false,
   portraits:storedPrefs.portraits ?? (storedPrefs.motion!==false),
-  cutins:storedPrefs.cutins!==false,voice:storedPrefs.voice!==false,
+  cutins:storedPrefs.cutins!==false,winShow:storedPrefs.winShow!==false,voice:storedPrefs.voice!==false,
+  music:storedPrefs.music!==false,ambience:storedPrefs.ambience!==false,
+  musicVolume:Number.isInteger(storedPrefs.musicVolume)?Math.max(0,Math.min(100,storedPrefs.musicVolume)):35,
   voiceLanguage:storedPrefs.voiceLanguage==='ja'?'ja':'zh'
  };
  const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -4264,12 +1690,16 @@ const app=(()=>{
  function paintSound(){
   const b=$('toggleSound');
   b.innerHTML=icon(cfg.sfx?'sound':'mute');
-  b.setAttribute('aria-pressed',String(cfg.sfx));b.setAttribute('aria-label',cfg.sfx?'关闭音效':'开启音效');b.title=b.getAttribute('aria-label');
+  b.setAttribute('aria-pressed',String(cfg.sfx));b.setAttribute('aria-label',cfg.sfx?'关闭游戏声音':'开启游戏声音');b.title=b.getAttribute('aria-label');
  }
- function toggleSound(){
+ function toggleSound(warm=true){
   cfg.sfx=!cfg.sfx;remember();paintSound();
+  RoomMusic.sync();
   if(!cfg.sfx)SkillAudio.stop();
-  else sound();
+  else {
+   sound();
+   if(warm&&cfg.skills)SkillAudio.prepare([activeLineup()[0]]);
+  }
  }
  const activeLineup=()=>cfg.mode==='team'?cfg.teams.map(team=>team[0]):cfg.lineup;
  const skillLabel=s=>({standard:'标准规则',classic:'经典技能',super:'超能力'})[skillModeFor(s)];
@@ -4331,8 +1761,8 @@ const app=(()=>{
   const note=$('saveSummary');
   if(saved){
    note.hidden=false;
-   const p=saved.players[0],name=saved.mode==='team'?Game.school(saved,0):lookup(p.character).name;
-   const stage=Game.stageName(saved)+(saved.honba?' '+saved.honba+' 本场':'');
+   const p=saved.players[0],name=saved.mode==='team'?RoundInfo.school(saved,0):lookup(p.character).name;
+   const stage=RoundInfo.stageName(saved)+(saved.honba?' '+saved.honba+' 本场':'');
    note.textContent=[stage,name,p.score.toLocaleString('zh-CN')+' 点',saved.phase==='result'?'结算中':''].filter(Boolean).join(' · ');
   }
   paintSeed();paintSound();paintCards();
@@ -4361,7 +1791,7 @@ const app=(()=>{
   if($('overlay').hidden)focusReturn=opener||document.activeElement;
   const sheet=document.querySelector('.app-sheet');
   sheetType=type;
-  for(const kind of ['draft','team','records','settings','install','rules'])sheet.classList.toggle('is-'+kind,type===kind);
+  for(const kind of ['draft','team','records','settings','install','rules','feedback'])sheet.classList.toggle('is-'+kind,type===kind);
   $('sheet-title').textContent=title;$('sheet-body').innerHTML=body;
   $('lobby').inert=true;
   if(!$('game').hidden&&!$('game').classList.contains('hidden'))$('game').inert=true;
@@ -4576,9 +2006,16 @@ const app=(()=>{
   return {characters:activeLineup().slice(),mode,randomStart,skillMode,skills,difficulty,seed,
    teams:mode==='team'?cfg.teams.map(team=>team.slice()):undefined};
  }
+ function enterTable(run){
+  if(typeof TablePack==='undefined')run();
+  else TablePack.open(run);
+ }
  function start(options){
-  if(!$('overlay').hidden)closeSheet();
-  Rooms.newMatch();sound('skill');Table.start(options);
+  if(options.skills&&options.characters)SkillAudio.prepare(options.characters);
+  enterTable(()=>{
+   if(!$('overlay').hidden)closeSheet();
+   Rooms.newMatch();sound('skill');Table.start(options);
+  });
  }
  function requestStart(options=gameOptions(),challenge=false){
   if(!saved&&!challenge){start(options);return}
@@ -4591,7 +2028,7 @@ const app=(()=>{
   $('keepGame').onclick=()=>challenge?closeSheet():openDraft(editSeat);
   $('newGame').onclick=()=>start(options);
  }
- const settingLabels={randomStart:'随机起家',sfx:'游戏声音',voice:'技能语音',cutins:'全屏技能演出',motion:'牌桌动效',portraits:'动态立绘',haptics:'操作震动'};
+ const settingLabels={randomStart:'随机起家',sfx:'游戏声音',voice:'技能语音',music:'场景音乐',ambience:'环境音',cutins:'全屏技能演出',winShow:'立直与和牌演出',motion:'牌桌动效',portraits:'动态立绘',haptics:'操作震动'};
  function settingRow(key){
   const label=settingLabels[key];
   return '<div class="option-row"><div><strong>'+label+'</strong><small id="pref-note-'+key+'"></small></div><button type="button" class="switch" role="switch" aria-label="'+label+'" aria-describedby="pref-note-'+key+'" data-switch="'+key+'"><span></span></button></div>';
@@ -4627,35 +2064,84 @@ const app=(()=>{
  function syncVoice(){
   if(!cfg.sfx||!cfg.voice)SkillAudio.stop();
   else if(sheetType==='feedback')SkillAudio.prepare(voiceSeats());
+  else if(!$('prefs-audio').hidden)SkillAudio.prepare([voiceSeats()[0]]);
   sampleStatus();
-  if($('voiceSummary'))$('voiceSummary').textContent=voiceLabels[cfg.voiceLanguage]+'配音';
  }
+ function refreshMixer(){
+  const slider=$('musicVolume');
+  if(!slider)return;
+  const active=cfg.sfx&&(cfg.music||cfg.ambience);
+  slider.disabled=!active;
+  slider.value=cfg.musicVolume;
+  slider.style.setProperty('--volume',cfg.musicVolume+'%');
+  $('musicLevel').textContent=cfg.musicVolume+'%';
+  $('musicPanel').classList.toggle('quiet',!active||!cfg.musicVolume);
+  $('musicTitle').textContent=!cfg.sfx?'游戏声音已关闭':cfg.music?'♪ '+RoomMusic.title():cfg.ambience?'仅环境音':'音乐与环境音已关闭';
+ }
+ $('sheet-body').addEventListener('input',event=>{
+  if(event.target.id!=='musicVolume')return;
+  cfg.musicVolume=event.target.valueAsNumber;
+  refreshMixer();RoomMusic.sync();remember();
+ });
  function refreshSwitches(){
   const descriptions={
    randomStart:cfg.randomStart?'首局随机决定庄家。':'首局由你坐庄。',
-   sfx:'控制牌桌声音、技能音效与语音。',
+   sfx:'控制牌桌音效、配音、音乐和环境音。',
+   music:'随场景换曲，立直时节奏加快。',
+   ambience:'保留雨声、风声等场景细节。',
+   winShow:motionEnabled()?'立直时特写，和牌后可点击跳过。':'开启牌桌动效后可使用。',
    voice:cfg.sfx?'关闭后保留字幕和技能音效。':'开启游戏声音后可播放配音。',
    cutins:motionEnabled()?'点击画面可跳过。关闭后改为牌桌横幅。':'开启牌桌动效后可播放全屏演出。',
-   portraits:reducedMotion?.matches?'系统已启用减弱动态效果，立绘保持静止。':'大厅、角色大图和牌桌上的呼吸与眨眼。关闭可节省电量。',
+   portraits:reducedMotion?.matches?'系统已启用减弱动态效果，立绘保持静止。':'呼吸、眨眼和对局反应。关闭可节省电量。',
    motion:reducedMotion?.matches?'系统已启用减弱动态效果，直接显示出牌结果和静态提示。':'显示四家出牌的手部动作、鸣牌动效和技能演出。关闭后直接显示结果。',
    haptics:canVibrate()?'选牌轻振，出牌、鸣牌与和牌各有节奏。':'当前浏览器未提供震动，牌桌保留视觉提示。'
   };
   for(const button of $('sheet-body').querySelectorAll('[data-switch]')){
    const key=button.dataset.switch;
    button.disabled=(key==='haptics'&&!canVibrate())||(['motion','portraits'].includes(key)&&!!reducedMotion?.matches)||
-    (key==='cutins'&&!motionEnabled())||(key==='voice'&&!cfg.sfx);
+    (['cutins','winShow'].includes(key)&&!motionEnabled())||(['voice','music','ambience'].includes(key)&&!cfg.sfx);
    button.setAttribute('aria-checked',String(!button.disabled&&cfg[key]));
    $('pref-note-'+key).textContent=descriptions[key];
   }
+  refreshMixer();
  }
- const feedbackRows=()=>Rooms.row()+settingRow('sfx')+settingRow('voice')+
+ const soundRows=()=>settingRow('sfx')+settingRow('voice')+
   '<div class="option-row voice-setting"><div><strong>配音语言</strong><small id="voiceHint" aria-live="polite"></small></div>'+
   '<div class="voice-controls">'+voiceButtons()+
   '<button type="button" id="voiceSample" aria-describedby="voiceHint">试听</button></div></div>'+
-  ['motion','cutins','portraits','haptics'].map(settingRow).join('');
+  '<section id="musicPanel" aria-label="场景声音">'+
+  '<header><i aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></i><span id="musicTitle"></span></header>'+
+  settingRow('music')+settingRow('ambience')+
+  '<div class="mix-level"><label for="musicVolume">音乐与环境音量</label><input type="range" id="musicVolume" min="0" max="100" step="1"><output id="musicLevel" for="musicVolume"></output></div></section>';
+ function panels(rules){
+  const parts=[
+   ['audio','声音','sound',soundRows()],
+   ['effects','演出与反馈','bolt',['motion','cutins','winShow','portraits','haptics'].map(settingRow).join('')]
+  ];
+  if(rules)parts.unshift(['rules','对局','sliders',rules]);
+  return '<div class="pref-tabs" role="tablist" aria-label="设置分组">'+
+    parts.map(([key,title,symbol],i)=>'<button type="button" role="tab" id="pref-tab-'+key+'" aria-selected="'+(!i)+
+     '" tabindex="'+(i?-1:0)+'" data-pref-tab="'+key+'" aria-controls="prefs-'+key+'">'+icon(symbol)+title+'</button>').join('')+
+    '</div><div id="pref-scroll"><div id="pref-room"'+(rules?' hidden':'')+'>'+Rooms.row()+'</div>'+
+    parts.map(([key,,,content],i)=>'<div role="tabpanel" id="prefs-'+key+'" aria-labelledby="pref-tab-'+key+'"'+
+      (i?' hidden':'')+'>'+content+'</div>').join('')+'</div>';
+ }
+ function showTab(button){
+  if(button.getAttribute('aria-selected')==='true')return;
+  const tab=button.dataset.prefTab;
+  for(const item of $('sheet-body').querySelectorAll('[data-pref-tab]')){
+   item.setAttribute('aria-selected',String(item===button));
+   item.tabIndex=item===button?0:-1;
+   $(item.getAttribute('aria-controls')).hidden=item!==button;
+  }
+  $('pref-room').hidden=tab==='rules';
+  $('pref-scroll').scrollTop=0;
+  if(tab==='audio')syncVoice();else SkillAudio.stop();
+  sound();
+ }
  function showFeedback(opener){
-  showSheet('牌桌反馈',feedbackRows()+'<button class="btn-gold sheet-cta" id="backToPause">返回暂停菜单</button>','feedback',opener);
-  refreshSwitches();sampleStatus();Rooms.refreshLabels();
+  showSheet('牌桌反馈',panels()+'<div class="lineup-actions"><span>设置自动保存</span><button class="btn-gold" id="backToPause">返回暂停菜单</button></div>','feedback',opener);
+  refreshSwitches();syncVoice();Rooms.refreshLabels();
   $('backToPause').onclick=closeSheet;
  }
  const choiceGroups=[
@@ -4687,17 +2173,14 @@ const app=(()=>{
   refreshSwitches();
  }
  function showSettings(opener){
-  showSheet('对局设置',
+  const rules=
    choicesRow(choiceGroups[0])+'<div id="dealerOption">'+settingRow('randomStart')+'</div>'+
    choiceGroups.slice(1).map(choicesRow).join('')+
    '<div class="seed-row"><label for="seed">牌山种子</label><input id="seed" type="text" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="seed-tip" placeholder="留空随机"><button type="button" id="clearSeed">清空</button></div>'+
-   '<p class="sheet-note" id="seed-tip">同规则、同种子可重现起始牌山。后续摸牌受出牌和鸣牌等选择影响。</p>'+
-   '<details class="feedback-settings"><summary>技能演出、语音与牌桌反馈<span id="voiceSummary"></span></summary>'+feedbackRows()+'</details>'+
+   '<p class="sheet-note" id="seed-tip">同规则、同种子可重现起始牌山。后续摸牌受出牌和鸣牌等选择影响。</p>';
+  showSheet('对局设置',panels(rules)+
    '<div class="lineup-actions"><span>'+(saved?'规则下局生效，声音立即生效。':'设置自动保存')+'</span><button class="btn-gold" id="applySetup"></button></div>','settings',opener);
   syncVoice();Rooms.refreshLabels();
-  $('sheet-body').querySelector('.feedback-settings').addEventListener('toggle',e=>{
-   if(!e.target.open)SkillAudio.stop();
-  });
   const seedInput=$('seed');
   seedInput.value=cfg.seed;
   seedInput.oninput=()=>{
@@ -4816,6 +2299,7 @@ const app=(()=>{
    }
   }
   if(sheetType!=='settings'&&sheetType!=='feedback')return;
+  if(b.dataset.prefTab){showTab(b);return;}
   if(b.dataset.voiceLang){
    if(b.dataset.voiceLang!==cfg.voiceLanguage){
     selectVoice(b.dataset.voiceLang,$('sheet-body'));syncVoice();
@@ -4830,13 +2314,21 @@ const app=(()=>{
    if(key==='haptics'){if(cfg.haptics)feedback('selection');else stopVibration()}
    if(key==='motion'||key==='portraits')syncMotion();else refreshSwitches();
    if(key==='sfx')paintSound();
+   if(['sfx','music','ambience'].includes(key))RoomMusic.sync();
    if(key==='sfx'||key==='voice')syncVoice();
    sound();
   }
  });
  document.addEventListener('keydown',e=>{
-  if($('overlay').hidden)return;
+  if($('overlay').hidden||$('waitTable')?.open)return;
   if(e.isComposing||e.keyCode===229)return;
+  if(e.target.matches?.('[data-pref-tab]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+   e.preventDefault();
+   const tabs=Array.from($('sheet-body').querySelectorAll('[data-pref-tab]'));
+   const i=tabs.indexOf(e.target),n=tabs.length;
+   const next=tabs[({Home:0,End:n-1,ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n})[e.key]];
+   showTab(next);next.focus({preventScroll:true});return;
+  }
   if(sheetType==='rules'&&e.target.matches?.('[data-rule]')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
    e.preventDefault();
    const index=({Home:0,End:2,ArrowLeft:(guidePage+2)%3,ArrowRight:(guidePage+1)%3})[e.key];
@@ -4860,15 +2352,15 @@ const app=(()=>{
  });
  $('cards').onclick=e=>{const b=e.target.closest('[data-edit-seat]');if(b){sound();openDraft(Number(b.dataset.editSeat),b)}};
  $('rosterPlay').onclick=e=>{sound();openDraft(0,e.currentTarget)};
- $('play').onclick=()=>{if(saved){sound();Table.resume(saved)}else requestStart()};
+ $('play').onclick=()=>{if(saved){sound();enterTable(()=>Table.resume(saved))}else requestStart()};
  $('setup').onclick=e=>{sound();showSettings(e.currentTarget)};$('openGuide').onclick=e=>{sound();showRules(0,e.currentTarget)};
  for(const button of document.querySelectorAll('[data-records]')){
   button.onclick=()=>{sound();Records.open(button.dataset.records,button)};
  }
- $('toggleSound').onclick=toggleSound;
+ $('toggleSound').onclick=()=>toggleSound();
  Rooms.start(cfg,remember);
  summary();
- return {goLobby,saveGame,clearSave,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
+ return {goLobby,saveGame,clearSave,refreshMixer,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
   startSeeded:options=>requestStart(options,true),validSave:valid,
   get savedGame(){return saved},get preferences(){return cfg},
   get motionEnabled(){return motionEnabled()},get storageOK(){return storageOK}};
@@ -4919,7 +2411,40 @@ const app=(()=>{
       button.setAttribute('aria-label',app.preferences.sfx?'关闭游戏声音':'开启游戏声音');
     }
     setSound();
+    const preview = one('[data-preview]');
+    const playLabel = preview.innerHTML;
+    let generation = 0;
+    function cancelPreview() {
+      generation++;
+      preview.removeAttribute('aria-busy');
+      preview.innerHTML = playLabel;
+    }
+    async function playPreview() {
+      if (preview.hasAttribute('aria-busy')) { cancelPreview(); return; }
+      const ticket = ++generation, actor = roles[index];
+      preview.setAttribute('aria-busy','true');
+      const hint = setTimeout(() => {
+        if (ticket === generation) preview.textContent = '准备中 · 取消';
+      }, 160);
+      try {
+        await Promise.all([typeof TablePack === 'undefined' ? null : TablePack.load(), SkillAudio.ready(actor.id)]);
+      } catch {
+        if (ticket === generation) {
+          cancelPreview();
+          preview.textContent = '加载失败 · 重试';
+        }
+        return;
+      } finally {
+        clearTimeout(hint);
+      }
+      if (ticket !== generation) return;
+      cancelPreview();
+      if (dialog.open && !document.hidden) SkillScene.play(actor, {preview:true});
+    }
+    function visibility() { if (document.hidden) cancelPreview(); }
+    document.addEventListener('visibilitychange', visibility);
     function show(change) {
+      cancelPreview();
       index = (index + change + roles.length) % roles.length;
       const c = roles[index];
       dialog.style.setProperty('--gallery-accent', c.color);
@@ -4949,12 +2474,14 @@ const app=(()=>{
       if (event.target===dialog || button===one('.gallery-close')) dialog.close();
       else if (button?.dataset.page) show(Number(button.dataset.page));
       else if (button?.dataset.voiceLang) {
+        cancelPreview();
         app.selectVoice(button.dataset.voiceLang,dialog);
         SkillAudio.prepare([roles[index].id]);
       }
-      else if (button?.hasAttribute('data-preview')) SkillScene.play(roles[index],{preview:true});
+      else if (button?.hasAttribute('data-preview')) playPreview();
       else if (button?.hasAttribute('data-sound')) {
-        app.toggleSound();setSound();SkillAudio.prepare([roles[index].id]);
+        cancelPreview();
+        app.toggleSound(false);setSound();SkillAudio.prepare([roles[index].id]);
       }
       else if (art.contains(event.target) && !swiped) art.dispatchEvent(new Event('portrait-tap'));
     });
@@ -4995,6 +2522,8 @@ const app=(()=>{
       if (Math.abs(dx) > Math.max(38, Math.abs(dy)*1.5)) show(dx<0?1:-1);
     });
     dialog.addEventListener('close', () => {
+      cancelPreview();
+      document.removeEventListener('visibilitychange', visibility);
       dialog.remove();
       if (opener.isConnected) opener.focus({preventScroll:true});
     }, {once:true});
@@ -5004,17 +2533,18 @@ const app=(()=>{
   }
 })();
 
-// Depth layers are cut once from the displayed picture. CSS drives the resting pose.
+// Start with the original art, then enhance a single visible portrait each frame.
 // Only the small eye patch needs a drawing loop, for the duration of a blink.
 (() => {
   if(!window.Path2D || !window.IntersectionObserver || !window.ResizeObserver) return;
-  const root=document.documentElement, live=new Map();
+  const root=document.documentElement, live=new Map(), pending=new Set();
+  let mountFrame=null;
   const pct=x=>x+'%';
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   function layer(parent,cls,tag='span'){
     const node=document.createElement(tag);
     node.className='portrait-'+cls;
-    parent.appendChild(node);
+    parent?.appendChild(node);
     return node;
   }
   function setBox(node,x,y,w,h){
@@ -5041,10 +2571,10 @@ const app=(()=>{
   }
   // A curved lid sweeps down over the iris. The lower lid rises slightly as the
   // lashes meet. Coordinates follow each individual eye's canthus-to-canthus line.
-  function lid(ctx,eye,amount,leftEye,wink){
+  function lid(ctx,eye,amount,leftEye,smile){
     const [x,y,x2,y2,up,down,skin,ink]=eye, span=x2-x, slope=(y2-y)/span;
     const pad=Math.max(2.25,span*.059), radius=span/2+pad;
-    const upper=up+pad,lower=down+pad,crease=wink?-up*.39:down*.53;
+    const upper=up+pad,lower=down+pad,crease=smile?-up*.39:down*.53;
     ctx.save();
     ctx.translate(x+span/2,(y+y2)/2);
     ctx.transform(1,slope,0,1,0,0);
@@ -5096,13 +2626,13 @@ const app=(()=>{
     const front=rig.front?new Path2D(rig.front):null;
     ctx.scale(ctx.canvas.width/width,ctx.canvas.height/height);
     ctx.translate(-left,-top);
-    function paint(amount,wink=false){
+    function paint(amount,expression){
       ctx.clearRect(left,top,width,height);
       if(amount<=0)return;
       ctx.globalAlpha=Math.min(1,amount*5);
       const near=eyes[0][2]-eyes[0][0] >= eyes.at(-1)[2]-eyes.at(-1)[0] ? 0 : 1;
       eyes.forEach((eye,i)=>{
-        if(!wink||i===near)lid(ctx,eye,amount,i===0,wink);
+        if(expression!=='wink'||i===near)lid(ctx,eye,amount,i===0,expression==='wink'||expression==='smile');
       });
       // Punch holes in the lid layer to reveal bangs and spectacle rims.
       if(front){
@@ -5111,38 +2641,67 @@ const app=(()=>{
         ctx.globalCompositeOperation='source-over';
       }
     }
-    function animate(wink=false){
+    function animate(expression='blink'){
       clearTimeout(rec.timer);
       cancelAnimationFrame(rec.raf);
-      const start=performance.now(),duration=wink?540:178+Math.random()*56;
-      const close=wink ? .22 : .35,open=wink ? .69 : .56;
+      const start=performance.now();
+      const [duration,close,open]=expression==='wink'?[540,.22,.69]:
+        expression==='smile'?[460,.25,.61]:expression==='focus'?[320,.29,.68]:
+        [178+Math.random()*56,.35,.56];
       function frame(now){
         const t=(now-start)/duration;
         if(t>=1){paint(0);schedule(2850+Math.random()*3850);return;}
         const k=clamp(t<close?t/close:t<open?1:(1-t)/(1-open),0,1);
-        paint(k*k*(3-2*k),wink);
+        paint(k*k*(3-2*k),expression);
         rec.raf=requestAnimationFrame(frame);
       }
       rec.raf=requestAnimationFrame(frame);
     }
-    function schedule(delay){
-      rec.timer=setTimeout(animate,delay);
+    function schedule(delay,expression){
+      rec.timer=setTimeout(()=>animate(expression),delay);
     }
-    rec.wink=()=>animate(true);
-    const scene=rec.holder.closest?.('#skillScene');
-    if(scene)schedule(Number(scene.dataset.duration)*.29);
-    else schedule(rec.holder.matches('.gallery-art,.hero-art,.m-skill-art')?900+Math.random()*750:1250+Math.random()*3300);
+    rec.wink=()=>animate('wink');
+    const {holder,img}=rec;
+    const scene=holder.closest?.('#skillScene');
+    const kind=scene?'skill':holder.matches('.fx-portrait')?'riichi':holder.dataset?.reaction;
+    if(kind && root.dataset.motion==='full'){
+      const {delay,expression}=reaction(img.dataset.portrait,kind,Number(scene?.dataset.duration));
+      schedule(delay,expression);
+    }else schedule(holder.matches('.gallery-art,.hero-art,.m-skill-art')?900+Math.random()*750:1250+Math.random()*3300);
+  }
+  // Use only the public event and its actor. A draw or discard never inspects
+  // the contents of the hand, its value, waits or AI evaluation.
+  function reaction(id,kind,duration){
+    const playful=['yuuki','koromo','kana','shizuno','ako','hatsumi','sera','awai','suzu','hiroe','hajime','seiko'].includes(id);
+    const calm=['nodoka','mako','teru','sumire','toki','yumi','haru','kyouko','shiromi','sae','tomoki','hiroko','mutsuki'].includes(id);
+    if(kind==='riichi')return {expression:'focus',delay:80};
+    if(kind==='win')return {expression:playful?'wink':calm?'focus':'smile',delay:playful?150:240};
+    return {expression:playful?'wink':calm?'focus':'blink',delay:(duration||1800)*(playful ? .19 : calm ? .12 : .26)};
   }
   function pose(rec){
     const {img,holder}=rec,id=img.dataset.portrait,rig=PORTRAIT_RIGS[id];
     const w=rig.width||400,h=rig.height||400;
-    const tiny=holder.matches('.m-avatar');
-    const scale=tiny ? .3 : Math.min(1.6,img.naturalWidth/w);
-    const stage=layer(holder,'stage');
+    // The source picture on cards already supplies the entire body. A snug
+    // transparent patch over the eyes avoids duplicating hundreds of thousands
+    // of pixels and running two perpetual animations on every card.
+    const compact=holder.matches('.seat-preview,.m-spot,.m-result-portrait,.fx-portrait');
+    const size=Math.max(img.clientWidth,img.clientHeight*w/h);
+    const density=Math.min(window.devicePixelRatio||1,compact?1.4:2);
+    const scale=Math.min(1.6,img.naturalWidth/w,Math.ceil(size*density)/w);
+    const stage=layer(null,'stage');
     stage.setAttribute('aria-hidden','true');
     rec.stage=stage;
-    const space=layer(stage,'space'), chest=layer(space,'breath');
-    const direction=Math.random()>.5?1:-1, cycle=3.8+Math.random()*1.55;
+    const space=layer(stage,'space');
+    fit(rec);
+    if(compact){
+      eyelids(rec,space,rig,w,h,Math.min(1,scale));
+      holder.appendChild(stage);
+      return;
+    }
+    const chest=layer(space,'breath');
+    // Keep each character's resting tempo consistent when switching screens.
+    const rhythm=Array.from(id).reduce((n,c)=>(n*31+c.charCodeAt(0))%157,0);
+    const direction=rhythm%2?1:-1, cycle=3.8+rhythm/100;
     const cx=rig.eyes.length?(rig.eyes[0][0]+rig.eyes.at(-1)[2])/2:w/2;
     const cy=rig.eyes.length?Math.max(...rig.eyes.map(e=>(e[1]+e[3])/2)):h*.37;
     const headHeight=Math.min(h,Math.ceil(cy+h*.34));
@@ -5151,14 +2710,11 @@ const app=(()=>{
     for(const [key,value] of Object.entries(vars))space.style.setProperty('--'+key,value);
     const body=canvas(chest,'body',w*scale,h*scale);
     cutout(body,img,rig.body,scale);
-    let face=chest;
-    if(!tiny){
-      face=layer(chest,'head');
-      setBox(face,0,0,100,headHeight*100/h);
-      const head=canvas(face,'head-layer',w*scale,headHeight*scale);
-      head.drawImage(body.canvas,0,0);
-    }
-    eyelids(rec,face,rig,w,tiny?h:headHeight,Math.max(scale,tiny ? .5 : 1));
+    const face=layer(chest,'head');
+    setBox(face,0,0,100,headHeight*100/h);
+    const head=canvas(face,'head-layer',w*scale,headHeight*scale);
+    head.drawImage(body.canvas,0,0);
+    eyelids(rec,face,rig,w,headHeight,Math.max(scale,1));
     if(holder.matches('.gallery-art')){
       holder.setAttribute('role','button');
       holder.setAttribute('aria-label','轻触立绘互动');
@@ -5189,7 +2745,7 @@ const app=(()=>{
         petal.style.setProperty('--delay',(-i*3.79-.4)+'s');
       }
     }
-    fit(rec);
+    holder.appendChild(stage);
   }
   // Match object-fit: cover and the exact responsive crop of the original picture.
   function fit(rec){
@@ -5202,12 +2758,12 @@ const app=(()=>{
     const space=stage.firstChild;
     Object.assign(space.style,{width:width+'px',height:height+'px',
       left:(w-width)*px/100+'px',top:(h-height)*py/100+'px'});
-    if(rec.holder.matches('.m-avatar')){
-      stage.style.transform=style.transform;
-      stage.style.transformOrigin=style.transformOrigin;
-    }
   }
   function stop(rec){
+    if(pending.delete(rec)&&!pending.size){
+      cancelAnimationFrame(mountFrame);
+      mountFrame=null;
+    }
     clearTimeout(rec.timer);
     cancelAnimationFrame(rec.raf);
     if(rec.respond){
@@ -5221,9 +2777,20 @@ const app=(()=>{
   }
   function start(rec){
     const {img}=rec;
-    if(rec.stage||rec.failed||!rec.visible||!img.isConnected||!img.naturalWidth||!img.clientWidth)return;
-    try{pose(rec)}
-    catch{stop(rec);rec.failed=true}
+    if(rec.stage||rec.failed||!rec.visible||!img.isConnected||!img.naturalWidth)return;
+    pending.add(rec);
+    if(mountFrame===null)mountFrame=requestAnimationFrame(mountNext);
+  }
+  function mountNext(){
+    mountFrame=null;
+    const rec=pending.values().next().value;
+    if(!rec)return;
+    pending.delete(rec);
+    if(!document.hidden&&root.dataset.portraits==='live'&&rec.visible&&rec.img.isConnected&&rec.img.clientWidth){
+      try{pose(rec)}
+      catch{stop(rec);rec.failed=true}
+    }
+    if(pending.size)mountFrame=requestAnimationFrame(mountNext);
   }
   const visibility=new IntersectionObserver(entries=>{
     for(const item of entries){
@@ -5242,14 +2809,12 @@ const app=(()=>{
       else start(rec);
     }
   });
-  const targets='.hero-art,.draft-cover,.seat-preview,.gallery-art,.m-spot,.m-skill-art,.m-result-portrait,.m-avatar,.skill-actor';
-  // Table updates replace the board DOM. Reattach the same painted layers when
-  // the seat's portrait has not changed, so a discard cannot interrupt a blink.
+  const targets='.hero-art,.draft-cover,.seat-preview,.gallery-art,.m-spot,.m-skill-art,.m-result-portrait,.skill-actor,#winShow [data-reaction],.fx-host[data-kind=riichi] .fx-portrait';
+  // A redraw does not interrupt the blink of the current discard's actor.
   function reuseSeat(img,holder){
-    const kind=holder.matches('.m-avatar')?'.m-avatar':holder.matches('.m-spot')?'.m-spot':null;
-    if(!kind)return;
+    if(!holder.matches('.m-spot'))return;
     for(const [old,rec] of live){
-      if(old.isConnected||!rec.stage||old.dataset.portrait!==img.dataset.portrait||!rec.holder.matches(kind))continue;
+      if(old.isConnected||!rec.stage||old.dataset.portrait!==img.dataset.portrait||!rec.holder.matches('.m-spot'))continue;
       visibility.unobserve(old);
       sizes.unobserve(old);
       live.delete(old);
@@ -5259,14 +2824,34 @@ const app=(()=>{
       return rec;
     }
   }
+  let hasDraw=false;
+  function drawCue(game,active){
+    // Tiny seat badges never allocate a canvas. One nod on an actual draw,
+    // even if the rack is rebuilt while the player is choosing a discard.
+    const drawn=!game.classList.contains('hidden')&&!!game.querySelector('.m-handtile.m-drawn');
+    if(drawn&&!hasDraw&&active&&root.dataset.motion==='full'){
+      game.querySelector('.m-human .m-avatar')?.animate?.([
+        {translate:'0 0'},{translate:'0 1px',offset:.28},
+        {translate:'0 -1px',offset:.64},{translate:'0 0'}
+      ],{duration:330,easing:'ease-in-out'});
+    }
+    hasDraw=drawn;
+  }
   function refresh(){
     const allowed=!document.hidden&&root.dataset.portraits==='live';
-    const gallery=document.querySelector('#skillScene[open]')||document.querySelector('#portraitGallery[open]');
+    const game=document.getElementById('game');
+    const gallery=document.querySelector('#skillScene[open]')||document.querySelector('#winShow')||document.querySelector('#portraitGallery[open]');
     const scope=gallery||(!document.getElementById('overlay').hidden?document.querySelector('.is-draft #draftFooter'):
-      document.getElementById('game').classList.contains('hidden')?document.getElementById('lobby'):
-      document.querySelector('#game .m-dialog')||document.getElementById('game'));
+      game.classList.contains('hidden')?document.getElementById('lobby'):
+      game.querySelector('.m-dialog')||game);
+    drawCue(game,allowed&&scope===game);
     const wanted=new Set();
-    if(allowed&&scope)for(const img of scope.querySelectorAll('img[data-portrait]')){
+    const images=allowed&&scope?[...scope.querySelectorAll('img[data-portrait]')]:[];
+    if(allowed&&scope===game){
+      const riichi=document.querySelector('#game[data-riichi-cue]~.fx-host[data-kind=riichi] .fx-portrait img[data-portrait]');
+      if(riichi)images.unshift(riichi);
+    }
+    for(const img of images){
       const holder=img.closest(targets);
       if(!holder||!PORTRAIT_RIGS[img.dataset.portrait])continue;
       wanted.add(img);
@@ -5287,12 +2872,12 @@ const app=(()=>{
     for(const item of list){
       if(item.type==='attributes'||item.target===document.getElementById('game')||
           item.target.id==='draftFooter'||item.target===document.getElementById('cards')||item.target.matches?.('.gallery-art')||
-          [...item.addedNodes,...item.removedNodes].some(n=>n.id==='portraitGallery'||n.id==='skillScene')){
+          [...item.addedNodes,...item.removedNodes].some(n=>n.id==='portraitGallery'||n.id==='skillScene'||n.id==='winShow'||n.dataset?.kind==='riichi')){
         refresh();break;
       }
     }
   });
-  changes.observe(root,{attributes:true,attributeFilter:['data-portraits']});
+  changes.observe(root,{attributes:true,attributeFilter:['data-portraits','data-motion']});
   changes.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open','inert']});
   document.addEventListener('load',e=>{
     const rec=live.get(e.target);
@@ -5301,885 +2886,6 @@ const app=(()=>{
   document.addEventListener('visibilitychange',refresh);
   window.addEventListener('pageshow',refresh);
   refresh();
-})();
-
-// Spoken at activation, before a delayed draw or counter is resolved.
-const SKILL_LINES = {
-  saki:    {line:'岭上的花，开吧！',ja:'嶺上の花、咲いて！',theme:'bloom'},
-  nodoka:  {line:'每一张，都算数。',ja:'一枚ずつ、正確に。',theme:'vision'},
-  yuuki:   {line:'东场！我先冲啦！',ja:'東場だ、飛ばすじぇ！',theme:'thunder'},
-  koromo:  {line:'陪衣去海底赏月吧。',ja:'衣と海底で月見だ！',theme:'tide'},
-  hisa:    {line:'我偏要等那一张。',ja:'あえて、あの一枚よ。',theme:'fortune'},
-  mako:    {line:'这牌河，我见过。',ja:'この河、見覚えあるのう。',theme:'ink'},
-  mihoko:  {line:'让我看清你的花色。',ja:'あなたの色、見せて。',theme:'frost'},
-  kana:    {line:'垫底？看我反击喵！',ja:'ラスから逆転にゃ！',theme:'flame'},
-  shizuno: {line:'进了山，就听我的！',ja:'山なら私に任せて！',theme:'ward'},
-  ako:     {line:'吃碰之后才有戏！',ja:'鳴いてからが勝負よ！',theme:'gust'},
-  kuro:    {line:'宝牌们，回家啦！',ja:'ドラさん、帰ってきて！',theme:'fortune'},
-  yuu:     {line:'暖风，往这边吹。',ja:'あったかい風、こっちへ。',theme:'gust'},
-  teru:    {line:'镜子里，藏不住。',ja:'鏡はごまかせない。',theme:'frost'},
-  sumire:  {line:'目标，就锁定你。',ja:'狙いは、お前だ。',theme:'vision'},
-  toki:    {line:'让我先看一巡。',ja:'一巡先、見るで。',theme:'time'},
-  ryuuka:  {line:'接下来，是这两张。',ja:'次はこの二枚や。',theme:'time'},
-  touka:   {line:'聚光灯，照过来！',ja:'ライトはわたくしに！',theme:'orbit'},
-  momoko:  {line:'嘘，别看见我哦。',ja:'しっ、見ちゃダメっすよ。',theme:'ink'},
-  yumi:    {line:'你在等哪一张？',ja:'何待ちだ？',theme:'frost'},
-  jun:     {line:'这股风，往哪吹呢？',ja:'風はどっちに吹く？',theme:'gust'},
-  komaki:  {line:'请在梦里为我指路。',ja:'夢で、お導きを。',theme:'orbit'},
-  tomoe:   {line:'水一清，路就明了。',ja:'水が澄めば、道が見える。',theme:'tide'},
-  haru:    {line:'黑糖，也要成双。',ja:'黒糖も、トイツで。',theme:'fortune'},
-  hatsumi: {line:'四方的风，起舞吧！',ja:'四方の風よ、舞え！',theme:'gust'},
-  kasumi:  {line:'愿此间只余一色。',ja:'どうか、ひと色に。',theme:'ward'},
-  arata:   {line:'这一球，瞄准全中。',ja:'狙うはストライク。',theme:'thunder'},
-  sera:    {line:'这把就打个大的！',ja:'でっかいの、いくで！',theme:'flame'},
-  awai:    {line:'星星，偷偷拐个弯！',ja:'お星さま、ちょっと寄り道！',theme:'orbit'},
-  suzu:    {line:'热身结束，开火！',ja:'本番や、撃つで！',theme:'flame'},
-  yuuko:   {line:'这对役牌先留着。',ja:'役牌は残すのよー。',theme:'bloom'},
-  hiroe:   {line:'听得宽，才够爽！',ja:'待ちは広くてナンボや！',theme:'thunder'},
-  kinue:   {line:'中间的空位交给我！',ja:'真ん中は任せて！',theme:'gust'},
-  kyouko:  {line:'攻还是守，算算看。',ja:'押すか引くか、計算や。',theme:'vision'},
-  shiromi: {line:'好麻烦，选哪张呢？',ja:'だるい…どれ切ろう。',theme:'time'},
-  aislinn: {line:'还差一笔，连起来！',ja:'あと一筆、つなげ！',theme:'ink'},
-  kurumi:  {line:'这口可不给你吃！',ja:'チーはさせないよ！',theme:'ward'},
-  sae:     {line:'盯住你，封印！',ja:'逃がさない、封印！',theme:'ward'},
-  toyone:  {line:'等等我，我也要追！',ja:'待って、私も追っかける！',theme:'orbit'},
-  hajime:  {line:'别眨眼，首尾互换！',ja:'見てて、上と下を交換！',theme:'fortune'},
-  tomoki:  {line:'检索所有进张。',ja:'受け入れ、全件検索。',theme:'vision'},
-  takami:  {line:'该到收获的时候了。',ja:'そろそろ、収穫です。',theme:'bloom'},
-  seiko:   {line:'鱼儿，来咬钩吧！',ja:'お魚さん、食いつけ！',theme:'tide'},
-  izumi:   {line:'先抢一步再说！',ja:'一歩先に行くで！',theme:'thunder'},
-  hiroko:  {line:'你的习惯，我记下了。',ja:'その癖、覚えたで。',theme:'vision'},
-  miharu:  {line:'留一张，以防万一。',ja:'念のため、一枚。',theme:'ink'},
-  sumiyo:  {line:'这张字牌，再等等。',ja:'この字牌、もう少し。',theme:'frost'},
-  seika:   {line:'再往上，爬一级！',ja:'もう一段、上へ！',theme:'bloom'},
-  satomi:  {line:'前排的，往后挪挪！',ja:'先頭さん、後ろへどうぞ！',theme:'time'},
-  kaori:   {line:'这次也拜托好运啦！',ja:'運の神様、今回も！',theme:'fortune'},
-  mutsuki: {line:'两头，我都等得起。',ja:'両面で、気長に待つ。',theme:'tide'}
-};
-
-// Deterministic environment layers for the skill stage. Geometry uses screen
-// coordinates and a normalized timeline, independent of frame rate and skip.
-const SkillNature = (() => {
-  const {sin,cos,abs,PI}=Math, tau=2*PI;
-  const clamp=n=>Math.max(0,Math.min(1,n));
-  const loop=n=>n-Math.floor(n);
-  const ease=t=>1-(1-clamp(t))**3;
-  const noise=(seed,i)=>loop(sin((seed%8191)*11+i*173.34)*43758.55);
-  function ramp(gradient,...colors){
-    colors.forEach((value,i)=>gradient.addColorStop(i/(colors.length-1),value));
-    return gradient;
-  }
-  function glow(c,x,y,r,color){
-    c.fillStyle=ramp(c.createRadialGradient(x,y,0,x,y,r),color,color.slice(0,7)+'00');
-    c.fillRect(x-r,y-r,r*2,r*2);
-  }
-  function dot(c,x,y,r,color){
-    c.beginPath();c.arc(x,y,r,0,tau);
-    c.fillStyle=color;c.fill();
-  }
-  function stroke(c,color,width){
-    c.strokeStyle=color;c.lineWidth=width;c.stroke();
-  }
-  function shard(c,x,y,length,halfWidth,angle,light,shadow){
-    c.save();c.translate(x,y);c.rotate(angle);
-    c.beginPath();c.moveTo(0,-length);c.lineTo(halfWidth,0);c.lineTo(0,length*.66);
-    c.fillStyle=light;c.fill();
-    c.beginPath();c.moveTo(0,-length);c.lineTo(-halfWidth,0);c.lineTo(0,length*.66);
-    c.fillStyle=shadow;c.fill();c.restore();
-  }
-  function petal(c,x,y,s,a,depth,color){
-    c.save();c.translate(x,y);c.rotate(a);c.scale(s,s*depth);
-    c.beginPath();c.moveTo(0,0);
-    c.bezierCurveTo(-.62,-.65,-.25,-1.22,-.07,-1.02);
-    c.lineTo(.015,-.88);c.lineTo(.105,-1.04);
-    c.bezierCurveTo(.43,-1.14,.57,-.42,0,0);
-    c.fillStyle=color;c.fill();c.restore();
-  }
-  function blossom(c,x,y,s,a){
-    for(let i=0;i<5;i++)petal(c,x,y,s,a+i*tau/5,.91,i%2?'#fba7c9':'#ffd7de');
-    dot(c,x,y,s*.38,'#db4d7b');
-    dot(c,x,y,s*.19,'#ffe7ab');
-  }
-  function bloom({ctx:c,w,h,t,x,y,r,accent,seed,tall}){
-    const u=ease(4*t);
-    glow(c,x-r*.47,y-r*.62,r*1.64,'#ff458955');
-    // The branches enter from offstage. Blossoms open from base to tip.
-    c.save();
-    c.translate(Math.min(x-r*(tall?1.14:1.36),r*.42),y-r*(tall ? .736 : .61));
-    c.rotate(.07*sin(t*5));c.scale(r,r);
-    c.beginPath();c.moveTo(-.87,.34);c.quadraticCurveTo(-.16,.18,.21,.07);
-    c.lineTo(.03,-.55);c.lineTo(.28,.02);c.lineTo(.75,-.12);
-    c.lineTo(1.44,.02);c.lineTo(.75,-.07);c.lineTo(.5,.035);
-    c.lineTo(.76,.36);c.lineTo(.44,.05);c.lineTo(-.8,.52);
-    c.fillStyle='#380f30';c.fill();stroke(c,'#fd9aa767',.006);
-    for(let i=0;i<17;i++){
-      const k=i/17, n=noise(seed,i);
-      blossom(c,k*1.66-.21,.21-.33*sin(k*2.5)+n*.15,
-        (.04+.064*n)*ease(5*t+.35-k),n*5+t*.38);
-    }
-    blossom(c,.03,-.41,.14*u,t*.3);
-    blossom(c,.67,.27,.097*u,-t*.18);
-    c.restore();
-    // Silk filaments wrap around the focal point, then break up into petals.
-    c.save();c.translate(x,y);c.rotate(-.4);c.scale(1,.6);
-    for(let j=0;j<7;j++){
-      const a=t*1.9+j*.042;
-      c.beginPath();c.ellipse(0,0,r*(1.53+j*.035),r*(1.18-j*.03),0,a,a+4.52);
-      stroke(c,j===3?'#ffdce36c':'#ff91bb32',r*(j%3?.003:.014));
-    }
-    c.restore();
-    for(let i=0;i<65;i++){
-      const n=noise(seed,2*i), f=noise(seed,2*i+1), k=loop(n+t*(.31+f*.22));
-      const px=k*(w+r)-r*.5,py=(.04+f)*h+r*(.19*sin(k*6+f*8)-k*.57);
-      const s=r*(.015+.077*n*n);
-      c.globalAlpha=(.4+.55*f)*clamp(Math.min(k,1-k)*15)*(.35+.65*u);
-      petal(c,px,py,s,k*11+n*12,.13+.89*abs(sin(f*8+t*8)),i%3?i%2?'#fff0e8':'#fd779f':accent);
-    }
-    c.globalAlpha=1;
-  }
-  function tide({ctx:c,w,h,t,x,y,r,accent,seed,tall}){
-    const mx=x-r*(tall ? .4 : .47),my=y-r*(tall ? .81 : .57)+r*.08*(1-ease(2.1*t));
-    const radius=r*(.26+.047*ease(4*t)),horizon=y+r*.47;
-    glow(c,mx,my,r*1.74,'#4b7aed66');
-    glow(c,mx,my,r*.71,accent+'57');
-    for(let i=0;i<60;i++){
-      const n=noise(seed,i);
-      dot(c,n*w,noise(seed,i+60)*horizon,r*(.0015+.003*n),
-        i%3?'#b5edff83':'#fff8f5bb');
-    }
-    c.save();
-    c.beginPath();c.arc(mx,my,radius,0,tau);
-    c.fillStyle=ramp(c.createLinearGradient(0,my-radius,0,my+radius),
-      '#fff5d2f5','#ccdffff0','#adaae98c');
-    c.fill();stroke(c,'#fffada',r*.004);c.clip();
-    for(let i=0;i<27;i++){
-      const px=(noise(seed,i)*2-1)*radius,py=(noise(seed,i+50)*2-1)*radius;
-      dot(c,mx+px,my+py,radius*(.03+noise(seed,i+16)*.22),'#5741a315');
-    }
-    c.restore();
-    for(let i=0;i<5;i++){
-      const px=mx+(.3*t-1+noise(seed,i)*1.92)*r,py=my+(.38-.64*noise(seed,i+7))*r;
-      c.beginPath();c.moveTo(px-r*.62,py);c.quadraticCurveTo(px,py-r*.055,px+.72*r,py);
-      c.fillStyle='#b9dcff58';c.fill();
-    }
-    const water=ramp(c.createLinearGradient(0,horizon,0,h),'#65c6ed88','#2a5699ab','#11183deb');
-    c.fillStyle=water;c.fillRect(0,horizon,w,h-horizon);
-    for(let i=0;i<7;i++){
-      const shade=i/7;
-      const y0=horizon+(h-horizon)*shade**1.3;
-      const amp=r*(.01+.062*shade);
-      c.beginPath();c.moveTo(0,y0);
-      for(let j=0;j<=54;j++){
-        const px=j*w/54,a=px/r;
-        c.lineTo(px,y0+amp*(sin(a*4.1+2*i-t*5)+.55*sin(a*7.5+t*7-i)+.18*cos(a*13-t*4)));
-      }
-      stroke(c,'#98e7ff8a',r*.004);
-      c.lineTo(w,h);c.lineTo(0,h);c.fillStyle='#11174940';c.fill();
-    }
-    for(let i=0;i<70;i++){
-      const n=noise(seed,i),d=loop(noise(seed,i+70)+.2*t);
-      const px=mx+r*(n-.5)*(.23+d*.86)+r*.053*sin(d*28-5*t);
-      const py=horizon+(h-horizon)*d;
-      c.beginPath();c.moveTo(px,py);c.lineTo(px+r*(.015+n*.22),py);
-      stroke(c,i%3?'#bceeff8c':'#fff8eaba',.7+r*d*.006);
-    }
-    for(let i=0;i<18;i++){
-      const d=loop(noise(seed+4,i)-t*.45);
-      c.beginPath();c.arc(noise(seed,i)*w,d*h,r*(.009+.019*noise(seed+1,i)),0,tau);
-      stroke(c,'#d2efff5a',.9);
-    }
-  }
-  function frost({ctx:c,w,h,t,x,y,r,accent,seed}){
-    glow(c,x,y,r*1.71,'#4bcef44e');
-    c.save();c.translate(x,y);c.rotate(t*.51-.35);
-    const s=r*(.74+.32*ease(3.2*t));
-    c.scale(s,s);
-    for(let i=0;i<6;i++){
-      c.rotate(PI/3);
-      c.beginPath();c.moveTo(0,.24);c.lineTo(0,1.14);
-      for(const v of [-1,1]){
-        c.moveTo(0,.72);c.lineTo(v*.205,.88);
-        c.moveTo(0,.85);c.lineTo(v*.102,.956);
-        c.moveTo(0,.55);c.lineTo(v*.32,.73);c.lineTo(v*.48,.58);
-        c.moveTo(0,.48);c.lineTo(v*.19,.34);c.lineTo(v*.31,.34);
-      }
-      stroke(c,'#69d2ff42',.035);
-      stroke(c,'#e1faff94',.006);
-      shard(c,0,1.09,.083,.04,0,'#ddfeffe6','#79c6ff8d');
-      shard(c,.42,.73,.25,.064,-PI/6,accent+'82','#7fe6ff53');
-    }
-    c.restore();
-    // Sharp prismatic facets travel outward along the snowflake's rays.
-    for(let i=0;i<50;i++){
-      const m=noise(seed,i),a=noise(seed,i+51)*tau+t*.09;
-      const d=loop(noise(seed,i+12)+t*.56);
-      const px=x+sin(a)*r*(.47+1.52*d),py=y+cos(a)*r*(.47+1.52*d);
-      const s=r*(.014+.133*m*m);
-      c.globalAlpha=sin(PI*d);
-      shard(c,px,py,s,s*.36*(.35+abs(sin(7*t+i))),-a,'#c6f8ffb7',accent+'6d');
-    }
-    c.globalAlpha=1;
-    for(let i=0;i<29;i++){
-      const k=loop(noise(seed,i+94)+.29*t);
-      dot(c,w*noise(seed,i+3)+r*.075*sin(t*5+i),h*k,r*(.003+.007*noise(seed,i)),'#e1f6ffb9');
-    }
-  }
-  function flame({ctx:c,w,h,t,x,y,r,accent,seed}){
-    glow(c,x,h,r*1.84,'#ff380395');
-    glow(c,x-r,y,r,'#ff872c46');
-    // Separate, folded tongues of fire lean in the direction of the rush.
-    for(let i=0;i<24;i++){
-      const n=noise(seed,i),f=noise(seed,i+42),k=loop(n+t*.85);
-      const px=(i/22-.05)*w,py=h+r*.15;
-      const length=(.34+.74*f)*r*(1.32+sin(PI*k)*.55);
-      const width=(.05+.19*n)*r;
-      const bend=sin(k*tau+i*5)*.19*r;
-      const rise=py-length;
-      c.beginPath();c.moveTo(px-width,py);
-      c.bezierCurveTo(px-width+2*bend,py-length*.48,px-width*.92,rise+length*.42,px+r*.28+bend,rise);
-      c.bezierCurveTo(px+r*.03,rise+length*.37,px+bend,rise+length*.8,px+width*1.54,rise+length*.49);
-      c.quadraticCurveTo(px+width*.8,rise+length*.73,px+width,py);
-      c.fillStyle=ramp(c.createLinearGradient(0,rise,0,py),'#f42e0f32','#ff501da6','#ffc15e');
-      c.fill();stroke(c,i%2?'#ffb44176':'#f9371438',r*.004);
-    }
-    for(let i=0;i<77;i++){
-      const n=noise(seed,i),m=noise(seed,i+77),k=loop(n+t*(.5+m*.5));
-      const px=m*w+r*(k*.5+.06*sin(k*13+i)),py=h*(1-k);
-      c.globalAlpha=sin(k*PI);
-      shard(c,px,py,r*(.006+.044*n*n),r*.006,.3+.27*sin(i+7*t),'#ffdfa3',i%2?'#ff8f39':accent);
-    }
-    c.globalAlpha=1;
-  }
-  function thunder({ctx:c,w,h,t,x,y,r,accent,seed}){
-    const rush=ease(t*4.2);
-    glow(c,x,y,r*1.54,'#7562ed72');
-    c.save();c.translate(x,y);
-    const limit=Math.hypot(w,h);
-    for(let i=0;i<84;i++){
-      const angle=i*2.4+noise(seed,i)*.08;
-      const d=loop(noise(seed,i+21)+t*.77);
-      const inner=r*(.72+d*1.3);
-      c.beginPath();c.moveTo(cos(angle)*inner,sin(angle)*inner);
-      c.lineTo(cos(angle+.007)*limit,sin(angle+.007)*limit);
-      c.lineTo(cos(angle)*limit,sin(angle)*limit);
-      c.fillStyle=i%3?'#b795ff2e':'#fff1b369';c.fill();
-    }
-    c.rotate(.18*t);
-    // Stable topology avoids random full-screen flashes from frame to frame.
-    for(let i=0;i<7;i++){
-      c.rotate(tau/7);
-      const offset=noise(seed,i)*.42;
-      c.beginPath();c.moveTo(0,r*(.31+offset));
-      for(let j=0;j<16;j++){
-        const d=r*(.36+offset+j*.114*rush);
-        const dx=r*((noise(seed+17*i,j)-.5)*.32+sin(t*9+j+i)*.047);
-        c.lineTo(dx,d);
-        if(j%5===3){
-          c.lineTo(dx-r*.18,d+r*.17);
-          c.lineTo(dx-r*.114,d+r*.185);
-          c.lineTo(dx-r*.25,d+r*.32);
-          c.moveTo(dx,d);
-        }
-      }
-      c.lineJoin='round';
-      c.lineCap='round';
-      const power=.69+.28*cos(i*2+t*8);
-      stroke(c,'#9273ff38',r*.072*power);
-      stroke(c,i%2?accent+'b3':'#ffd788ae',r*.021*power);
-      stroke(c,'#ffffebe6',r*.008*power);
-      glow(c,0,r*(.31+offset),r*.15,'#fbd0ff5c');
-      const d=r*(.59+offset+loop(t*.77+i*.3)*1.56);
-      shard(c,0,d,r*.065,r*.01,.4,'#ffefb9','#fcfcf8');
-    }
-    c.beginPath();c.arc(0,0,r*(.48+.16*rush),-t*4-.92,PI*1.23-t*4);
-    stroke(c,'#ffcd7a54',r*.008);
-    c.restore();
-  }
-  function gust({ctx:c,w,h,t,x,y,r,accent,seed}){
-    glow(c,x,y,r*1.76,'#43e5cb45');
-    const fill=ramp(c.createLinearGradient(0,0,w*.73,0),accent+'0a','#95ffe896','#99e7ff14');
-    for(let band=0;band<3;band++){
-      const k=band-1;
-      const center=y+r*(k*.8+.13*sin(4*t+band));
-      for(let j=0;j<5;j++){
-        const mid=center+r*(j-2)*.075;
-        const end=mid-r*(.71+.18*sin(6*t+j*.4));
-        const px=x+r*.35*cos(t*4+band);
-        c.beginPath();c.moveTo(-r,mid+r*.24);
-        c.bezierCurveTo(px-r*.25,mid-r*1.27,px,mid+r*1.49,w+r,end);
-        if(!j){
-          c.bezierCurveTo(px,mid+r*1.53,px-r*.25,mid-r*1.03,-r,mid+r*.24);
-          c.fillStyle=fill;c.fill();
-        }
-        stroke(c,j===1?accent+'ab':'#dcfff955',r*(j===1 ? .007 : .003));
-      }
-    }
-    // Curved feather vanes, with a pale central rachis and a split tip.
-    for(let i=0;i<22;i++){
-      const n=noise(seed,i),d=loop(n+t*.79);
-      const px=d*(w+r)-r*.5,py=noise(seed,i+74)*h+r*(.19*sin(d*7+i)-d*.45+.25);
-      const s=r*(.025+.114*noise(seed,i+33));
-      c.save();c.translate(px,py);c.rotate(.47*sin(d*7+i)-.32);
-      c.scale(s,s*(.25+abs(sin(d*8+i))));c.globalAlpha=.72;
-      c.beginPath();c.moveTo(-1,.36);c.bezierCurveTo(-.67,-.18,.27,-.63,1,-.28);
-      c.quadraticCurveTo(.72,-.04,.33,.03);c.lineTo(.1,-.04);c.lineTo(.2,.07);
-      c.quadraticCurveTo(-.34,.09,-1,.36);c.fillStyle=i%3?'#ddfff2':accent;c.fill();
-      c.beginPath();c.moveTo(-1.23,.53);c.quadraticCurveTo(-.48,-.12,.81,-.245);
-      stroke(c,'#88d8d4',.052);c.restore();
-    }
-  }
-  return {bloom,tide,frost,flame,thunder,gust};
-})();
-
-// Time is normalised by the cut-in player. All geometry is local to a 300-unit
-// radius, so the same choreography works in a tall or a wide viewport.
-const SkillMagic = (() => {
-  const {PI, sin, cos, max, min, abs, floor} = Math, tau = 2 * PI;
-  const frac = n => n - floor(n);
-  const sample = (seed,n) => frac(sin((seed % 65521) * .119 + n * 71.07) * 8751.31);
-  const enter = t => 1 - Math.pow(max(0,1 - t * 4),3);
-  function stage({ctx:c,x,y,r},rotation=0){
-    c.translate(x,y);
-    c.scale(r/300,r/300);
-    c.rotate(rotation);
-    c.lineJoin='round';
-    return c;
-  }
-  function ring(c,r,stroke,width=1,a=0,b=tau){
-    c.beginPath(); c.arc(0,0,r,a,b);
-    c.strokeStyle=stroke; c.lineWidth=width; c.stroke();
-  }
-  function halo(c,x,y,r,color){
-    const g=c.createRadialGradient(x,y,0,x,y,r);
-    g.addColorStop(0,color); g.addColorStop(1,color.slice(0,7)+'00');
-    c.fillStyle=g; c.fillRect(x-r,y-r,r*2,r*2);
-  }
-  function diamond(c,x,y,r,color){
-    c.fillStyle=color;
-    c.beginPath();
-    c.moveTo(x-r*.85,y); c.lineTo(x-r*.16,y-r*.16);
-    c.lineTo(x,y-r*1.4); c.lineTo(x+r*.16,y-r*.16);
-    c.lineTo(x+r*.85,y); c.lineTo(x+r*.16,y+r*.16);
-    c.lineTo(x,y+r*1.4); c.lineTo(x-r*.16,y+r*.16);
-    c.fill();
-  }
-  function marks(c,count,rad,len,thick,color,offset=0){
-    c.save(); c.rotate(offset); c.fillStyle=color;
-    for(let i=0;i<count;i++){
-      c.fillRect(-thick*.5,-rad,thick,len);
-      c.rotate(tau/count);
-    }
-    c.restore();
-  }
-  const roman=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
-  function time(f){
-    const {t,seed}=f, q=enter(t);
-    const c=stage(f,-.06-.18*t+.34*(1-q));
-    const zoom=.8+.18*q+.03*t;
-    c.scale(zoom,zoom);
-    halo(c,0,0,405,'#66d7ff46');
-    ring(c,353,'#ddab6875',1);
-    ring(c,332,'#a7fff45c',1);
-    marks(c,96,335,4,2,'#fffac765',-t);
-    ring(c,313,'#bb701776',10);
-    ring(c,315,'#ffe395c0',2.5);
-    ring(c,308,'#ffe39599');
-    marks(c,120,304,7,1.6,'#fae6ae85');
-    marks(c,12,305,17,3.5,'#fffbd3bc');
-    ring(c,244,'#ffda8590',1.4);
-    ring(c,236,'#ffe4b66e',3.2);
-    ring(c,220,'#ffd57835');
-    c.fillStyle='#fff3c5ba'; c.font='28px Georgia,serif';
-    c.textAlign='center'; c.textBaseline='middle';
-    c.save();
-    for(let i=0;i<12;i++){
-      c.fillText(roman[i],0,-267);
-      diamond(c,0,-238,6,'#fff5b6ce');
-      c.rotate(PI/6);
-    }
-    c.restore();
-    for(let i=0;i<3;i++){
-      const angle=tau*(i/3)+t*1.7;
-      ring(c,332,'#a2faff91',2.5,angle-.85,angle);
-      diamond(c,332*cos(angle),332*sin(angle),10,'#c9ffffe8');
-    }
-    const rotation = .26*(seed%18)-tau*(.39*q+.78*t+.05*sin(t*5));
-    for(const [a,len,width,color] of [[rotation/5+1.7,174,7,'#ffdb8ae0'],[rotation,269,4,'#bbffffdc']]){
-      c.save(); c.rotate(a);
-      c.fillStyle=color;
-      c.beginPath(); c.moveTo(0,49); c.lineTo(width,3); c.lineTo(width*.58,-len+29);
-      c.lineTo(width*1.7,-len+33); c.lineTo(0,-len);
-      c.lineTo(-width*1.7,-len+33); c.lineTo(-width*.58,-len+29); c.lineTo(-width,3);
-      c.closePath(); c.fill(); c.restore();
-    }
-    ring(c,19,'#ffedbaad',4); ring(c,9,'#bdffffdd',8);
-  }
-
-  function vision(f){
-    const {t,seed,ctx:c,w,h}=f, q=enter(t);
-    // Streaks of encoded numbers, drifting at different depths behind the reticle.
-    const step=max(23,f.r/10);
-    c.fillStyle='#50c6ff27';
-    for(let i=0;i<w;i+=step)c.fillRect(i,0,.6,h);
-    for(let j=0;j<h;j+=step)c.fillRect(0,j,w,.6);
-    c.font='bold '+max(11,step*.4)+'px monospace';
-    for(let i=0;i<14;i++){
-      const xx=sample(seed,13*i+3)*w;
-      const yy=frac(sample(seed,i+4)+t*(.5+.55*sample(seed,i)))*(h+step*4)-step*4;
-      c.fillStyle='#54d5ff4a';
-      for(let j=0;j<5;j++){
-        const code=((i*1453+j*789+floor(6*t)*71+seed)>>>0).toString(2);
-        c.fillText(code.slice(-5),xx,yy+j*step*.68);
-      }
-    }
-    stage(f);
-    halo(c,0,0,389,'#2783ff59');
-    const aperture=245+85*(1-q)-18*t;
-    ring(c,aperture,'#77e4ff85',2);
-    marks(c,84,aperture+10,6,1.8,'#9cfdff99',t*.8);
-    for(let i=0;i<4;i++){
-      const a=i*PI/2+.18+.15*sin(t*6), b=i*PI/2-.88*t;
-      ring(c,aperture+24,'#53bbff95',8,a,a+.68);
-      ring(c,aperture+24,'#f3ffffaf',8,a+.7,a+.78);
-      ring(c,aperture-15,'#86faff91',2,b,b+1.2);
-      c.save();c.rotate(i*PI/2);
-      c.fillStyle='#abffffc2'; c.fillRect(-1,-aperture-41,2,66);
-      c.fillStyle='#6fe6ffa8'; c.fillRect(-200,-200,35,4); c.fillRect(-200,-200,4,35);
-      c.restore();
-    }
-    c.save();
-    c.rotate(-.29);
-    const scan=-370+t*795, band=c.createLinearGradient(0,scan-97,0,scan);
-    band.addColorStop(0,'#01dfff00');band.addColorStop(1,'#37edff45');
-    c.fillStyle=band; c.fillRect(-720,scan-97,1440,97);
-    c.fillStyle='#91f5ffbc'; c.fillRect(-720,scan,1440,1.7);
-    c.restore();
-  }
-
-  function wheelTile(c,index){
-    c.fillStyle='#df941ba8'; c.fillRect(-21,-27,45,60);
-    c.fillStyle='#ffedabdd'; c.fillRect(-23,-30,45,60);
-    c.fillStyle='#6d2708'; c.fillRect(-19,-26,37,52);
-    if(index%3===0){
-      c.strokeStyle='#ffe4a6'; c.lineWidth=2.5;
-      c.strokeRect(-13,-6,25,14); c.fillStyle='#ffce6b';c.fillRect(-2,-19,3.5,38);
-    } else if(index%3===1) {
-      ring(c,13,'#ffdb74',2.5); ring(c,9,'#ef9960',2);
-      diamond(c,0,0,5,'#fff3a3');
-    } else {
-      c.fillStyle='#f2cc6d';
-      for(const d of [-1,1]){
-        c.fillRect(d*9-2,-15,4,31);c.fillRect(d*9-4,-3,8,5);
-      }
-      c.fillStyle='#ffefc0';c.fillRect(-2,-20,4,40);c.fillRect(-4,-4,8,6);
-    }
-  }
-  function fortune(f){
-    const {seed,t}=f,q=enter(t);
-    const c=stage(f);
-    halo(c,0,0,500,'#f997285c');
-    c.save();c.rotate(t*.17);
-    const rays=c.createRadialGradient(0,0,110,0,0,690);
-    rays.addColorStop(0,'#ffdf7a00'); rays.addColorStop(.36,'#ffbf4430'); rays.addColorStop(1,'#fcb94e00');
-    c.fillStyle=rays;
-    for(let i=0;i<58;i++){
-      c.rotate(tau/58);
-      const breadth=6+sample(seed,i)*26;
-      c.beginPath();c.moveTo(-1,-125); c.lineTo(breadth,-690); c.lineTo(-12,-690); c.fill();
-    }
-    c.restore();
-    const radius=289-(1-q)*104+sin(t*5)*7;
-    ring(c,radius,'#efb33952',45);ring(c,radius-33,'#ffd58e9a',1.5);
-    ring(c,radius+33,'#ffebafb5',2);ring(c,radius+39,'#ffcb588e');
-    c.rotate(-(1-q)*.62+t*.46);
-    for(let i=0;i<10;i++){
-      c.rotate(tau/10);
-      c.save();c.translate(0,-radius);
-      c.rotate(.12*sin(i+t*6));
-      c.scale(.24+.76*abs(cos(i*.56+t*3)),1);
-      wheelTile(c,(seed+i)>>>0);c.restore();
-      const angle=.1*PI;
-      const xx=sin(angle)*radius, yy=-cos(angle)*radius;
-      halo(c,xx,yy,28,'#ffce4fb9');
-      diamond(c,xx,yy,7+5*abs(sin(t*8+i)),'#fff8bded');
-    }
-  }
-
-  function ward(f){
-    const {seed,t}=f,q=enter(t);
-    const c=stage(f,-.48*(1-q)+.13*t);
-    const radius=275+(1-q)*115;
-    halo(c,0,0,455,'#fb234540');
-    ring(c,radius,'#e9223b8a',18);ring(c,radius+10,'#ffd090bc',2);
-    ring(c,radius+18,'#ff595a91',2);ring(c,radius-13,'#ffb988cf',2);
-    marks(c,84,radius+8,16,3,'#ffb38388',-t*.24);
-    c.save();c.rotate(-.32*t);
-    for(let j=0;j<2;j++){
-      c.beginPath();c.moveTo(0,-radius);
-      for(let i=1;i<=3;i++)c.lineTo(sin(i*tau/3)*radius,-cos(i*tau/3)*radius);
-      c.strokeStyle='#f0264485';c.lineWidth=9;c.stroke();
-      c.strokeStyle='#ffd1a6ac';c.lineWidth=1.7;c.stroke();
-      c.rotate(PI/3);
-    }
-    c.restore();
-    ring(c,radius*.48,'#ff613478',4);ring(c,radius*.45,'#ffbd9d85',1.5);
-    for(let i=0;i<6;i++){
-      c.rotate(PI/3);
-      c.save();c.translate(0,-radius-13*sin(t*6+i));
-      c.rotate(sin(i*2+t*5)*.13);
-      c.fillStyle='#ffe9bde3';c.fillRect(-18,-51,36,106);
-      c.strokeStyle='#ad142b';c.lineWidth=1.4;c.strokeRect(-14,-47,28,98);
-      c.fillStyle='#b52a2a';
-      c.fillRect(-8,-38,16,3);c.fillRect(-6,-32,12,2);
-      c.beginPath();c.moveTo(0,-28);c.lineTo(-10,-17);c.lineTo(8,-12);c.lineTo(-8,6);
-      c.lineTo(9,1);c.lineTo(-8,25);c.lineTo(8,20);c.stroke();
-      c.fillRect(-1,-40,2,67);c.strokeRect(-7,30,14,14);
-      c.fillRect((seed+i)%2?-5:2,32,3,10); c.restore();
-    }
-    for(let i=0;i<24;i++){
-      const u=frac(sample(seed,i)+t*.35);
-      c.fillStyle='#ff7858a1';
-      c.fillRect(-430+sample(seed,i+22)*935,490-u*1040,2,7+22*sample(seed,i+59));
-    }
-  }
-
-  function orbit(f){
-    const {ctx:c,t,w,h,seed,accent}=f;
-    for(let i=0;i<116;i++){
-      const sx=sample(seed,2*i)*w, sy=sample(seed,2*i+1)*h;
-      const pulse=.72+.28*sin(t*8+i);
-      if(i%8===0)diamond(c,sx,sy,(3+sample(seed,i)*6)*pulse,'#fff5f0c0');
-      else{c.fillStyle=i%3?'#ccedffbe':'#ffd5ddbc';c.fillRect(sx,sy,2*pulse,2*pulse);}
-    }
-    stage(f,-.42);
-    halo(c,-90,50,490,'#7f4af65c');halo(c,62,106,330,'#1769ff70');
-    for(let i=0;i<5;i++){
-      const radius=230+i*71, yRatio=.42+i*.055;
-      const a=(i*2.38+t*2.86+.56*enter(t)+sample(seed,i)*.69);
-      c.rotate(.13);
-      c.save();c.scale(1,yRatio);
-      ring(c,radius,'#aba0ff60',2);
-      ring(c,radius,'#bcceff99',4,a-1.03,a);
-      ring(c,radius,'#ffead777',9,a-.26,a);
-      c.restore();
-      const xx=radius*cos(a),yy=yRatio*radius*sin(a);
-      halo(c,xx,yy,69,i%2?accent+'c0':'#71c2fff1');
-      diamond(c,xx,yy,16-i,'#fff8dc');
-    }
-    for(let i=0;i<7;i++){
-      const xx=-860+1750*frac(sample(seed,i+26)+t*.82),yy=-540+sample(seed,i+83)*1050;
-      const g=c.createLinearGradient(xx-188,yy,xx,yy);
-      g.addColorStop(0,'#a586ff00');g.addColorStop(1,'#fffbdabe');
-      c.fillStyle=g;c.fillRect(xx-188,yy,188,2);
-      diamond(c,xx,yy,6,'#f4ffff');
-    }
-  }
-
-  function ink(f){
-    const {t,seed,accent}=f;
-    const c=stage(f,-.23+t*.09);
-    const sweep=1-Math.pow(1-min(1,t*1.75),3);
-    halo(c,-16,0,460,'#a2d9ea45');
-    // Vary the thickness and radius along an open brush stroke. Dry bristles
-    // at the outside of the spiral leave irregular unpainted strips.
-    const start=-PI*.77;
-    c.fillStyle='#0b101edf';
-    c.beginPath();
-    for(let i=0;i<=120;i++){
-      const p=i<60?1:-1, u=i<60?i/60:(120-i)/60;
-      const a=start+tau*u*sweep*.96;
-      const taper=Math.pow(1-u,.55)*min(1,u*14);
-      const radius=282-58*u+8*sin(3*a)+p*taper*(62+9*sin(5*a)+4*sin(15*a));
-      c.lineTo(radius*cos(a),radius*sin(a));
-    }
-    c.fill();
-    c.lineCap='round';
-    for(let i=1;i<17;i++){
-      const depth=i%2?1:-1;
-      const offset=depth*(22+sample(seed,i)*32);
-      const length=(.76+sample(seed,i+40)*.21)*sweep*tau;
-      c.beginPath();
-      for(let j=0;j<=45;j++){
-        const u=j/45, a=start+length*u;
-        const radius=282-58*u+offset*(1.1-u*.59)+9*sin(3*a+i*.28);
-        c.lineTo(radius*cos(a),radius*sin(a));
-      }
-      c.strokeStyle=i%4===1?'#dfffff8a':i%4===3?accent+'8a':'#151627be';
-      c.lineWidth=1.1+sample(seed,i+80)*5;c.stroke();
-    }
-    for(let i=0;i<85;i++){
-      const u=sample(seed,2*i),a=start+tau*u;
-      if(u>sweep)continue;
-      const v=t-u*.25, radius=253+sample(seed,i+47)*(90+224*v);
-      const xx=cos(a)*radius,yy=sin(a)*radius;
-      const size=1+Math.pow(sample(seed,i+75),5)*16;
-      c.fillStyle=i%7===0?'#ff6b5aae':i%4===0?'#d3fffba1':'#080c1dd9';
-      c.beginPath();c.ellipse(xx,yy,size*(1.9-v*.56),size*.81,a,0,tau);c.fill();
-    }
-    c.rotate(-.27);
-    c.fillStyle='#fe6151b0';
-    c.beginPath();c.moveTo(-585,167);
-    c.quadraticCurveTo(-274,179,195,105);c.quadraticCurveTo(-155,191,-585,167);c.fill();
-  }
-
-  return {time,vision,fortune,ward,orbit,ink};
-})();
-
-// Score each character separately. The instrument sets the attack, decay and
-// overtone, the rhythm gives note onsets, and each number is a MIDI pitch.
-const SkillSound=(()=>{
-  const instruments={
-    harp:   ['sine',.008,.53,2.01,.15],
-    reed:   ['triangle',.066,.55,2.00,.055],
-    glass:  ['sine',.014,.66,2.71,.10],
-    mallet: ['sine',.005,.32,3.03,.115],
-    strings:['triangle',.025,.42,1.01,.23],
-    chime:  ['sine',.023,.63,1.502,.21],
-    bell:   ['sine',.006,.57,2.43,.17],
-    synth:  ['triangle',.009,.37,2.00,.10]
-  };
-  const rhythm={
-    lift:[.05,.21,.35,.62], skip:[.06,.145,.44,.535],
-    drift:[.09,.38,.68],   race:[.04,.13,.22,.32,.56],
-    pulse:[.04,.25,.46,.67],cascade:[.025,.135,.28,.47,.72],
-    arc:[.07,.18,.39,.49,.74], pause:[.065,.18,.65]
-  };
-  const scores={
-    saki:   ['harp','cascade',62,69,74,78,81],
-    nodoka: ['synth','pulse',76,72,79,84],
-    yuuki:  ['strings','race',62,69,71,74,81],
-    koromo: ['chime','drift',74,69,62],
-    hisa:   ['mallet','pause',69,70,76],
-    mako:   ['reed','pulse',67,62,65,60],
-    mihoko: ['glass','lift',65,72,77,81],
-    kana:   ['strings','arc',62,57,69,74,76],
-    shizuno:['bell','drift',55,62,67],
-    ako:    ['mallet','race',74,79,74,83,86],
-    kuro:   ['bell','cascade',60,67,72,76,84],
-    yuu:    ['reed','drift',64,67,72],
-    teru:   ['glass','arc',76,71,65,71,76],
-    sumire: ['mallet','pause',76,76,64],
-    toki:   ['bell','pulse',81,76,72,69],
-    ryuuka: ['harp','skip',67,74,69,76],
-    touka:  ['strings','lift',60,64,67,79],
-    momoko: ['glass','pause',74,73,66],
-    yumi:   ['strings','pulse',71,67,64,76],
-    jun:    ['reed','arc',69,65,60,65,72],
-    komaki: ['chime','cascade',62,67,69,74,72],
-    tomoe:  ['harp','drift',69,76,74],
-    haru:   ['mallet','skip',72,72,79,79],
-    hatsumi:['reed','lift',67,69,74,72],
-    kasumi: ['chime','drift',60,67,72],
-    arata:  ['mallet','cascade',72,69,67,64,52],
-    sera:   ['strings','lift',55,62,67,74],
-    awai:   ['glass','arc',76,83,78,71,88],
-    suzu:   ['synth','race',55,60,62,65,72],
-    yuuko:  ['harp','skip',65,69,72,69],
-    hiroe:  ['synth','skip',67,72,76,84],
-    kinue:  ['harp','pause',69,76,72],
-    kyouko: ['mallet','arc',71,67,69,65,62],
-    shiromi:['chime','pause',67,65,69],
-    aislinn:['harp','lift',72,79,76,84],
-    kurumi: ['mallet','pause',74,67,55],
-    sae:    ['bell','pulse',66,60,59,54],
-    toyone: ['strings','cascade',57,64,69,72,76],
-    hajime: ['bell','skip',67,79,79,67],
-    tomoki: ['synth','race',72,76,79,83,86],
-    takami: ['reed','lift',60,65,69,72],
-    seiko:  ['mallet','arc',72,69,62,69,81],
-    izumi:  ['synth','race',64,71,76,78,83],
-    hiroko: ['mallet','pulse',67,71,74,71],
-    miharu: ['harp','pulse',76,72,69,67],
-    sumiyo: ['chime','pause',57,64,69],
-    seika:  ['harp','cascade',64,66,68,71,76],
-    satomi: ['mallet','lift',72,67,64,79],
-    kaori:  ['glass','race',72,81,79,76,84],
-    mutsuki:['reed','skip',60,67,72,67]
-  };
-
-  // Short filtered bursts share one repeatable noise sample per context.
-  // Generating audio never consumes the match's random-number stream.
-  const buffers=new WeakMap();
-  function noise(ctx){
-    if(buffers.has(ctx))return buffers.get(ctx);
-    const buffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
-    const samples=buffer.getChannelData(0);
-    let seed=1031;
-    for(let i=0;i<samples.length;i++){
-      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-      samples[i]=seed/2147483648-1;
-    }
-    buffers.set(ctx,buffer);
-    return buffer;
-  }
-  const hz=note=>440*Math.pow(2,(note-69)/12);
-  let active;
-  function stop(){
-    if(!active)return;
-    const {ctx,out,sources}=active;
-    active=null;
-    if(ctx.state==='closed')return;
-    const t=ctx.currentTime;
-    // Fade this cue only. Speech, discard and settlement audio use other buses.
-    const level=out.gain.value;
-    out.gain.cancelScheduledValues(t);
-    out.gain.setValueAtTime(level,t);
-    out.gain.linearRampToValueAtTime(0,t+.024);
-    for(const src of sources){
-      try{src.stop(t+.03)}catch{/* Already ended on older WebKit. */}
-    }
-  }
-  function play(ctx,character,{blocked=false,speed=1,voiced=false}={}){
-    stop();
-    const id=character?.id,score=scores[id];
-    if(!ctx?.createGain||ctx.state==='closed'||!Array.isArray(score))return;
-    const theme=SKILL_LINES[id].theme;
-    const [instrument,pattern,...notes]=score;
-    const [wave,attack,tail,ratio,harmonic]=instruments[instrument];
-    const scale=speed>=2 ? .67 : 1;
-    const start=ctx.currentTime+.014;
-    const out=ctx.createGain(),scene=ctx.createGain();
-    const cue=active={ctx,out,sources:[]};
-    try{
-      out.gain.value=voiced ? .44 : .81;
-      // Keep the cue's attack, then make space for quieter syllables.
-      if(voiced){
-        out.gain.setValueAtTime(.44,start);
-        out.gain.linearRampToValueAtTime(.34,start+.09*scale);
-      }
-      out.connect(ctx.destination);
-      scene.connect(out);
-      // A single, subdued early reflection. No feedback or long reverb tails.
-      const echo=ctx.createDelay(),wet=ctx.createGain();
-      echo.delayTime.value=.102*scale;
-      wet.gain.value=.16;
-      scene.connect(echo).connect(wet).connect(out);
-      let last,latest=0;
-      function shape(source,signal,at,len,level,rise,pan,channel){
-        const t=start+at*scale,d=len*scale,end=t+d;
-        const env=ctx.createGain();
-        env.gain.setValueAtTime(0,t);
-        env.gain.linearRampToValueAtTime(level,t+Math.min(rise*scale,d*.3));
-        env.gain.exponentialRampToValueAtTime(level*.36,t+d*.47);
-        env.gain.exponentialRampToValueAtTime(.00001,end);
-        signal.connect(env);
-        if(ctx.createStereoPanner&&pan){
-          const stereo=ctx.createStereoPanner();
-          stereo.pan.value=pan;
-          env.connect(stereo).connect(channel);
-        }else env.connect(channel);
-        source.start(t);
-        // Keep the destination connected for the final reflection.
-        source.stop(end+.12*scale);
-        cue.sources.push(source);
-        if(end>latest){last=source;latest=end}
-      }
-      function tone(at,len,from,to,level,pan=0,type='sine',rise=.008,channel=scene){
-        const source=ctx.createOscillator();
-        source.type=type;
-        source.frequency.setValueAtTime(from,start+at*scale);
-        if(from!==to)source.frequency.exponentialRampToValueAtTime(to,start+(at+len)*scale);
-        shape(source,source,at,len,level,rise,pan,channel);
-      }
-      function sweep(at,len,from,to,gain,rise,pan=0,channel=scene){
-        const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
-        source.buffer=noise(ctx);
-        filter.type='bandpass';filter.Q.value=1.2;
-        filter.frequency.setValueAtTime(from,start+at*scale);
-        filter.frequency.exponentialRampToValueAtTime(to,start+(at+len)*scale);
-        source.connect(filter);
-        shape(source,filter,at,len,gain,rise,pan,channel);
-      }
-      const base=hz(notes[0]);
-      switch(theme){
-        case 'bloom':
-          sweep(0,.77,630,3600,.071,.20,-.24);
-          tone(.42,.65,base*2,base*2.02,.017,.36,'sine',.15);
-          break;
-        case 'tide':
-          sweep(0,.92,340,1260,.099,.26,-.37);
-          sweep(.38,.79,1070,320,.076,.19,.38);
-          tone(.055,.18,base*.57,base*1.33,.04);
-          break;
-        case 'frost':
-          for(const [i,f] of [1.5,2.25,3].entries())
-            tone(.115*i,.24,base*f,base*f*.98,.021-i*.004,i%2 ? .5 : -.44);
-          sweep(.1,.46,3000,1050,.049,.013);
-          break;
-        case 'flame':
-          sweep(0,.54,195,1550,.16,.08);
-          sweep(.26,.64,830,220,.126,.13);
-          tone(.135,.34,base,base*.36,.046,0,'triangle');
-          break;
-        case 'thunder':
-          sweep(.015,.29,2250,240,.152,.005);
-          tone(.08,.34,202,81,.051,0,'triangle');
-          sweep(.133,.51,387,154,.144,.04,.3);
-          break;
-        case 'orbit':
-          tone(.035,.96,base*.5,base*.503,.039,-.38,'sine',.18);
-          tone(.17,.93,base*.75,base*.754,.032,.38,'sine',.21);
-          break;
-        case 'vision':
-          tone(0,.23,base*.5,base*2,.023,-.42,'sine',.024);
-          for(const t of [.22,.302])tone(t,.09,base*1.5,base*1.5,.026,.4);
-          break;
-        case 'time':
-          for(const i of [0,1,2,3]){
-            const at=.04+i*.21,pan=i%2 ? .39 : -.39;
-            sweep(at,.07,2500,900,.084,.003,pan);
-            tone(at,.08,i%2?1210:980,460,.025,pan);
-          }
-          break;
-        case 'ward':
-          tone(0,.73,base*.75,base*.736,.053,0,'triangle',.012);
-          tone(.05,.79,base*1.514,base*1.5,.023,.44,'sine',.06);
-          sweep(.38,.30,460,1940,.082,.075);
-          break;
-        case 'gust':
-          sweep(0,.65,450,2100,.096,.15,-.56);
-          sweep(.29,.69,1750,380,.082,.16,.56);
-          tone(.22,.52,base,base*1.5,.019,.33,'sine',.14);
-          break;
-        case 'fortune':
-          for(const [i,at] of [.03,.26,.42,.51].entries()){
-            tone(at,.19,base*2.01,base*2,.023-i*.004,i%2 ? .36 : -.32);
-            sweep(at,.065,1710,800,.062,.003);
-          }
-          break;
-        case 'ink':
-          sweep(.035,.31,2350,710,.082,.053,-.28);
-          sweep(.24,.44,600,2460,.065,.078,.32);
-          tone(.41,.22,base*.8,base*.33,.036);
-          break;
-      }
-      notes.forEach((note,i)=>{
-        const at=rhythm[pattern][i];
-        if(blocked&&at>.40)return;
-        const f=hz(note),pan=(i/(notes.length-1)-.5)*.74;
-        const final=i===notes.length-1;
-        const level=i===0 ? .068 : final ? .062 : .049;
-        tone(at,final?tail+.14:tail,f,f,level,pan,wave,attack);
-        tone(at,tail*.72,f*ratio,f*ratio,level*harmonic,-pan,'sine',attack*.8);
-      });
-      if(blocked){
-        scene.gain.setValueAtTime(1,start+.39*scale);
-        scene.gain.linearRampToValueAtTime(0,start+.46*scale);
-        sweep(.394,.23,2240,320,.15,.004,0,out);
-        tone(.405,.36,332,118,.067,0,'triangle',.004,out);
-        tone(.50,.44,216,155,.044,0,'sine',.016,out);
-      }
-      last.onended=()=>{
-        if(active===cue)active=null;
-        out.disconnect();
-      };
-    }catch{
-      // Unsupported audio nodes must never interrupt play.
-      out.disconnect();
-      active=null;
-    }
-  }
-  return {play,stop};
 })();
 
 // Web builds fetch only the chosen language. Offline builds include both packs.
@@ -6197,7 +2903,11 @@ const SkillAudio=(()=>{
     return response.arrayBuffer();
   }
   function clip(ctx,key){
-    if(cache.has(key))return cache.get(key);
+    if(cache.has(key)){
+      const task=cache.get(key);
+      cache.delete(key);cache.set(key,task);
+      return task;
+    }
     if(cache.size>=10)cache.delete(cache.keys().next().value);
     const task=bytes(key).then(data=>new Promise((ok,fail)=>ctx.decodeAudioData(data,ok,fail)))
       .catch(()=>{if(cache.get(key)===task)cache.delete(key);return null;});
@@ -6209,6 +2919,15 @@ const SkillAudio=(()=>{
     const ctx=app.audioContext();
     if(ctx)for(const id of ids)clip(ctx,voiceKey(id));
   }
+  // A preview may wait briefly before raising its curtain. Live turns never wait.
+  function ready(id){
+    if(!app.preferences.voice||!app.preferences.sfx)return Promise.resolve();
+    const ctx=app.audioContext();
+    if(!ctx)return Promise.resolve();
+    let timer;
+    const limit=new Promise(resolve=>{timer=setTimeout(resolve,1600);});
+    return Promise.race([clip(ctx,voiceKey(id)),limit]).finally(()=>clearTimeout(timer));
+  }
   function endSample(status){
     const update=sample;
     sample=null;
@@ -6216,7 +2935,7 @@ const SkillAudio=(()=>{
   }
   function stop(){
     serial++;
-    SkillSound.stop();
+    if(typeof SkillSound!=='undefined')SkillSound.stop();
     endSample('idle');
     if(!speaking)return;
     const {source,gain,ctx}=speaking;
@@ -6241,6 +2960,7 @@ const SkillAudio=(()=>{
         endSample('idle');
       }
     };
+    if(typeof RoomMusic!=='undefined')RoomMusic.duck(buffer.duration+delay+.1);
     source.start(ctx.currentTime+delay);
     speaking={ctx,source,gain};
   }
@@ -6267,6 +2987,7 @@ const SkillAudio=(()=>{
     const ctx=app.audioContext();
     if(!ctx||document.hidden)return;
     const voiced=app.preferences.voice, stamp=serial, start=performance.now();
+    if(typeof RoomMusic!=='undefined')RoomMusic.duck(2.3);
     try{SkillSound.play(ctx,character,{speed,blocked:!!blocked,voiced});}catch{}
     if(!voiced)return;
     const key=voiceKey(character.id);
@@ -6282,153 +3003,324 @@ const SkillAudio=(()=>{
     }).catch(()=>{}); // Caption and the instrumental cue still work without a decoder.
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
-  return {prepare,play,audition,stop};
+  return {prepare,ready,play,audition,stop};
 })();
 
-// A single stage is shared by live play and the gallery. It never mutates the hand.
-const SkillScene=(()=>{
-  const themes={...SkillMagic,...SkillNature};
-  const colors={
-    bloom:['#4a132c','#ff7d9a'],tide:['#102856','#6cdfff'],frost:['#24426d','#9ee9ff'],
-    flame:['#5f171b','#ff9857'],thunder:['#502248','#ffcf60'],gust:['#0d4246','#87f5d0'],
-    time:['#35205c','#d0a3ff'],vision:['#082d51','#5cfaff'],fortune:['#542f0a','#ffd05d'],
-    ward:['#551321','#ff6966'],orbit:['#221545','#aa9aff'],ink:['#172730','#a2e2ed']
+// Original miniature scores. One cell per eighth note, 1–9 are scale degrees,
+// "-" sustains the previous note, "." leaves space. Chords use the same key.
+// The accompaniment plays chord intervals (1, 3, 5, 7), not absolute pitches.
+const RoomMusic=(()=>{
+  const songs={
+    sakura:{
+      title:'樱风手帖',key:62,bpm:82,lead:'felt',back:'harp',air:[1050,.009],
+      chords:'1563412536452511',pattern:'.153.351',
+      tune:'3-5-6-53 2--.5-32 1-3-6--5 3---..23 4-6-8-96 5--.3--1 2-4-6-54 2---..12 '+
+        '3--5.7-5 6-8-9--8 6-4-1-46 5---..32 4--.6-43 2-5-7-92 3-2-1--- ....5-32'
+    },
+    clubroom:{
+      title:'放课后圆舞曲',key:58,bpm:98,lead:'reed',back:'felt',air:[630,.009],
+      chords:'1436251516432511',pattern:'..3.5.',
+      tune:'5--321 6---.4 3-5-7- 6--.31 2-4-6- 7---.2 3-5-8- 7--.65 '+
+        '8--.35 6-8-9- 6--.41 3---.5 4-3-2- 7--.92 1----- ..1-3-'
+    },
+    rain:{
+      title:'玻璃雨',key:63,bpm:66,lead:'tine',back:'felt',air:[2050,.012],
+      chords:'6245362563412456',pattern:'.3.7..5.',swing:.19,
+      tune:'..3--.53 4---..24 6--.8-76 5---.... .7-53--. 1---..31 2-.4.6-5 2---..32 '+
+        '1--.3--5 7--..3-- 6---.4-6 5---3--. 4--.2-34 6--8.6-4 5---..23 1-------'
+    },
+    lodge:{
+      title:'山间萤火',key:55,bpm:91,lead:'flute',back:'harp',air:[1420,.008],
+      chords:'6154612561454251',pattern:'15.35.',
+      tune:'6--.53 5-3.12 5--.32 1---.. 3-56-- 8-9.85 6--.21 2----- '+
+        '6-8.96 5--.31 6--.86 5--.32 1-4.68 9--.64 5-2.32 1-----'
+    },
+    snow:{
+      title:'初雪来信',key:56,bpm:72,lead:'glass',back:'tine',air:[380,.015],
+      chords:'1325412543612511',pattern:'.1.5.7',
+      tune:'8---75 3---.. .4-62- 5---32 1-4-6- 5---.3 2-6-4- 2----- '+
+        '6--.48 7-5-3- 6---.3 5--.31 4-6-9- 7---52 3-2-1- --....'
+    },
+    arena:{
+      title:'决胜之夏',key:60,bpm:108,lead:'bow',back:'felt',air:[540,.014],
+      chords:'6451632545612351',pattern:'1.53.153',
+      tune:'3-3.6--8 6-4.1--- 2-5-7-95 8---..53 6.68.9-8 7---5-3- 4-2.4-6- 5---..32 '+
+        '4--61-46 5--72-57 8--9.6-3 5---.3-1 2-46.9-6 7--.3-57 9-7-5-2- 1-----..'
+    }
   };
-  let current=null;
-  function compose(c,blocked,duration,preview){
-    const {theme,line,ja}=SKILL_LINES[c.id];
-    const reading=preview&&app.preferences.voiceLanguage==='ja'?'<span class="sc-reading" lang="ja">'+ja+'</span>':'';
-    const [base,glow]=colors[theme], el=document.createElement('dialog');
-    el.id='skillScene';
-    el.setAttribute('aria-labelledby','skillHeadline');
-    el.setAttribute('aria-describedby','skillDialogue');
-    el.dataset.theme=theme;
-    el.dataset.duration=duration;
-    el.dataset.motion=app.motionEnabled?'full':'still';
-    const values={base,glow,accent:c.color,length:duration+'ms'};
-    for(const [k,v] of Object.entries(values))el.style.setProperty('--sc-'+k,v);
-    el.innerHTML='<div class="sc-stage">'+
-      '<canvas class="sc-horizon" aria-hidden="true"></canvas>'+
-      '<div class="sc-focus"><div class="skill-actor">'+characterPortrait(c)+'</div></div>'+
-      '<div class="sc-glass"></div><div class="sc-ray"></div><div class="sc-flare"></div>'+
-      '<div class="sc-dust" aria-hidden="true"></div>'+
-      '<div class="sc-bounds" aria-hidden="true"></div>'+
-      '<div class="sc-wordmark">'+
-        '<div class="sc-cast"><span>'+c.school+'</span><b>'+c.name+'</b></div>'+
-        '<h2 id="skillHeadline" aria-label="'+c.skill+'">'+Array.from(c.skill,(letter,i)=>
-          '<span aria-hidden="true" style="--i:'+i+'">'+letter+'</span>').join('')+'</h2>'+
-        '<div class="sc-rule" aria-hidden="true"><i></i><i></i><i></i></div>'+
-        '<p id="skillDialogue">「'+line+'」'+reading+'</p>'+
-        (blocked?'<p class="sc-blocked">被「'+blocked+'」抵消</p>':'')+
-      '</div>'+
-      '<div class="sc-tag">'+(preview?'技能预览':'技能发动')+'</div>'+
-      '<button type="button" class="sc-skip" autofocus>跳过 <svg viewBox="0 0 22 16" aria-hidden="true"><path d="M2 2L9 8 2 14M11 2L18 8 11 14" stroke="currentColor" stroke-width="2.5" fill="none"/></svg></button>'+
-      '<div class="sc-time"></div></div>';
-    const dust=el.querySelector('.sc-dust');
-    for(let i=0;i<21;i++){
-      const part=document.createElement('i');
-      part.style.cssText='--x:'+((i*47+12)%101)+'%;--y:'+((i*31+21)%102)+'%;--sz:'+(i%4+1)+'px;--delay:'+(-i*.053*duration)+'ms';
-      dust.append(part);
-    }
-    const img=el.querySelector('img');
-    img.addEventListener('error',()=>{
-      const avif=el.querySelector('source');
-      if(avif)avif.remove();
-      else img.hidden=true;
-    });
-    return el;
+  function room(){
+    const id=document.documentElement.dataset.room;
+    return Object.hasOwn(songs,id)?id:'sakura';
   }
-  function paint(scene,c){
-    const {el}=scene;
-    const canvas=el.querySelector('canvas');
-    const ctx=canvas.getContext('2d');
-    if(!ctx)return;
-    const theme=SKILL_LINES[c.id].theme;
-    const f={ctx,accent:c.color,seed:ROSTER.findIndex(p=>p.id===c.id)+1};
-    function fit(){
-      const w=canvas.clientWidth,h=canvas.clientHeight;
-      const scale=Math.min(devicePixelRatio||1,1.6,Math.sqrt(1280000/Math.max(1,w*h)));
-      canvas.width=Math.max(1,Math.ceil(w*scale));
-      canvas.height=Math.max(1,Math.ceil(h*scale));
-      ctx.setTransform(scale,0,0,scale,0,0);
-      const tall=h>w*1.12;
-      Object.assign(f,{w,h,tall,r:Math.min(w,h)*.42,x:w*(tall ? .44 : .32),y:h*(tall ? .67 : .41)});
+  const scale=[0,2,4,5,7,9,11];
+  const pitch=(key,n)=>key+12*Math.floor(n/7)+scale[n%7];
+  const hz=midi=>440*2**((midi-69)/12);
+
+  // Attack, decay, relative harmonics. A second, shorter voice on the lead
+  // lets the brighter partials die away before the body of each note.
+  const voices={
+    felt: [.009,1.6,1,.42,.18,.06,.038,.02],
+    harp: [.005,.94,1,.29,.27,.09,.025,.03],
+    reed: [.075,1.9,1,.08,.34,.03,.09],
+    tine: [.012,2.2,1,.16,.06,.02,.05],
+    flute:[.095,2.6,1,.16,.045,.01],
+    glass:[.019,1.9,1,.05,.12,.01,.025],
+    bow:  [.085,2.7,1,.38,.27,.16,.07,.03],
+    bass: [.026,1.9,1,.56,.17,.078,.01]
+  };
+  const banks=new WeakMap();
+  function bank(ctx){
+    if(!banks.has(ctx))banks.set(ctx,{});
+    return banks.get(ctx);
+  }
+  function timbre(ctx,name){
+    const cache=bank(ctx);
+    if(!cache[name]){
+      const harmonics=new Float32Array([0,...voices[name].slice(2)]);
+      cache[name]=ctx.createPeriodicWave(new Float32Array(harmonics.length),harmonics);
     }
-    function draw(t){
-      f.t=t;
-      ctx.clearRect(0,0,f.w,f.h);
-      ctx.save();
-      try{themes[theme](f);}finally{ctx.restore();}
-    }
-    fit();
-    const start=performance.now();
-    let last=-Infinity;
-    function animate(now){
-      if(scene!==current)return;
-      if(now-last>=31){
-        last=now;
-        draw(Math.max(0,Math.min(1,(now-start)/scene.duration)));
+    return cache[name];
+  }
+  function noise(ctx){
+    const cache=bank(ctx);
+    if(!cache.noise){
+      const buffer=ctx.createBuffer(1,32000,16000),data=buffer.getChannelData(0);
+      let seed=3011;
+      for(let i=0;i<data.length;i++){
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        data[i]=seed/2147483648-1;
       }
-      scene.raf=requestAnimationFrame(animate);
+      cache.noise=buffer;
     }
-    scene.resize=()=>{fit();if(el.dataset.motion==='still')draw(.48);};
-    window.addEventListener('resize',scene.resize);
-    if(el.dataset.motion==='still')draw(.48);
-    else animate(start);
+    return cache.noise;
   }
-  function finish(scene,advance){
-    if(!scene || current!==scene)return;
-    current=null;
-    clearTimeout(scene.timeout);
-    cancelAnimationFrame(scene.raf);
-    if(scene.resize)window.removeEventListener('resize',scene.resize);
-    if(scene.el?.open)scene.el.close();
-    scene.el?.remove();
-    SkillAudio.stop();
-    if(advance)scene.onEnd?.();
-  }
-  function cancel(){finish(current,false)}
-  function play(c,{speed=1,blocked='',preview=false,onEnd}={}){
-    if(current)return;
-    const duration=preview?2680:speed===2?1700:2240;
-    const scene=current={onEnd,duration};
-    const start=performance.now();
-    const skip=()=>finish(scene,true);
-    // Even if effects are unavailable, the next action must always run once.
-    scene.timeout=setTimeout(skip,duration);
-    try{
-      const el=scene.el=compose(c,blocked,duration,preview);
-      el.addEventListener('click',e=>{e.stopPropagation();skip();});
-      el.addEventListener('cancel',e=>{e.preventDefault();skip();});
-      el.addEventListener('keydown',e=>{
-        e.stopPropagation();
-        if(['Escape',' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)skip();}
-      });
-      document.body.appendChild(el);
-      el.showModal();
-      // Let a long line finish at its own pace. A missing or cancelled clip
-      // never holds the table, and a manual skip always releases it at once.
-      function hold(remaining){
-        const total=Math.ceil(performance.now()-start+remaining);
-        if(current!==scene||total<=scene.duration)return;
-        scene.duration=total;
-        el.dataset.duration=total;
-        el.style.setProperty('--sc-length',total+'ms');
-        clearTimeout(scene.timeout);
-        scene.timeout=setTimeout(skip,remaining);
+
+  const layers={music:null,ambience:null},positions=new Map();
+  let unlocked=false,away=false,playing=false,final=false,riichi=0,duckUntil=0;
+  function start(ctx,id,music){
+    const song=songs[id],bars=song.tune.split(' '),meter=song.pattern.length;
+    const sources=new Set(),mix=ctx.createGain(),level=ctx.createGain(),focus=ctx.createGain();
+    mix.connect(level).connect(focus).connect(ctx.destination);
+    level.gain.value=0;
+    // One quiet early reflection, shared by all instruments.
+    const echo=ctx.createDelay(1),send=ctx.createGain();
+    echo.delayTime.value=9/song.bpm;
+    send.gain.value=.14;
+    echo.connect(send).connect(mix);
+    function channel(pan){
+      const node=ctx.createStereoPanner?.()||ctx.createGain();
+      if(node.pan)node.pan.value=pan;
+      node.connect(mix);
+      node.connect(echo);
+      return node;
+    }
+    const left=channel(-.24),right=channel(.21);
+    let step=music?(positions.get(id)||0):0;
+    let timer,next=ctx.currentTime+.035,stopping=false,volume=0;
+    function dispose(){
+      for(const node of [left,right,echo,send,mix,level,focus])node.disconnect();
+    }
+    function add(source,amp,t,end,extra){
+      sources.add(source);
+      source.onended=()=>{
+        sources.delete(source);
+        source.disconnect();
+        amp.disconnect();
+        extra?.disconnect();
+        if(!sources.size&&stopping)dispose();
+      };
+      source.start(t);
+      if(end)source.stop(end);
+    }
+    function tone(t,freq,length,gain,attack,wave,to,channel=right){
+      const osc=ctx.createOscillator(),env=ctx.createGain();
+      if(wave)osc.setPeriodicWave(timbre(ctx,wave));
+      osc.frequency.value=freq;
+      if(to){
+        osc.frequency.setValueAtTime(freq,t);
+        osc.frequency.exponentialRampToValueAtTime(to,t+length);
       }
-      SkillAudio.play(c,{speed,blocked,duration,hold});
-      paint(scene,c);
-    }catch{
-      if(!scene.el?.open)skip();
+      env.gain.setValueAtTime(0,t);
+      env.gain.linearRampToValueAtTime(gain,t+attack);
+      if(wave){
+        const held=attack>.06;
+        env.gain.exponentialRampToValueAtTime(gain*(held ? .54 : .12),t+length*(held ? .64 : .54));
+      }
+      env.gain.exponentialRampToValueAtTime(.00001,t+length);
+      osc.connect(env).connect(channel);
+      add(osc,env,t,t+length+.01);
+    }
+    function play(t,midi,voice,duration,gain,solo=false){
+      const [attack,decay]=voices[voice],freq=hz(midi);
+      const length=Math.min(decay,duration+.36);
+      tone(t,freq,length,gain,attack,voice,null,solo?right:left);
+      if(solo){
+        const sustained=attack>.06;
+        const ratio=sustained?1.003:voice==='glass'?2.714:voice==='tine'?3.02:2.008;
+        tone(t+.004,freq*ratio,sustained?length:.34,gain*(sustained ? .29 : .17),attack,null,null,left);
+      }
+    }
+    function weather(){
+      const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),amp=ctx.createGain();
+      const [freq,gain]=song.air;
+      src.buffer=noise(ctx);
+      src.loop=true;
+      filter.type='bandpass';
+      filter.frequency.value=freq;
+      filter.Q.value=id==='rain' ? .48 : .85;
+      amp.gain.value=gain;
+      src.connect(filter).connect(amp).connect(mix);
+      add(src,amp,ctx.currentTime,null,filter);
+    }
+    function outside(t,bar){
+      if(id==='rain'){
+        tone(t+.09*(bar%5),830+(bar*137)%450,.18,.005,.004,null,620);
+        tone(t+.65,1410,.1,.0025,.003,null,1050);
+      }else if(id==='sakura'&&bar%5===1){
+        tone(t,1630,.35,.005,.038,null,2290);
+        tone(t+.24,2100,.31,.0035,.015,null,1460);
+      }else if(id==='lodge'&&bar%4===1){
+        for(let j=0;j<3;j++)tone(t+j*.11,2840,.12,.002,.026,null,3230);
+      }else if(id==='clubroom'&&bar%7===3){
+        tone(t,1180,.6,.003,.07,null,890);
+      }else if(id==='snow'||id==='arena'){
+        const wind=ctx.createBufferSource(),amp=ctx.createGain(),filter=ctx.createBiquadFilter();
+        wind.buffer=noise(ctx);
+        wind.loop=true;
+        filter.type='bandpass';
+        filter.frequency.value=id==='snow'?230:840;
+        amp.gain.setValueAtTime(0,t);
+        amp.gain.linearRampToValueAtTime(.023,t+1.2);
+        amp.gain.linearRampToValueAtTime(0,t+3.1);
+        wind.connect(filter).connect(amp).connect(mix);
+        add(wind,amp,t,t+3.11,filter);
+      }
+    }
+    function arrange(t,bar,i,beat){
+      const b=bar%bars.length,root=Number(song.chords[b])-1,key=song.key;
+      const chord=degree=>pitch(key-12,root+degree-1);
+      // The bridge thins the melody and reverses the picking pattern. The
+      // return switches soloists. Phrasing varies over a 48-bar cycle.
+      const section=Math.floor(bar/bars.length)%3;
+      const voice=section===2?song.back:song.lead;
+      const accent=(1+.075*Math.sin(step*1.71))*(playing ? .81 : 1);
+      const lead=Number(bars[b][i]);
+      if(lead&&(section!==1||b%4>=2||riichi)){
+        let held=1;
+        while(bars[b][i+held]==='-')held++;
+        const level=voices[voice][0]>.06 ? .048 : .066;
+        play(t+.012,pitch(key,lead-1),voice,beat*held,level*accent,true);
+      }
+      const pick=Number(song.pattern[section===1?meter-i-1:i]);
+      if(pick)play(t+.017,chord(pick),song.back,beat*2,.029*accent);
+      if(!i){
+        play(t,chord(1)-12,'bass',beat*meter,.055*accent);
+        if(section!==0||final)play(t+.03,chord(3),'bow',beat*meter,.023*accent);
+      }
+      if(i===meter/2&&(playing||id==='arena')){
+        play(t,chord(5)-12,'bass',beat*2,.032*accent);
+      }
+      // An extra low ostinato enters in the last round. Riichi adds a
+      // heartbeat, then an answering offbeat for multiple declarations.
+      if((final||riichi)&&i%2===1)play(t,chord(i%4===1?1:5),'harp',.21,.023*accent);
+      if(riichi&&(!i||i===meter/2||(riichi>1&&i===meter-1))){
+        tone(t,101,.32,.065,.008,null,48);
+      }
+    }
+    function tick(){
+      if(stopping||ctx.state==='closed')return;
+      if(ctx.state==='suspended'||ctx.state==='interrupted'){
+        ctx.addEventListener('statechange',tick,{once:true});
+        return;
+      }
+      const now=ctx.currentTime;
+      // Never "catch up" a long main-thread stall by firing a burst of notes.
+      if(next<now)next=now+.015;
+      const tempo=music?(final?5:0)+Math.min(2,riichi)*6:0;
+      const beat=30/(song.bpm+tempo);
+      const i=step%meter,bar=Math.floor(step/meter);
+      if(music)arrange(next,bar,i,beat);
+      else outside(next,bar);
+      step+=music?1:meter;
+      next+=music?beat*(1+(song.swing||0)*(i%2?-1:1)):beat*meter;
+      timer=setTimeout(tick,Math.max(12,(next-ctx.currentTime-.15)*1000));
+    }
+    function setVolume(value){
+      if(volume===value)return;
+      const now=ctx.currentTime;
+      level.gain.cancelScheduledValues(now);
+      level.gain.setTargetAtTime(value,now,volume ? .03 : .09);
+      volume=value;
+    }
+    function duck(seconds){
+      const now=ctx.currentTime;
+      focus.gain.cancelScheduledValues(now);
+      focus.gain.setTargetAtTime(.24,now,.023);
+      focus.gain.setTargetAtTime(1,now+seconds,.23);
+    }
+    function stop(fade){
+      clearTimeout(timer);
+      stopping=true;
+      ctx.removeEventListener('statechange',tick);
+      if(music)positions.set(id,step%(bars.length*meter*3));
+      const now=ctx.currentTime;
+      level.gain.cancelScheduledValues(now);
+      level.gain.setTargetAtTime(0,now,fade/6);
+      for(const source of sources)source.stop(now+fade);
+      if(!sources.size||ctx.state!=='running')dispose();
+    }
+    if(!music)weather();
+    tick();
+    return {ctx,id,stop,setVolume,duck};
+  }
+
+  function sync(){
+    const prefs=app.preferences;
+    const {sfx,musicVolume}=prefs;
+    const volume=Math.min(100,Math.max(0,Number(musicVolume)||0))/100;
+    const enabled=unlocked&&sfx&&volume&&!away&&!document.hidden;
+    const id=room();
+    // Independent clocks let the ambience toggle without restarting the tune.
+    for(const name of Object.keys(layers)){
+      const wanted=enabled&&prefs[name];
+      let layer=layers[name];
+      if(layer&&(!wanted||layer.id!==id)){
+        layer.stop(wanted ? .32 : .045);
+        layers[name]=layer=null;
+      }
+      if(!wanted)continue;
+      if(!layer){
+        const ctx=app.audioContext();
+        if(!ctx||ctx.state==='closed')continue;
+        layers[name]=layer=start(ctx,id,name==='music');
+        if(duckUntil>ctx.currentTime)layer.duck(duckUntil-ctx.currentTime);
+      }
+      layer.setVolume(volume);
     }
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel();});
-  window.addEventListener('pagehide',cancel);
-  new MutationObserver(()=>{
-    if(current&&!app.motionEnabled&&current.el?.dataset.motion==='full')finish(current,true);
-  }).observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
-  return {play,cancel,get active(){return !!current;}};
+  function duck(seconds=2.5){
+    for(const layer of Object.values(layers))if(layer){
+      const now=layer.ctx.currentTime;
+      duckUntil=Math.max(duckUntil,now+seconds);
+      layer.duck(duckUntil-now);
+    }
+  }
+  function setTable(state){
+    playing=!!state&&state.phase!=='over'&&state.phase!=='result';
+    final=playing&&state.roundIndex===(state.mode==='team'?4:3);
+    riichi=playing?state.players.filter(p=>p.riichi).length:0;
+  }
+  function unlock(){
+    if(unlocked&&(layers.music||layers.ambience)?.ctx.state==='suspended')app.audioContext();
+    if(unlocked)return;
+    unlocked=true;
+    sync();
+  }
+  for(const event of ['click','keydown','touchend'])document.addEventListener(event,unlock,true);
+  document.addEventListener('visibilitychange',sync);
+  window.addEventListener('pagehide',()=>{away=true;sync()});
+  window.addEventListener('pageshow',()=>{away=false;sync()});
+  return {sync,setTable,title:()=>songs[room()].title,duck};
 })();
 
 (() => {
@@ -6451,8 +3343,45 @@ const SkillScene=(()=>{
     }
     return service;
   }
-  // The HTML, CSS and JS render first. All art stays on demand until explicitly cached.
-  window.addEventListener('load', register, {once: true});
+  // A release is never applied by reloading a hand in progress.
+  function updateNotice() {
+    if (document.getElementById('versionNotice')) return;
+    const bar = document.createElement('aside');
+    bar.id = 'versionNotice';
+    bar.setAttribute('role', 'status');
+    bar.innerHTML = '新版本已就绪<button>刷新体验</button><button>稍后</button>';
+    const [reload, dismiss] = bar.querySelectorAll('button');
+    reload.onclick = () => location.reload();
+    dismiss.onclick = () => bar.remove();
+    document.getElementById('lobby').append(bar);
+  }
+  let controller = navigator.serviceWorker?.controller;
+  let loaded = false, firstInstall = !controller;
+  function warmVisible() {
+    if (!loaded || !controller || !firstInstall) return;
+    firstInstall = false;
+    const visible = new Set();
+    const bg = document.documentElement.style.getPropertyValue('--clubroom');
+    const room = bg.match(/^url\("([^"]+)"\)$/);
+    if (room) visible.add(room[1]);
+    for (const img of document.querySelectorAll('#cards img[data-portrait]')) {
+      if (img.complete && img.naturalWidth) visible.add(img.currentSrc || img.src);
+    }
+    controller.postMessage({visible:[...visible]});
+  }
+  navigator.serviceWorker?.addEventListener('controllerchange', () => {
+    const previous = controller;
+    controller = navigator.serviceWorker.controller;
+    if (!controller) return;
+    if (previous) updateNotice();
+    else warmVisible();
+  });
+  window.addEventListener('load', () => {
+    loaded = true;
+    register();
+    // A first install on a slow connection can finish before window.load.
+    warmVisible();
+  }, {once:true});
 
   function refresh() {
     const panel = document.getElementById('offlinePanel');
@@ -6548,3 +3477,5 @@ const SkillScene=(()=>{
     checkArt(false);
   });
 })();
+
+window.arrival('game');

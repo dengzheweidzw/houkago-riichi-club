@@ -5,7 +5,6 @@
 @media (max-width:600px){.hero-art img {object-position:72% 50%}}
 .m-skill-art {position:relative;overflow:hidden;width:100%;height:clamp(110px,24svh,220px);border-radius:8px;margin:12px 0}
 .m-skill-art img {object-position:50% 28%}
-#game .m-avatar {position:relative}
 .portrait-stage,.portrait-space,.portrait-breath,.portrait-head,.portrait-stage canvas {
   position:absolute;display:block;pointer-events:none;user-select:none;max-width:none;
 }
@@ -31,6 +30,19 @@
   0%,100% {transform:rotate(0deg)}
   45% {transform:translateY(.17%) rotate(var(--incline))}
   77% {transform:translateY(-.14%) rotate(calc(var(--incline)*-.34))}
+}
+/* A short lift and settle at the score reveal, also for closed-eye artwork.
+   Individual transforms leave the resting pose's animation undisturbed. */
+@media (prefers-reduced-motion:no-preference) {
+  [data-motion=full] #winShow [data-reaction=win] .portrait-head {
+    animation:portrait-nod var(--cycle) calc(var(--offset) + .17s) ease-in-out infinite,
+      portrait-lift 690ms 85ms ease-in-out both
+  }
+}
+@keyframes portrait-lift {
+  0%,100% {translate:0 0;rotate:0deg}
+  23% {translate:0 .38%;rotate:calc(var(--incline)*-.6)}
+  61% {translate:0 -.52%;rotate:var(--incline)}
 }
 @keyframes portrait-breeze {
   0%,100% {transform:rotate(0)}

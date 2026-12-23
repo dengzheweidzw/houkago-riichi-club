@@ -75,6 +75,25 @@ async function installWorker() {
 async function run() {
   await installWorker();
   assert.ok(!requested.some(name => /\.avif$|\.webp$|\.mp3$|offline\.html$/.test(name)));
+  assert.ok(requested.some(name => name.includes('web/table.js?v=')));
+  requested.length = 0;
+  for (const path of ['', 'index.html?v=old', '?seed=test']) {
+    const html = await read({url:url(path), method:'GET', mode:'navigate'});
+    assert.deepEqual(html, fs.readFileSync(local('index.html')));
+  }
+  assert.equal(requested.length, 0, 'A verified lobby should never wait for the origin');
+  let warmed;
+  const art = url('assets/saki.avif');
+  events.message({data:{visible:[art, art, url('assets/voice/saki.mp3'), url('assets/invalid.avif'), 'https://example.org/assets/saki.avif']},
+    waitUntil: promise => {warmed = promise;}});
+  await warmed;
+  await read(new Request(art));
+  assert.deepEqual(requested, [art], 'Cache only requested local images once');
+  requested.length = 0;
+  const duplicate = url('assets/nodoka.avif');
+  const views = await Promise.all([read(new Request(duplicate)), read(new Request(duplicate))]);
+  assert.deepEqual(views[0], views[1]);
+  assert.deepEqual(requested, [duplicate]);
   const partial = await preload();
   assert.equal(partial.done, partial.total - 1);
   unavailable.clear();

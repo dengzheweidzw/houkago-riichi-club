@@ -18,8 +18,45 @@
     }
     return service;
   }
-  // The HTML, CSS and JS render first. All art stays on demand until explicitly cached.
-  window.addEventListener('load', register, {once: true});
+  // A release is never applied by reloading a hand in progress.
+  function updateNotice() {
+    if (document.getElementById('versionNotice')) return;
+    const bar = document.createElement('aside');
+    bar.id = 'versionNotice';
+    bar.setAttribute('role', 'status');
+    bar.innerHTML = '新版本已就绪<button>刷新体验</button><button>稍后</button>';
+    const [reload, dismiss] = bar.querySelectorAll('button');
+    reload.onclick = () => location.reload();
+    dismiss.onclick = () => bar.remove();
+    document.getElementById('lobby').append(bar);
+  }
+  let controller = navigator.serviceWorker?.controller;
+  let loaded = false, firstInstall = !controller;
+  function warmVisible() {
+    if (!loaded || !controller || !firstInstall) return;
+    firstInstall = false;
+    const visible = new Set();
+    const bg = document.documentElement.style.getPropertyValue('--clubroom');
+    const room = bg.match(/^url\("([^"]+)"\)$/);
+    if (room) visible.add(room[1]);
+    for (const img of document.querySelectorAll('#cards img[data-portrait]')) {
+      if (img.complete && img.naturalWidth) visible.add(img.currentSrc || img.src);
+    }
+    controller.postMessage({visible:[...visible]});
+  }
+  navigator.serviceWorker?.addEventListener('controllerchange', () => {
+    const previous = controller;
+    controller = navigator.serviceWorker.controller;
+    if (!controller) return;
+    if (previous) updateNotice();
+    else warmVisible();
+  });
+  window.addEventListener('load', () => {
+    loaded = true;
+    register();
+    // A first install on a slow connection can finish before window.load.
+    warmVisible();
+  }, {once:true});
 
   function refresh() {
     const panel = document.getElementById('offlinePanel');

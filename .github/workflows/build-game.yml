@@ -38,7 +38,7 @@ jobs:
           done
       - name: Commit updated game
         run: |
-          git add -- index.html offline.html web/game.css web/game.js sw.js
+          git add -- index.html offline.html web/game.css web/game.js web/table.css web/table.js sw.js
           if ! git diff --cached --quiet; then
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Build web and offline mahjong game'
             git push origin HEAD:main

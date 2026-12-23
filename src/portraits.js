@@ -1,14 +1,15 @@
-// Depth layers are cut once from the displayed picture. CSS drives the resting pose.
+// Start with the original art, then enhance a single visible portrait each frame.
 // Only the small eye patch needs a drawing loop, for the duration of a blink.
 (() => {
   if(!window.Path2D || !window.IntersectionObserver || !window.ResizeObserver) return;
-  const root=document.documentElement, live=new Map();
+  const root=document.documentElement, live=new Map(), pending=new Set();
+  let mountFrame=null;
   const pct=x=>x+'%';
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   function layer(parent,cls,tag='span'){
     const node=document.createElement(tag);
     node.className='portrait-'+cls;
-    parent.appendChild(node);
+    parent?.appendChild(node);
     return node;
   }
   function setBox(node,x,y,w,h){
@@ -35,10 +36,10 @@
   }
   // A curved lid sweeps down over the iris. The lower lid rises slightly as the
   // lashes meet. Coordinates follow each individual eye's canthus-to-canthus line.
-  function lid(ctx,eye,amount,leftEye,wink){
+  function lid(ctx,eye,amount,leftEye,smile){
     const [x,y,x2,y2,up,down,skin,ink]=eye, span=x2-x, slope=(y2-y)/span;
     const pad=Math.max(2.25,span*.059), radius=span/2+pad;
-    const upper=up+pad,lower=down+pad,crease=wink?-up*.39:down*.53;
+    const upper=up+pad,lower=down+pad,crease=smile?-up*.39:down*.53;
     ctx.save();
     ctx.translate(x+span/2,(y+y2)/2);
     ctx.transform(1,slope,0,1,0,0);
@@ -90,13 +91,13 @@
     const front=rig.front?new Path2D(rig.front):null;
     ctx.scale(ctx.canvas.width/width,ctx.canvas.height/height);
     ctx.translate(-left,-top);
-    function paint(amount,wink=false){
+    function paint(amount,expression){
       ctx.clearRect(left,top,width,height);
       if(amount<=0)return;
       ctx.globalAlpha=Math.min(1,amount*5);
       const near=eyes[0][2]-eyes[0][0] >= eyes.at(-1)[2]-eyes.at(-1)[0] ? 0 : 1;
       eyes.forEach((eye,i)=>{
-        if(!wink||i===near)lid(ctx,eye,amount,i===0,wink);
+        if(expression!=='wink'||i===near)lid(ctx,eye,amount,i===0,expression==='wink'||expression==='smile');
       });
       // Punch holes in the lid layer to reveal bangs and spectacle rims.
       if(front){
@@ -105,38 +106,67 @@
         ctx.globalCompositeOperation='source-over';
       }
     }
-    function animate(wink=false){
+    function animate(expression='blink'){
       clearTimeout(rec.timer);
       cancelAnimationFrame(rec.raf);
-      const start=performance.now(),duration=wink?540:178+Math.random()*56;
-      const close=wink ? .22 : .35,open=wink ? .69 : .56;
+      const start=performance.now();
+      const [duration,close,open]=expression==='wink'?[540,.22,.69]:
+        expression==='smile'?[460,.25,.61]:expression==='focus'?[320,.29,.68]:
+        [178+Math.random()*56,.35,.56];
       function frame(now){
         const t=(now-start)/duration;
         if(t>=1){paint(0);schedule(2850+Math.random()*3850);return;}
         const k=clamp(t<close?t/close:t<open?1:(1-t)/(1-open),0,1);
-        paint(k*k*(3-2*k),wink);
+        paint(k*k*(3-2*k),expression);
         rec.raf=requestAnimationFrame(frame);
       }
       rec.raf=requestAnimationFrame(frame);
     }
-    function schedule(delay){
-      rec.timer=setTimeout(animate,delay);
+    function schedule(delay,expression){
+      rec.timer=setTimeout(()=>animate(expression),delay);
     }
-    rec.wink=()=>animate(true);
-    const scene=rec.holder.closest?.('#skillScene');
-    if(scene)schedule(Number(scene.dataset.duration)*.29);
-    else schedule(rec.holder.matches('.gallery-art,.hero-art,.m-skill-art')?900+Math.random()*750:1250+Math.random()*3300);
+    rec.wink=()=>animate('wink');
+    const {holder,img}=rec;
+    const scene=holder.closest?.('#skillScene');
+    const kind=scene?'skill':holder.matches('.fx-portrait')?'riichi':holder.dataset?.reaction;
+    if(kind && root.dataset.motion==='full'){
+      const {delay,expression}=reaction(img.dataset.portrait,kind,Number(scene?.dataset.duration));
+      schedule(delay,expression);
+    }else schedule(holder.matches('.gallery-art,.hero-art,.m-skill-art')?900+Math.random()*750:1250+Math.random()*3300);
+  }
+  // Use only the public event and its actor. A draw or discard never inspects
+  // the contents of the hand, its value, waits or AI evaluation.
+  function reaction(id,kind,duration){
+    const playful=['yuuki','koromo','kana','shizuno','ako','hatsumi','sera','awai','suzu','hiroe','hajime','seiko'].includes(id);
+    const calm=['nodoka','mako','teru','sumire','toki','yumi','haru','kyouko','shiromi','sae','tomoki','hiroko','mutsuki'].includes(id);
+    if(kind==='riichi')return {expression:'focus',delay:80};
+    if(kind==='win')return {expression:playful?'wink':calm?'focus':'smile',delay:playful?150:240};
+    return {expression:playful?'wink':calm?'focus':'blink',delay:(duration||1800)*(playful ? .19 : calm ? .12 : .26)};
   }
   function pose(rec){
     const {img,holder}=rec,id=img.dataset.portrait,rig=PORTRAIT_RIGS[id];
     const w=rig.width||400,h=rig.height||400;
-    const tiny=holder.matches('.m-avatar');
-    const scale=tiny ? .3 : Math.min(1.6,img.naturalWidth/w);
-    const stage=layer(holder,'stage');
+    // The source picture on cards already supplies the entire body. A snug
+    // transparent patch over the eyes avoids duplicating hundreds of thousands
+    // of pixels and running two perpetual animations on every card.
+    const compact=holder.matches('.seat-preview,.m-spot,.m-result-portrait,.fx-portrait');
+    const size=Math.max(img.clientWidth,img.clientHeight*w/h);
+    const density=Math.min(window.devicePixelRatio||1,compact?1.4:2);
+    const scale=Math.min(1.6,img.naturalWidth/w,Math.ceil(size*density)/w);
+    const stage=layer(null,'stage');
     stage.setAttribute('aria-hidden','true');
     rec.stage=stage;
-    const space=layer(stage,'space'), chest=layer(space,'breath');
-    const direction=Math.random()>.5?1:-1, cycle=3.8+Math.random()*1.55;
+    const space=layer(stage,'space');
+    fit(rec);
+    if(compact){
+      eyelids(rec,space,rig,w,h,Math.min(1,scale));
+      holder.appendChild(stage);
+      return;
+    }
+    const chest=layer(space,'breath');
+    // Keep each character's resting tempo consistent when switching screens.
+    const rhythm=Array.from(id).reduce((n,c)=>(n*31+c.charCodeAt(0))%157,0);
+    const direction=rhythm%2?1:-1, cycle=3.8+rhythm/100;
     const cx=rig.eyes.length?(rig.eyes[0][0]+rig.eyes.at(-1)[2])/2:w/2;
     const cy=rig.eyes.length?Math.max(...rig.eyes.map(e=>(e[1]+e[3])/2)):h*.37;
     const headHeight=Math.min(h,Math.ceil(cy+h*.34));
@@ -145,14 +175,11 @@
     for(const [key,value] of Object.entries(vars))space.style.setProperty('--'+key,value);
     const body=canvas(chest,'body',w*scale,h*scale);
     cutout(body,img,rig.body,scale);
-    let face=chest;
-    if(!tiny){
-      face=layer(chest,'head');
-      setBox(face,0,0,100,headHeight*100/h);
-      const head=canvas(face,'head-layer',w*scale,headHeight*scale);
-      head.drawImage(body.canvas,0,0);
-    }
-    eyelids(rec,face,rig,w,tiny?h:headHeight,Math.max(scale,tiny ? .5 : 1));
+    const face=layer(chest,'head');
+    setBox(face,0,0,100,headHeight*100/h);
+    const head=canvas(face,'head-layer',w*scale,headHeight*scale);
+    head.drawImage(body.canvas,0,0);
+    eyelids(rec,face,rig,w,headHeight,Math.max(scale,1));
     if(holder.matches('.gallery-art')){
       holder.setAttribute('role','button');
       holder.setAttribute('aria-label','轻触立绘互动');
@@ -183,7 +210,7 @@
         petal.style.setProperty('--delay',(-i*3.79-.4)+'s');
       }
     }
-    fit(rec);
+    holder.appendChild(stage);
   }
   // Match object-fit: cover and the exact responsive crop of the original picture.
   function fit(rec){
@@ -196,12 +223,12 @@
     const space=stage.firstChild;
     Object.assign(space.style,{width:width+'px',height:height+'px',
       left:(w-width)*px/100+'px',top:(h-height)*py/100+'px'});
-    if(rec.holder.matches('.m-avatar')){
-      stage.style.transform=style.transform;
-      stage.style.transformOrigin=style.transformOrigin;
-    }
   }
   function stop(rec){
+    if(pending.delete(rec)&&!pending.size){
+      cancelAnimationFrame(mountFrame);
+      mountFrame=null;
+    }
     clearTimeout(rec.timer);
     cancelAnimationFrame(rec.raf);
     if(rec.respond){
@@ -215,9 +242,20 @@
   }
   function start(rec){
     const {img}=rec;
-    if(rec.stage||rec.failed||!rec.visible||!img.isConnected||!img.naturalWidth||!img.clientWidth)return;
-    try{pose(rec)}
-    catch{stop(rec);rec.failed=true}
+    if(rec.stage||rec.failed||!rec.visible||!img.isConnected||!img.naturalWidth)return;
+    pending.add(rec);
+    if(mountFrame===null)mountFrame=requestAnimationFrame(mountNext);
+  }
+  function mountNext(){
+    mountFrame=null;
+    const rec=pending.values().next().value;
+    if(!rec)return;
+    pending.delete(rec);
+    if(!document.hidden&&root.dataset.portraits==='live'&&rec.visible&&rec.img.isConnected&&rec.img.clientWidth){
+      try{pose(rec)}
+      catch{stop(rec);rec.failed=true}
+    }
+    if(pending.size)mountFrame=requestAnimationFrame(mountNext);
   }
   const visibility=new IntersectionObserver(entries=>{
     for(const item of entries){
@@ -236,14 +274,12 @@
       else start(rec);
     }
   });
-  const targets='.hero-art,.draft-cover,.seat-preview,.gallery-art,.m-spot,.m-skill-art,.m-result-portrait,.m-avatar,.skill-actor';
-  // Table updates replace the board DOM. Reattach the same painted layers when
-  // the seat's portrait has not changed, so a discard cannot interrupt a blink.
+  const targets='.hero-art,.draft-cover,.seat-preview,.gallery-art,.m-spot,.m-skill-art,.m-result-portrait,.skill-actor,#winShow [data-reaction],.fx-host[data-kind=riichi] .fx-portrait';
+  // A redraw does not interrupt the blink of the current discard's actor.
   function reuseSeat(img,holder){
-    const kind=holder.matches('.m-avatar')?'.m-avatar':holder.matches('.m-spot')?'.m-spot':null;
-    if(!kind)return;
+    if(!holder.matches('.m-spot'))return;
     for(const [old,rec] of live){
-      if(old.isConnected||!rec.stage||old.dataset.portrait!==img.dataset.portrait||!rec.holder.matches(kind))continue;
+      if(old.isConnected||!rec.stage||old.dataset.portrait!==img.dataset.portrait||!rec.holder.matches('.m-spot'))continue;
       visibility.unobserve(old);
       sizes.unobserve(old);
       live.delete(old);
@@ -253,14 +289,34 @@
       return rec;
     }
   }
+  let hasDraw=false;
+  function drawCue(game,active){
+    // Tiny seat badges never allocate a canvas. One nod on an actual draw,
+    // even if the rack is rebuilt while the player is choosing a discard.
+    const drawn=!game.classList.contains('hidden')&&!!game.querySelector('.m-handtile.m-drawn');
+    if(drawn&&!hasDraw&&active&&root.dataset.motion==='full'){
+      game.querySelector('.m-human .m-avatar')?.animate?.([
+        {translate:'0 0'},{translate:'0 1px',offset:.28},
+        {translate:'0 -1px',offset:.64},{translate:'0 0'}
+      ],{duration:330,easing:'ease-in-out'});
+    }
+    hasDraw=drawn;
+  }
   function refresh(){
     const allowed=!document.hidden&&root.dataset.portraits==='live';
-    const gallery=document.querySelector('#skillScene[open]')||document.querySelector('#portraitGallery[open]');
+    const game=document.getElementById('game');
+    const gallery=document.querySelector('#skillScene[open]')||document.querySelector('#winShow')||document.querySelector('#portraitGallery[open]');
     const scope=gallery||(!document.getElementById('overlay').hidden?document.querySelector('.is-draft #draftFooter'):
-      document.getElementById('game').classList.contains('hidden')?document.getElementById('lobby'):
-      document.querySelector('#game .m-dialog')||document.getElementById('game'));
+      game.classList.contains('hidden')?document.getElementById('lobby'):
+      game.querySelector('.m-dialog')||game);
+    drawCue(game,allowed&&scope===game);
     const wanted=new Set();
-    if(allowed&&scope)for(const img of scope.querySelectorAll('img[data-portrait]')){
+    const images=allowed&&scope?[...scope.querySelectorAll('img[data-portrait]')]:[];
+    if(allowed&&scope===game){
+      const riichi=document.querySelector('#game[data-riichi-cue]~.fx-host[data-kind=riichi] .fx-portrait img[data-portrait]');
+      if(riichi)images.unshift(riichi);
+    }
+    for(const img of images){
       const holder=img.closest(targets);
       if(!holder||!PORTRAIT_RIGS[img.dataset.portrait])continue;
       wanted.add(img);
@@ -281,12 +337,12 @@
     for(const item of list){
       if(item.type==='attributes'||item.target===document.getElementById('game')||
           item.target.id==='draftFooter'||item.target===document.getElementById('cards')||item.target.matches?.('.gallery-art')||
-          [...item.addedNodes,...item.removedNodes].some(n=>n.id==='portraitGallery'||n.id==='skillScene')){
+          [...item.addedNodes,...item.removedNodes].some(n=>n.id==='portraitGallery'||n.id==='skillScene'||n.id==='winShow'||n.dataset?.kind==='riichi')){
         refresh();break;
       }
     }
   });
-  changes.observe(root,{attributes:true,attributeFilter:['data-portraits']});
+  changes.observe(root,{attributes:true,attributeFilter:['data-portraits','data-motion']});
   changes.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','open','inert']});
   document.addEventListener('load',e=>{
     const rec=live.get(e.target);
