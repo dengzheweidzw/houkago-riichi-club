@@ -93,7 +93,7 @@ const TableFX = (() => {
   function snapshot(state,sourceTile){
     const source=sourceTile && app.motionEnabled ? sourceTile.getBoundingClientRect() : null;
     return {originX:source?source.left+source.width/2:null,result:!!state.result,players:state.players.map(p=>({
-      discards:p.river.length,draws:p.drawCount,used:!!p.skillUsed,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
+      discards:p.river.length,draws:p.drawCount,used:!!p.skillUsed,skillStatus:p.skillStatus,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
     }))};
   }
 

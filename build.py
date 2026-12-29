@@ -14,18 +14,18 @@ ASSETS = ROOT / 'assets'
 TABLE_STYLES = (
     'table.css', 'anime-room.css', 'anime-board.css', 'fx.css', 'meld.css',
     'skills-state.css', 'waits.css', 'table-v2.css', 'skill-scene.css',
-    'board-finish.css', 'tile-finish.css', 'win-show.css',
+    'board-finish.css', 'tile-finish.css', 'win-show.css', 'situation.css',
 )
 LOBBY_STYLES = (
     'lobby.css', 'records.css', 'lobby-v2.css', 'gallery.css', 'portraits.css',
     'draft-studio.css', 'scenery.css', 'feedback.css',
 )
 LOBBY_SCRIPTS = (
-    'cast.js', 'rules.js', 'tiles.js', 'records.js', 'schools.js', 'rooms.js',
+    'cast.js', 'styles-ai.js', 'rules.js', 'tiles.js', 'records.js', 'schools.js', 'rooms.js',
     'portrait-rigs.js', 'lobby.js', 'gallery.js', 'portraits.js', 'skill-audio.js', 'music.js',
 )
 TABLE_SCRIPTS = (
-    'tactical.js', 'game.js', 'fx.js', 'table.js', 'skill-lines.js',
+    'tactical.js', 'game.js', 'targets.js', 'banter.js', 'situation.js', 'fx.js', 'table.js', 'skill-lines.js',
     'skill-nature.js', 'skill-magic.js', 'skill-sound.js', 'skill-scene.js', 'win-show.js',
 )
 VOICE_DIRS = ('voice', 'voice-ja')

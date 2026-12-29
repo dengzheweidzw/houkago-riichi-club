@@ -133,6 +133,7 @@ async function run(){
     b=>b.preferences.lineup[1]=b.preferences.lineup[0],
     b=>b.preferences.voiceLanguage='auto',
     b=>b.preferences.winShow='yes',
+    b=>b.preferences.banter='no',
     b=>b.preferences.music=1,
     b=>b.preferences.ambience={},
     b=>b.preferences.musicVolume=101,

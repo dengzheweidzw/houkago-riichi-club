@@ -842,7 +842,7 @@ const Game = (() => {
   function chooseReact(s,i,a){
     const p=s.players[i],ron=a.find(x=>x.type==='ron');if(ron)return ron;
     if(!a.length)return null;
-    const old=Rules.shanten(p.hand,p.calls);
+    const old=Rules.shanten(p.hand,p.calls),style=PlayerStyles[p.character];
     const threatened=cpuThreats(s,i).length>0;
     const folding=threatened && lastRound(s) && rankOrder(s)[0]===i;
     let selected=null,best=-Infinity;
@@ -855,13 +855,33 @@ const Game = (() => {
       const flush=suitSet.size<=1&&[0,1,2].some(k=>(!suitSet.size||suitSet.has(k))&&rest.filter(x=>x<27&&Math.floor(x/9)!==k).length<=1);
       if(!hasValue&&!noTerminals&&!flush)continue;
       const f=forbidden(t,op.tiles,op.type);
-      const d=op.type==='minkan'?Rules.shanten(rest,calls):Math.min(...unique(rest).filter(x=>!f.includes(x)).map(x=>Rules.shanten(minus(rest,[x]),calls)));
-      if(d>=old&&!(op.type==='minkan'&&d<=old))continue;
-      if(threatened&&(folding||d>0||op.type==='minkan'))continue;
+      const kan=op.type==='minkan';
+      const cuts=kan?[rest]:unique(rest).filter(x=>!f.includes(x)).map(x=>minus(rest,[x]));
+      const d=Math.min(...cuts.map(h=>Rules.shanten(h,calls)));
+      if(d>old||d===old&&!kan)continue;
+      if(threatened&&(folding||d>0||kan))continue;
+      if(kan&&wouldAbortOnKan(s,i))continue;
+      // Opening sacrifices riichi. Never do that for a tenpai shape without
+      // a live yaku. The discard is already visible in the discarder’s river.
+      if(d===0){
+        const seen=visible(s,i),ctx={seat:seatWind(s,i),round:0};
+        if(!cuts.some(h=>Rules.waits(h,calls).some(t=>seen[t]<4&&Rules.score(h.concat(t),calls,t,ctx))))continue;
+      }
+      const honorSet=op.type!=='chi'&&valued(t);
+      if(closed(p)&&!lastRound(s)&&!honorSet&&!kan){
+        // Players who seek closed hands can decline even an early cheap
+        // tenpai; frequent callers still require a route to a yaku above.
+        const early=p.river.length<5&&s.wall.length>48;
+        const pairs=count(p.hand).filter(n=>n>=2).length;
+        if(p.character==='haru'&&pairs>=4)continue;
+        if(style.call===-2&&(early||d>0&&s.wall.length>20))continue;
+        if(style.call===-1&&d>0&&(early||d>1))continue;
+        if(style.call===0&&d>1&&early&&!hasValue)continue;
+        if(style.call===1&&d>2&&early&&!hasValue)continue;
+      }
       // Do not give up a closed hand for a speculative open kan.
-      if(op.type==='minkan'&&closed(p)&&p.character!=='saki'&&d>0)continue;
-      if(op.type==='minkan'&&wouldAbortOnKan(s,i))continue;
-      const value=-10*d+(op.type==='minkan'?3:0)+(valued(t)?1:0);
+      if(kan&&closed(p)&&p.character!=='saki'&&d>0)continue;
+      const value=-10*d+(kan?(p.character==='saki'?4:style.call-style.guard):0)+(honorSet?2:0);
       if(value>best){best=value;selected=op}
     }
     return selected;
@@ -946,10 +966,10 @@ const Game = (() => {
     const suits=new Set(tiles.filter(t=>t<27).map(t=>Math.floor(t/9)));
     return visibleDora>=3||dragonSets>=2||(open.length>=3&&suits.size<=1);
   }
-  const playstyles=Object.fromEntries(ROSTER.map(c=>[c.id,c.playstyle]));
   function cpuThreats(s,i){
     if(s.difficulty==='casual')return [];
-    const checkMelds=s.difficulty==='expert'||lastRound(s);
+    const id=s.players[i].character;
+    const checkMelds=s.difficulty==='expert'||lastRound(s)||id==='tomoe'||id==='sae';
     return s.players.filter((other,j)=>j!==i && (other.riichi || s.pending?.seat===j&&s.pending.declare ||
       checkMelds&&expensiveMelds(s,other)));
   }
@@ -1004,10 +1024,15 @@ const Game = (() => {
       points+=copies*score.base;
     }
     if(!live)return -50;
-    const valuesPoints=['koromo','kana','sera','touka'].includes(p.character);
-    const weight=valuesPoints?2:s.difficulty==='expert'?1:0;
+    const style=PlayerStyles[p.character];
+    const pointsBias=p.character==='takami'&&s.wall.length>32?1:style.value;
+    const weight=Math.max(pointsBias,s.difficulty==='expert'?1:0);
     const narrow=p.character==='hisa'&&waits.length===1&&terminal(waits[0])&&ronOuts>=2;
-    return live+ronOuts+(ronOuts?0:-6)+weight*Math.min(6,points/live/500)+(narrow?1:0);
+    const wide=waits.length>1&&live>=4;
+    const prefersWide=p.character==='nodoka'||p.character==='mutsuki'||p.character==='aislinn';
+    const ronBonus=p.character==='hiroe'||p.character==='ako'?ronOuts*.5:0;
+    return live+ronOuts+(ronOuts?0:-6)+weight*Math.min(6,points/live/500)+ronBonus+
+      (narrow?2:0)+(wide&&prefersWide?1:0);
   }
   function hasDrawTarget(id,hand,seen){
     const c=count(hand);
@@ -1016,6 +1041,44 @@ const Game = (() => {
     if(id==='kinue')return c.some((_,t)=>fillsGap(t,c)&&seen[t]<4);
     return false;
   }
+  // Shape preferences only break close choices. They never change a legal
+  // move, the distance to tenpai in a quiet hand, or the contents of the wall.
+  function preference(s,i,tile,rest,seen,order,quiet){
+    const p=s.players[i],id=p.character;
+    const pair=()=>rest.includes(tile);
+    const safeAgainst=j=>quiet&&s.players[j].river.some(d=>d.tile===tile);
+    const keepSafe=j=>!pair()&&safeAgainst(j)?-1:0;
+    const adjacent=()=>rest.some(t=>Math.floor(t/9)===Math.floor(tile/9)&&Math.abs(t-tile)===1);
+    switch(id){
+      case 'saki':return rest.filter(t=>t===tile).length===2?-4:0;
+      case 'kuro':return s.dora.some(t=>Rules.nextDora(t)===tile)?-5:0;
+      case 'yuu':return warm(tile)?-1:0;
+      case 'kaori':return terminal(tile)&&pair()&&seen[tile]<4?-1.5:0;
+      case 'hatsumi':return tile>=28&&tile<=30&&tile!==27+seatWind(s,i)&&seen[tile]<4?
+        (seatWind(s,i)===3?-2:-1):0;
+      case 'komaki':return terminal(tile)&&!pair()&&closed(p)&&unique(p.hand.filter(terminal)).length>=7?-1.5:0;
+      case 'kasumi':{
+        const suit=dominantSuit(p),inSuit=t=>Math.floor(t/9)===suit;
+        const tiles=p.hand.concat(p.calls.flatMap(m=>m.tiles));
+        return inSuit(tile)&&tiles.filter(inSuit).length>=7?-1.5:0;
+      }
+      case 'arata':return tile>=9&&tile<18&&(adjacent()||pair())?-1:0;
+      case 'aislinn':return tile<27&&adjacent()?-.75:0;
+      case 'mutsuki':return tile<27&&!terminal(tile)&&rest.some(t=>Math.abs(t-tile)===1&&!terminal(t))?-1:0;
+      case 'izumi':return !terminal(tile)?-.75:0;
+      case 'haru':return !p.calls.length&&rest.filter(t=>t===tile).length===1?-2:0;
+      case 'seika':return pair()&&seen[tile]<4?-1:0;
+      case 'yuuko':return (tile>=31||tile===27||tile===27+seatWind(s,i))&&pair()&&seen[tile]<4?-2:0;
+      case 'sumiyo':return tile>=27&&pair()&&seen[tile]<4?-1:0;
+      case 'kurumi':return tile>=27&&!s.players[nextSeat(i)].riichi ? .5 : 0;
+      case 'hiroko':return keepSafe(order.filter(j=>j!==i).sort((a,b)=>s.players[b].river.length-s.players[a].river.length)[0]);
+      case 'sumire':return keepSafe(order[0]===i?order[1]:order[order.indexOf(i)-1]);
+      case 'miharu':return keepSafe(order.find(j=>j!==i));
+      case 'mihoko':case 'mako':case 'kyouko':case 'sae':case 'ryuuka':case 'momoko':
+        return pair()?0:-.5*order.filter(j=>j!==i&&safeAgainst(j)).length;
+      default:return 0;
+    }
+  }
   function chooseDiscard(s,i,a){
     const p=s.players[i],base=a.filter(x=>x.type==='discard');
     if(p.riichi||base.length===1)return base[0].tile;
@@ -1023,7 +1086,7 @@ const Game = (() => {
     const order=rankOrder(s),final=lastRound(s);
     const protectLead=final&&order[0]===i;
     const chasing=expert&&final&&order[3]===i&&s.players[order[2]].score>p.score;
-    const seen=visible(s,i),style=playstyles[p.character];
+    const seen=visible(s,i),style=PlayerStyles[p.character];
     const advice=p.hint?.tile??p.passiveHint?.tile;
     const bonuses=s.dora.map(Rules.nextDora);
     const candidates=base.map(({tile})=>{
@@ -1031,6 +1094,18 @@ const Game = (() => {
       return {tile,rest,distance};
     });
     const closest=Math.min(...candidates.map(row=>row.distance));
+    let safety=0;
+    if(threats.length){
+      // Set a single safety premium before comparing the cuts. A more
+      // distant hand should never earn more safety for the same genbutsu.
+      safety=closest>=2?115:closest===1?58:4;
+      safety*=1+.24*style.guard;
+      if(p.character==='shizuno'&&s.wall.length<=12)safety*=.65;
+      if(p.character==='koromo'&&s.wall.length<=24)safety*=.65;
+      if(expert&&s.wall.length<=12&&closest>0)safety+=25;
+      if(protectLead)safety=155;
+      else if(chasing)safety=8;
+    }
     let best=-Infinity,bestShape=-Infinity,choice=base[0].tile;
     for(const {tile,rest,distance} of candidates){
       if(!threats.length&&distance>closest)continue;
@@ -1038,17 +1113,16 @@ const Game = (() => {
       let value=-100*distance;
       if(distance===0)value+=waitValue(s,i,tile,rest,seen);
       else if(!casual||p.character==='nodoka'){
+        let kinds=0;
         for(let draw=0;draw<34;draw++){
-          if(seen[draw]<4&&Rules.shanten(rest.concat(draw),p.calls)<distance)value+=(4-seen[draw])/2;
+          if(seen[draw]<4&&Rules.shanten(rest.concat(draw),p.calls)<distance){
+            value+=(4-seen[draw])/2;
+            kinds++;
+          }
         }
+        if(p.character==='tomoki'||p.character==='shiromi')value+=kinds*.2;
       }
       if(threats.length){
-        let safety=distance>=2?115:20;
-        if(protectLead)safety=155;
-        else if(chasing)safety=8;
-        else if(distance===0)safety=4;
-        if(style==='防守控场')safety*=1.25;
-        if(expert&&s.wall.length<=12&&!chasing&&distance>0)safety+=25;
         const safeAgainst=threats.filter(o=>o.river.some(d=>d.tile===tile)).length;
         value+=safety*safeAgainst/threats.length;
         if(tile>=27)value+=seen[tile];
@@ -1057,8 +1131,8 @@ const Game = (() => {
       // A skill can break close decisions; a defensive tip alone cannot dismantle a ready hand.
       if(tile===advice)value+=p.character==='yumi'&&threats.length?35:2;
       if(p.armed&&hasDrawTarget(p.character,rest,seen))value+=2;
-      if(bonuses.includes(tile))value-=p.character==='kuro'?5:expert?2:0;
-      if(p.character==='saki'&&rest.filter(t=>t===tile).length===2)value-=4;
+      if(bonuses.includes(tile))value-=expert||style.value===2?2:0;
+      if(!threats.length||!protectLead)value+=preference(s,i,tile,rest,seen,order,!threats.length);
       if(p.character==='hisa'&&distance===0&&p.narrowTile===tile)value+=2;
       const valueHonor=tile>=31||tile===27||tile===27+seatWind(s,i);
       const shape=handShape(rest)-(valueHonor&&rest.includes(tile)?3:0);
@@ -1074,11 +1148,39 @@ const Game = (() => {
     const permanentFuriten=waits.includes(discardTile)||p.river.some(d=>waits.includes(d.tile));
     const live=waits.reduce((total,t)=>total+4-seen[t],0);
     if(!live||permanentFuriten)return false;
-    if(s.difficulty==='casual')return true;
     if(!lastRound(s)){
-      if(s.difficulty==='expert'&&live<=2&&cpuThreats(s,i).length)return false;
-      return true;
+      const id=p.character,style=PlayerStyles[id],ctx={seat:seatWind(s,i),round:0,dora:s.dora};
+      let ron=0,high=0;
+      for(const t of waits){
+        const copies=4-seen[t];
+        if(copies<=0)continue;
+        const score=Rules.score(hand.concat(t),p.calls,t,ctx);
+        if(!score)continue;
+        ron+=copies;
+        if(score.base>=2000)high+=copies;
+      }
+      // With no ordinary ron, declaring supplies the missing yaku. With
+      // yaku, compare the value of keeping future discards flexible.
+      if(!ron)return true;
+      if(s.players.filter(o=>o.riichi).length===3)return false;
+      const threats=cpuThreats(s,i).length;
+      const first=p.river.length<5,late=s.wall.length<=24;
+      const deficit=Math.max(...s.players.map(o=>o.score))-p.score;
+      let push=2+style.riichi+(live>=5?1:live<=2?-1:0);
+      if(ron*2<live)push+=2;
+      if(high*2>=live)push-=2;
+      if(s.difficulty==='casual')push++;
+      if(threats)push-=threats+(s.difficulty==='expert'?1:0)+style.guard*.5;
+      if(s.wall.length<12)push--;
+      if(id==='toyone'&&s.players.some(o=>o.riichi))push+=3;
+      if(id==='hisa'&&live<=3)push++;
+      if(id==='teru'&&(s.dealer===i||p.winStreak>0))push++;
+      if(id==='suzu'&&p.river.length>=4)push++;
+      if(id==='seika'&&deficit>0||id==='kana'&&deficit>=8000)push+=2;
+      if(id==='koromo'&&late||id==='yuuki'&&first||id==='awai'&&first)push++;
+      return push>=1;
     }
+    if(s.difficulty==='casual')return true;
     const scores=s.players.map(player=>player.score),place=rankOrder(s,scores).indexOf(i);
     const afterDeposit=scores.slice();afterDeposit[i]-=1000;
     const risksPlace=rankOrder(s,afterDeposit).indexOf(i)>place;
@@ -1160,6 +1262,6 @@ const Game = (() => {
     const op=declaration&&shouldRiichi(s,i,tile)?declaration:a.find(x=>x.type==='discard'&&x.tile===tile);
     execute(s,i,op);return true;
   }
-  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown,restoreWinScoring,
+  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown,winDelta,restoreWinScoring,
     stageName,school,optionsFor};
 })();

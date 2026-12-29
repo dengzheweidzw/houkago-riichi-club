@@ -1159,7 +1159,7 @@ const Game = (() => {
   function chooseReact(s,i,a){
     const p=s.players[i],ron=a.find(x=>x.type==='ron');if(ron)return ron;
     if(!a.length)return null;
-    const old=Rules.shanten(p.hand,p.calls);
+    const old=Rules.shanten(p.hand,p.calls),style=PlayerStyles[p.character];
     const threatened=cpuThreats(s,i).length>0;
     const folding=threatened && lastRound(s) && rankOrder(s)[0]===i;
     let selected=null,best=-Infinity;
@@ -1172,13 +1172,33 @@ const Game = (() => {
       const flush=suitSet.size<=1&&[0,1,2].some(k=>(!suitSet.size||suitSet.has(k))&&rest.filter(x=>x<27&&Math.floor(x/9)!==k).length<=1);
       if(!hasValue&&!noTerminals&&!flush)continue;
       const f=forbidden(t,op.tiles,op.type);
-      const d=op.type==='minkan'?Rules.shanten(rest,calls):Math.min(...unique(rest).filter(x=>!f.includes(x)).map(x=>Rules.shanten(minus(rest,[x]),calls)));
-      if(d>=old&&!(op.type==='minkan'&&d<=old))continue;
-      if(threatened&&(folding||d>0||op.type==='minkan'))continue;
+      const kan=op.type==='minkan';
+      const cuts=kan?[rest]:unique(rest).filter(x=>!f.includes(x)).map(x=>minus(rest,[x]));
+      const d=Math.min(...cuts.map(h=>Rules.shanten(h,calls)));
+      if(d>old||d===old&&!kan)continue;
+      if(threatened&&(folding||d>0||kan))continue;
+      if(kan&&wouldAbortOnKan(s,i))continue;
+      // Opening sacrifices riichi. Never do that for a tenpai shape without
+      // a live yaku. The discard is already visible in the discarder’s river.
+      if(d===0){
+        const seen=visible(s,i),ctx={seat:seatWind(s,i),round:0};
+        if(!cuts.some(h=>Rules.waits(h,calls).some(t=>seen[t]<4&&Rules.score(h.concat(t),calls,t,ctx))))continue;
+      }
+      const honorSet=op.type!=='chi'&&valued(t);
+      if(closed(p)&&!lastRound(s)&&!honorSet&&!kan){
+        // Players who seek closed hands can decline even an early cheap
+        // tenpai; frequent callers still require a route to a yaku above.
+        const early=p.river.length<5&&s.wall.length>48;
+        const pairs=count(p.hand).filter(n=>n>=2).length;
+        if(p.character==='haru'&&pairs>=4)continue;
+        if(style.call===-2&&(early||d>0&&s.wall.length>20))continue;
+        if(style.call===-1&&d>0&&(early||d>1))continue;
+        if(style.call===0&&d>1&&early&&!hasValue)continue;
+        if(style.call===1&&d>2&&early&&!hasValue)continue;
+      }
       // Do not give up a closed hand for a speculative open kan.
-      if(op.type==='minkan'&&closed(p)&&p.character!=='saki'&&d>0)continue;
-      if(op.type==='minkan'&&wouldAbortOnKan(s,i))continue;
-      const value=-10*d+(op.type==='minkan'?3:0)+(valued(t)?1:0);
+      if(kan&&closed(p)&&p.character!=='saki'&&d>0)continue;
+      const value=-10*d+(kan?(p.character==='saki'?4:style.call-style.guard):0)+(honorSet?2:0);
       if(value>best){best=value;selected=op}
     }
     return selected;
@@ -1263,10 +1283,10 @@ const Game = (() => {
     const suits=new Set(tiles.filter(t=>t<27).map(t=>Math.floor(t/9)));
     return visibleDora>=3||dragonSets>=2||(open.length>=3&&suits.size<=1);
   }
-  const playstyles=Object.fromEntries(ROSTER.map(c=>[c.id,c.playstyle]));
   function cpuThreats(s,i){
     if(s.difficulty==='casual')return [];
-    const checkMelds=s.difficulty==='expert'||lastRound(s);
+    const id=s.players[i].character;
+    const checkMelds=s.difficulty==='expert'||lastRound(s)||id==='tomoe'||id==='sae';
     return s.players.filter((other,j)=>j!==i && (other.riichi || s.pending?.seat===j&&s.pending.declare ||
       checkMelds&&expensiveMelds(s,other)));
   }
@@ -1321,10 +1341,15 @@ const Game = (() => {
       points+=copies*score.base;
     }
     if(!live)return -50;
-    const valuesPoints=['koromo','kana','sera','touka'].includes(p.character);
-    const weight=valuesPoints?2:s.difficulty==='expert'?1:0;
+    const style=PlayerStyles[p.character];
+    const pointsBias=p.character==='takami'&&s.wall.length>32?1:style.value;
+    const weight=Math.max(pointsBias,s.difficulty==='expert'?1:0);
     const narrow=p.character==='hisa'&&waits.length===1&&terminal(waits[0])&&ronOuts>=2;
-    return live+ronOuts+(ronOuts?0:-6)+weight*Math.min(6,points/live/500)+(narrow?1:0);
+    const wide=waits.length>1&&live>=4;
+    const prefersWide=p.character==='nodoka'||p.character==='mutsuki'||p.character==='aislinn';
+    const ronBonus=p.character==='hiroe'||p.character==='ako'?ronOuts*.5:0;
+    return live+ronOuts+(ronOuts?0:-6)+weight*Math.min(6,points/live/500)+ronBonus+
+      (narrow?2:0)+(wide&&prefersWide?1:0);
   }
   function hasDrawTarget(id,hand,seen){
     const c=count(hand);
@@ -1333,6 +1358,44 @@ const Game = (() => {
     if(id==='kinue')return c.some((_,t)=>fillsGap(t,c)&&seen[t]<4);
     return false;
   }
+  // Shape preferences only break close choices. They never change a legal
+  // move, the distance to tenpai in a quiet hand, or the contents of the wall.
+  function preference(s,i,tile,rest,seen,order,quiet){
+    const p=s.players[i],id=p.character;
+    const pair=()=>rest.includes(tile);
+    const safeAgainst=j=>quiet&&s.players[j].river.some(d=>d.tile===tile);
+    const keepSafe=j=>!pair()&&safeAgainst(j)?-1:0;
+    const adjacent=()=>rest.some(t=>Math.floor(t/9)===Math.floor(tile/9)&&Math.abs(t-tile)===1);
+    switch(id){
+      case 'saki':return rest.filter(t=>t===tile).length===2?-4:0;
+      case 'kuro':return s.dora.some(t=>Rules.nextDora(t)===tile)?-5:0;
+      case 'yuu':return warm(tile)?-1:0;
+      case 'kaori':return terminal(tile)&&pair()&&seen[tile]<4?-1.5:0;
+      case 'hatsumi':return tile>=28&&tile<=30&&tile!==27+seatWind(s,i)&&seen[tile]<4?
+        (seatWind(s,i)===3?-2:-1):0;
+      case 'komaki':return terminal(tile)&&!pair()&&closed(p)&&unique(p.hand.filter(terminal)).length>=7?-1.5:0;
+      case 'kasumi':{
+        const suit=dominantSuit(p),inSuit=t=>Math.floor(t/9)===suit;
+        const tiles=p.hand.concat(p.calls.flatMap(m=>m.tiles));
+        return inSuit(tile)&&tiles.filter(inSuit).length>=7?-1.5:0;
+      }
+      case 'arata':return tile>=9&&tile<18&&(adjacent()||pair())?-1:0;
+      case 'aislinn':return tile<27&&adjacent()?-.75:0;
+      case 'mutsuki':return tile<27&&!terminal(tile)&&rest.some(t=>Math.abs(t-tile)===1&&!terminal(t))?-1:0;
+      case 'izumi':return !terminal(tile)?-.75:0;
+      case 'haru':return !p.calls.length&&rest.filter(t=>t===tile).length===1?-2:0;
+      case 'seika':return pair()&&seen[tile]<4?-1:0;
+      case 'yuuko':return (tile>=31||tile===27||tile===27+seatWind(s,i))&&pair()&&seen[tile]<4?-2:0;
+      case 'sumiyo':return tile>=27&&pair()&&seen[tile]<4?-1:0;
+      case 'kurumi':return tile>=27&&!s.players[nextSeat(i)].riichi ? .5 : 0;
+      case 'hiroko':return keepSafe(order.filter(j=>j!==i).sort((a,b)=>s.players[b].river.length-s.players[a].river.length)[0]);
+      case 'sumire':return keepSafe(order[0]===i?order[1]:order[order.indexOf(i)-1]);
+      case 'miharu':return keepSafe(order.find(j=>j!==i));
+      case 'mihoko':case 'mako':case 'kyouko':case 'sae':case 'ryuuka':case 'momoko':
+        return pair()?0:-.5*order.filter(j=>j!==i&&safeAgainst(j)).length;
+      default:return 0;
+    }
+  }
   function chooseDiscard(s,i,a){
     const p=s.players[i],base=a.filter(x=>x.type==='discard');
     if(p.riichi||base.length===1)return base[0].tile;
@@ -1340,7 +1403,7 @@ const Game = (() => {
     const order=rankOrder(s),final=lastRound(s);
     const protectLead=final&&order[0]===i;
     const chasing=expert&&final&&order[3]===i&&s.players[order[2]].score>p.score;
-    const seen=visible(s,i),style=playstyles[p.character];
+    const seen=visible(s,i),style=PlayerStyles[p.character];
     const advice=p.hint?.tile??p.passiveHint?.tile;
     const bonuses=s.dora.map(Rules.nextDora);
     const candidates=base.map(({tile})=>{
@@ -1348,6 +1411,18 @@ const Game = (() => {
       return {tile,rest,distance};
     });
     const closest=Math.min(...candidates.map(row=>row.distance));
+    let safety=0;
+    if(threats.length){
+      // Set a single safety premium before comparing the cuts. A more
+      // distant hand should never earn more safety for the same genbutsu.
+      safety=closest>=2?115:closest===1?58:4;
+      safety*=1+.24*style.guard;
+      if(p.character==='shizuno'&&s.wall.length<=12)safety*=.65;
+      if(p.character==='koromo'&&s.wall.length<=24)safety*=.65;
+      if(expert&&s.wall.length<=12&&closest>0)safety+=25;
+      if(protectLead)safety=155;
+      else if(chasing)safety=8;
+    }
     let best=-Infinity,bestShape=-Infinity,choice=base[0].tile;
     for(const {tile,rest,distance} of candidates){
       if(!threats.length&&distance>closest)continue;
@@ -1355,17 +1430,16 @@ const Game = (() => {
       let value=-100*distance;
       if(distance===0)value+=waitValue(s,i,tile,rest,seen);
       else if(!casual||p.character==='nodoka'){
+        let kinds=0;
         for(let draw=0;draw<34;draw++){
-          if(seen[draw]<4&&Rules.shanten(rest.concat(draw),p.calls)<distance)value+=(4-seen[draw])/2;
+          if(seen[draw]<4&&Rules.shanten(rest.concat(draw),p.calls)<distance){
+            value+=(4-seen[draw])/2;
+            kinds++;
+          }
         }
+        if(p.character==='tomoki'||p.character==='shiromi')value+=kinds*.2;
       }
       if(threats.length){
-        let safety=distance>=2?115:20;
-        if(protectLead)safety=155;
-        else if(chasing)safety=8;
-        else if(distance===0)safety=4;
-        if(style==='防守控场')safety*=1.25;
-        if(expert&&s.wall.length<=12&&!chasing&&distance>0)safety+=25;
         const safeAgainst=threats.filter(o=>o.river.some(d=>d.tile===tile)).length;
         value+=safety*safeAgainst/threats.length;
         if(tile>=27)value+=seen[tile];
@@ -1374,8 +1448,8 @@ const Game = (() => {
       // A skill can break close decisions; a defensive tip alone cannot dismantle a ready hand.
       if(tile===advice)value+=p.character==='yumi'&&threats.length?35:2;
       if(p.armed&&hasDrawTarget(p.character,rest,seen))value+=2;
-      if(bonuses.includes(tile))value-=p.character==='kuro'?5:expert?2:0;
-      if(p.character==='saki'&&rest.filter(t=>t===tile).length===2)value-=4;
+      if(bonuses.includes(tile))value-=expert||style.value===2?2:0;
+      if(!threats.length||!protectLead)value+=preference(s,i,tile,rest,seen,order,!threats.length);
       if(p.character==='hisa'&&distance===0&&p.narrowTile===tile)value+=2;
       const valueHonor=tile>=31||tile===27||tile===27+seatWind(s,i);
       const shape=handShape(rest)-(valueHonor&&rest.includes(tile)?3:0);
@@ -1391,11 +1465,39 @@ const Game = (() => {
     const permanentFuriten=waits.includes(discardTile)||p.river.some(d=>waits.includes(d.tile));
     const live=waits.reduce((total,t)=>total+4-seen[t],0);
     if(!live||permanentFuriten)return false;
-    if(s.difficulty==='casual')return true;
     if(!lastRound(s)){
-      if(s.difficulty==='expert'&&live<=2&&cpuThreats(s,i).length)return false;
-      return true;
+      const id=p.character,style=PlayerStyles[id],ctx={seat:seatWind(s,i),round:0,dora:s.dora};
+      let ron=0,high=0;
+      for(const t of waits){
+        const copies=4-seen[t];
+        if(copies<=0)continue;
+        const score=Rules.score(hand.concat(t),p.calls,t,ctx);
+        if(!score)continue;
+        ron+=copies;
+        if(score.base>=2000)high+=copies;
+      }
+      // With no ordinary ron, declaring supplies the missing yaku. With
+      // yaku, compare the value of keeping future discards flexible.
+      if(!ron)return true;
+      if(s.players.filter(o=>o.riichi).length===3)return false;
+      const threats=cpuThreats(s,i).length;
+      const first=p.river.length<5,late=s.wall.length<=24;
+      const deficit=Math.max(...s.players.map(o=>o.score))-p.score;
+      let push=2+style.riichi+(live>=5?1:live<=2?-1:0);
+      if(ron*2<live)push+=2;
+      if(high*2>=live)push-=2;
+      if(s.difficulty==='casual')push++;
+      if(threats)push-=threats+(s.difficulty==='expert'?1:0)+style.guard*.5;
+      if(s.wall.length<12)push--;
+      if(id==='toyone'&&s.players.some(o=>o.riichi))push+=3;
+      if(id==='hisa'&&live<=3)push++;
+      if(id==='teru'&&(s.dealer===i||p.winStreak>0))push++;
+      if(id==='suzu'&&p.river.length>=4)push++;
+      if(id==='seika'&&deficit>0||id==='kana'&&deficit>=8000)push+=2;
+      if(id==='koromo'&&late||id==='yuuki'&&first||id==='awai'&&first)push++;
+      return push>=1;
     }
+    if(s.difficulty==='casual')return true;
     const scores=s.players.map(player=>player.score),place=rankOrder(s,scores).indexOf(i);
     const afterDeposit=scores.slice();afterDeposit[i]-=1000;
     const risksPlace=rankOrder(s,afterDeposit).indexOf(i)>place;
@@ -1477,9 +1579,488 @@ const Game = (() => {
     const op=declaration&&shouldRiichi(s,i,tile)?declaration:a.find(x=>x.type==='discard'&&x.tile===tile);
     execute(s,i,op);return true;
   }
-  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown,restoreWinScoring,
+  return {start,actions,act,step,next,seatWind,rankOrder,visible,skillReason,paymentBreakdown,winDelta,restoreWinScoring,
     stageName,school,optionsFor};
 })();
+
+// All projections use public points, the player's own tiles and revealed tiles.
+// Never read an opponent's hand, unknown indicators or a tile in the wall.
+const Targets=(()=>{
+  const others=[1,2,3];
+  const available=s=>!s.result && s.phase!=='over' && s.phase!=='result' &&
+    (s.mode==='single'||(s.mode==='east'&&s.roundIndex===3)||(s.mode==='team'&&s.roundIndex===4));
+
+  function summary(s,goal=1){
+    const order=Game.rankOrder(s), rank=order.indexOf(0)+1;
+    goal=Math.min(Math.max(1,rank-1),Number.isInteger(goal)&&goal>0?goal:1);
+    const seat=order[rank===1?1:goal-1];
+    const gap=Math.abs(s.players[seat].score-s.players[0].score);
+    const ties=Game.rankOrder(s,[0,0,0,0]);
+    return {rank,goal,seat,gap,tieWins:ties.indexOf(0)<ties.indexOf(seat),order};
+  }
+
+  // Base-point ladder for a generic hand, not a prediction of the current
+  // hand. 20-fu pinfu tsumo and 25-fu pairs have the same base as 40/50 fu
+  // at one fewer han. Keep the most common example for each price.
+  function ladder(tsumo,declared){
+    const rows=new Map();
+    for(let han=1;han<=4;han++){
+      for(let fu=30;fu<=110;fu+=10){
+        const base=fu*2**(han+2);
+        if(base>=2000)break;
+        // A 30-fu closed ron also scores pinfu. A 110-fu tsumo needs
+        // multiple yaku and cannot be made with a closed hand.
+        if(declared&&han<declared+Number(tsumo||fu===30))continue;
+        if(tsumo&&fu===110&&(declared||han===1))continue;
+        rows.set(base,{base,han,fu,label:han+'番'+fu+'符'});
+      }
+    }
+    const limits=[
+      {base:2000,label:'满贯'},{base:3000,label:'跳满'},
+      {base:4000,label:'倍满'},{base:6000,label:'三倍满'}
+    ];
+    // Four winds, four concealed triplets on a single wait, all honours
+    // and four kans can stack to six units under this table's rules.
+    for(let n=1;n<=6;n++)limits.push({base:8000*n,label:(n===1?'':n+'倍')+'役满'});
+    return [...rows.values()].sort((a,b)=>a.base-b.base).concat(limits);
+  }
+  const prices=[0,1,2].map(n=>[ladder(false,n),ladder(true,n)]);
+
+  function project(s,winner,from,score){
+    const tsumo=from===null;
+    // Current scores already reflect accepted deposits. A future declaration
+    // by the winner costs 1,000 and returns it, so it cancels out here.
+    const delta=Game.winDelta(s,winner,score.base,tsumo,from);
+    const scores=s.players.map((p,i)=>p.score+delta[i]);
+    const order=Game.rankOrder(s,scores);
+    const final=s.mode!=='east'||scores.some(n=>n<0)||winner!==s.dealer||order[0]===winner;
+    const hand=delta[winner]-300*s.honba-1000*s.sticks;
+    const share=delta.map((d,i)=>i===winner||d===0?0:-d-s.honba*(tsumo?100:300));
+    const label=score.label||score.limit||score.han+'番'+score.fu+'符';
+    // rank and gain are always from the local player's perspective, even
+    // when estimating the risk of dealing into another player's hand.
+    return {winner,from,hand,share,label,gain:delta[0],rank:order.indexOf(0)+1,delta,final};
+  }
+
+  function plan(s,goal=1){
+    const status=summary(s,goal);
+    function minimum(winner,from){
+      const p=s.players[winner],declared=p.doubleRiichi?2:p.riichi?1:0;
+      for(const score of prices[declared][Number(from===null)]){
+        // For a nondealer, even two concealed terminal kans, a ron
+        // triplet and a value pair stop at 100 fu. Reaching 110 needs
+        // another concealed triplet (two han) or three kans (two han).
+        if(score.fu===110&&winner!==s.dealer&&(declared||score.han===1))continue;
+        const row=project(s,winner,from,score);
+        if(winner===0?row.rank<=status.goal:row.rank>1)return row;
+      }
+      return null;
+    }
+    return {...status,ron:others.map(seat=>minimum(0,seat)),tsumo:minimum(0,null),
+      risk:status.rank===1?others.map(seat=>minimum(seat,0)):[]};
+  }
+
+  // shape is the same post-discard (or pre-draw) hand as the wait panel.
+  // Ura is never known in advance. Situational yaku are only counted when
+  // the win is already available, never in hypothetical future draws.
+  function waits(s,shape,withRiichi=false){
+    const p=s.players[0],declaration=withRiichi&&!p.riichi;
+    if(!shape?.tiles.length)return [];
+    if(declaration&&(shape.discard==null||p.score<1000||p.drawn==null||s.wall.length<4||
+       p.calls.some(m=>m.type!=='ankan')||p.forbid.includes(shape.discard)))return [];
+    const seen=Game.visible(s,0);
+    const ctx={seat:Game.seatWind(s,0),round:0,dora:s.dora,riichi:p.riichi||declaration,
+      doubleRiichi:p.doubleRiichi||(declaration&&!p.river.length&&!s.interrupted)};
+    const pending=s.phase==='react'&&s.pending?.seat!==0?s.pending:null;
+    // A kan in the robbing window has been announced but not yet put in calls.
+    if(pending?.kan)seen[pending.tile]+=pending.kan==='ankan'?4:1;
+    const furiten=shape.furiten||p.furiten||p.riichiFuriten||
+      shape.tiles.includes(shape.discard)||p.river.some(d=>shape.tiles.includes(d.tile));
+    const fourthKan=s.kans.length===4&&new Set(s.kans).size>1;
+    const fourReady=declaration&&others.every(seat=>s.players[seat].riichi);
+    const future=s.wall.length>0&&!fourthKan&&!fourReady;
+    return shape.tiles.map(tile=>{
+      const count=Math.max(0,4-seen[tile]);
+      const full=shape.hand.concat(tile);
+      const draw=shape.discard==null&&p.drawn===tile&&s.phase==='discard'&&s.turn===0;
+      const offered=pending?.tile===tile;
+      const live=future&&count>0;
+      const tsumoCtx=draw?{
+        ...ctx,tsumo:true,ippatsu:p.ippatsu,rinshan:p.rinshanDraw,last:!s.wall.length&&!p.rinshanDraw,
+        firstWin:!s.interrupted&&p.drawCount===1&&!p.river.length?(s.dealer===0?'tenhou':'chiihou'):null
+      }:{...ctx,tsumo:true};
+      const tsumoScore=(live||draw)&&Rules.score(full,p.calls,tile,tsumoCtx);
+      const ronScore=!furiten&&live&&Rules.score(full,p.calls,tile,ctx);
+      // A last visible copy can still be won right now, even if the usual
+      // hand would have no yaku. Only that payer gets situational yaku.
+      const ron=others.map(seat=>{
+        let score=ronScore;
+        if(offered&&!furiten&&seat===pending.seat){
+          score=Rules.score(full,p.calls,tile,{...ctx,ippatsu:p.ippatsu,
+            chankan:pending.kan==='kakan',last:!pending.kan&&!s.wall.length});
+          if(pending.kan==='ankan'&&!score?.yaku.some(([name])=>name.startsWith('国士无双')))score=null;
+        }
+        return score?project(s,0,seat,score):null;
+      });
+      return {tile,count,ron,tsumo:tsumoScore?project(s,0,null,tsumoScore):null};
+    });
+  }
+  return {available,summary,plan,waits};
+})();
+
+// Short, silent exchanges. These read public events only and never advance play.
+// Each entry gives the greeting, response to riichi, cancelled skill, deal-in,
+// comeback and first-place line. A winning expression sets the actor's tone.
+const Banter = (() => {
+  const schools = new Map(ROSTER.map(c => [c.id, c.school]));
+  const lines = {
+    // 清澄
+    saki: ['smile', '今天，也想摸摸岭上的牌。', '那根立直棒，落得好响。', '咦？刚才明明有感觉的。', '啊……原来你在等这张。', '我再看一眼……真的追上了！', '和大家打牌，真开心。'],
+    nodoka: ['smile', '请多指教。我会认真打每一巡。', '立直了。重新算一次吧。', '没关系，我可以自己算。', '那一门的张数，我该再数一遍。', '刚刚好。分差算对了。', '每一巡的选择，都有了答案。'],
+    yuuki: ['wink', '卷饼补给完毕，开打！', '居然抢在我前头喊了！', '哇，起跑就撞墙啦！', '呜哇，刹车没踩住！', '终点前超车！帅不帅？', '头名的卷饼得加双份肉！'],
+    hisa: ['wink', '来猜猜，我会等哪张？', '这么干脆？反倒让我好奇了。', '哎呀，连这手都防着我？', '真会挑啊，正好挑中我这张。', '你看，留点悬念才有趣嘛。', '猜对我最后在想什么了吗？'],
+    mako: ['smile', '这桌凑得好，值得记一记。', '这条牌河……让我再瞧瞧。', '记得住牌河就不怕。', '这回可得把这张记牢了。', '这次翻盘，我得原样摆给你看！', '今晚店里又有新牌谱可讲了。'],
+    // 龙门渕
+    koromo: ['smile', '别急着走，陪衣玩到月亮出来。', '立直棒把水面都敲皱了。', '是谁把月亮藏起来了？', '呜，衣的牌被捞走了。', '嘻嘻，月亮从水底翻上来了！', '衣赢了！还能再玩一桌吗？'],
+    touka: ['wink', '请把最好的座位留给观众！', '哦？有人来抢镜头了？', '聚光灯怎么熄了？灯光师！', '刚才那一幕，请别重放！', '压轴登场，时机正好！', '这下，镜头总该对准我了吧！'],
+    jun: ['wink', '今天这阵风，来得挺带劲。', '好一阵逆风啊。', '啧，这股风没扳过来。', '顺着风打，倒送到你手里了。', '最后这阵风，吹得痛快！', '拿下！这桌打得够痛快。'],
+    hajime: ['wink', '看仔细咯，手法只演一遍。', '先亮了立直棒，后面藏着什么？', '啊，被人按住袖口了。', '糟糕，你才是变戏法的那个。', '锵锵！头名换人啦！', '谢幕之前，先收下这一位。'],
+    tomoki: ['focus', '记录已开。请开始。', '记下宣言牌，再看前一巡。', '检索中断。手动核对。', '放铳。标记这一巡。', '顺位刷新。第一。', '结果已确认。保存这份牌谱。'],
+    // 风越
+    mihoko: ['smile', '大家坐好了吗？请多指教。', '好漂亮的宣言。得仔细看了。', '嗯，慢慢来，我还看得见。', '是我没看仔细。你打得很好。', '终于赶上了……让大家担心了。', '可以带个好消息回去了。'],
+    kana: ['wink', '看好喽，今天轮到华菜出风头！', '立直就立直，吓不倒我喵！', '喂喂，怎么偏拦我呀！', '喵呜！爪子收晚了！', '谁说我追不回来？看分数喵！', '队长，看见没？华菜第一！'],
+    miharu: ['smile', '笔记带好了，哪位先来？', '先把她打过的牌圈起来。', '这页空着吧，接着往下记。', '这张旁边，要画个大大的叉。', '数字核了两遍，真的是我第一！', '这一页，想用彩笔记下来。'],
+    sumiyo: ['focus', '不用催。牌会一张张来的。', '嗯。再看一遍宣言牌。', '没关系。按原来的节奏。', '早知道，再留它一会儿。', '一张一张，追到了最前面。', '稳稳打完了。很好。'],
+    seika: ['smile', '今天也往上走一步吧。', '听见了。先站稳这一级。', '被挡住了……脚下得站稳。', '这一步踩空了。', '最后一级……我爬上来了！', '站在最上面，原来是这种感觉。'],
+    // 阿知贺
+    shizuno: ['wink', '从这儿能看见山顶吗？', '前面有人了！脚步好快。', '这里也有路障？我绕过去！', '哎呀，跑太快绊了一跤！', '冲过去啦！山顶的风好舒服！', '到了到了！快来看看这边的景色！'],
+    ako: ['wink', '节奏快点哦，我可闲不住。', '急什么，这桌还热闹着呢。', '哎，我都想好怎么接了！', '接得倒挺顺……接到你那边了。', '最后接上了，漂亮！', '拿下！刚才那几巡真过瘾。'],
+    kuro: ['smile', '给宝牌们留好位置啦。', '听见立直，手都不敢松了。', '宝牌们迷路了吗？', '呜……我也没舍得送你呀。', '绕了好大一圈，终于到第一了！', '最珍贵的，还是这一位。'],
+    yuu: ['smile', '把手搓暖一点再摸牌。', '呀……手心忽然凉了一下。', '暖风没吹过来呢。', '这一下，有点冷……', '追上了……手心也暖起来了。', '暖烘烘的……好想快点告诉小玄。'],
+    arata: ['focus', '鞋带系好了。开球吧。', '这条球道，挤了点。', '球偏了。换个落点。', '进沟了……这一球。', '追到了。最后这球，全中。', '头名。想把记分单带回去。'],
+    // 白糸台
+    teru: ['focus', '让我看看你们怎么打。', '这一声立直，我记住了。', '镜面起雾了。', '这张，我看漏了。', '到我了。第一。', '打完了。……点心还在吗？'],
+    sumire: ['focus', '坐稳。别让准星晃了。', '目标自己亮出来了。', '准星被挡了。重新瞄。', '偏了一点。代价不小。', '瞄准头名。中了。', '命中。可以收弓了。'],
+    takami: ['smile', '茶刚泡好，陪我打一会儿吧。', '立直了啊……先把杯子放下。', '这回，没能收回来。', '这张倒成了你的收成。', '等了这么久，终于轮到我收成了。', '这杯茶，回甘得正好。'],
+    seiko: ['wink', '今天水面真静，适合下钩。', '哟，浮漂动得够猛。', '线让人截了！', '坏了，咬钩的竟然是我。', '最后收竿，钓了条大家伙！', '满载而归，收竿！'],
+    awai: ['wink', '猜猜这桌最亮的是谁？', '哇，立直棒都摆好啦？', '咦，我的星星掉哪儿去了？', '啊！这颗星飞错方向了！', '一眨眼，我就跑到最前面啦！', '第一名当然要配最亮的星！'],
+    // 千里山
+    toki: ['smile', '陪我慢慢打，行不行呀？', '这声立直，听得人都精神了。', '下一巡……有点看不清。', '偏偏没料到这一张啊。', '这一刻，比想象中还开心。', '拿到头名，能借个肩膀靠靠吗？'],
+    ryuuka: ['smile', '坐舒服了？那就开场吧。', '立直之后，另外两家怎么动呢？', '好吧，先顾眼前这一巡。', '光顾着往后看，脚下踩空了。', '还好，还来得及追上。', '有个人，我想第一个告诉她。'],
+    sera: ['wink', '小打小闹可不过瘾啊！', '好！总得有人把场子炒热。', '哎，我才刚点上火啊！', '嘿，这一下可真够疼的。', '追分追到第一，这才叫过瘾！', '痛快！下一桌谁来？'],
+    izumi: ['smile', '各就各位！谁先起跑？', '可恶，起跑慢了半步！', '刚要加速就被绊住了。', '抢这半步，反倒吃了亏。', '这半步，总算抢回来了！', '第一！这次能夸我一句了吧？'],
+    hiroko: ['focus', '你们的习惯，我可都想知道。', '这次立直前，手切了几张呢？', '这条记录得打个问号。', '好，新增一条教训。', '顺位变化这栏，得重写了。', '这次，轮到你们研究我了。'],
+    // 鹤贺
+    momoko: ['smile', '我在这里哦，没少人。', '立直的声音，把我也吓出来了。', '咦？居然被发现了。', '那张牌，还是被看见了啊。', '看这边，第一名在这里哦。', '这下，大家都记得我了吗？'],
+    yumi: ['focus', '这一局，我会看清楚。', '宣言之前，你舍了什么？', '读不到，就从牌河找。', '判断错了。记住这张。', '抓住了。最后那个机会。', '这一位，值得带回去。'],
+    satomi: ['wink', '都坐好啦？我们出发！', '前面亮灯了，注意路口！', '哈哈，这条路临时封了！', '哎哟，拐弯撞上了！', '弯道超车，头一辆是我！', '哈哈，到站啦！一个也没落下吧？'],
+    kaori: ['blink', '那个……我会努力跟上的！', '啊，要把牌横过来那种！', '欸？刚才那样不行吗？', '对、对不起……是这张吗？', '我？可是我刚才还在后面呀！', '第一名……名字没写错吧？'],
+    mutsuki: ['smile', '两边都看一看，再决定。', '嗯。听见了，别慌。', '还有别的路，慢慢找。', '另一边，会不会更好呢。', '一直等着的机会，终于来了。', '这样就好，没白等。'],
+    // 永水
+    komaki: ['smile', '嗯……开局了？我醒着呢。', '啊，我听见铃声了……是立直呀。', '刚才的梦，断在这里了。', '唔……这一张，好像见过。', '梦里都没追得这么快。', '真的第一了？还好没有睡过去。'],
+    tomoe: ['focus', '诸位，请静心入席。', '水面起了波纹。仔细看看。', '水浑了些，等它澄清吧。', '这条河，没能看透。', '潮头转向，终于赶上了。', '静下心来，便能听见水声。'],
+    haru: ['smile', '黑糖分好了。开局吧。', '咔嚓。……是立直啊。', '唔。先吃块糖。', '这块糖，有点苦。', '追上了。值得多吃一块。', '头名。黑糖分你一半。'],
+    hatsumi: ['wink', '今天的风从哪边吹来呀？', '哎呀，风向变了呢。', '风被谁关在外面啦？', '呜，风把我往那边吹了。', '转了个弯，风就把我吹到头名啦！', '四面八方，都听得见吧！'],
+    kasumi: ['smile', '颜色慢慢挑，不着急。', '这番声势，我也得留心了。', '看来，不能只靠这一色了。', '这张的颜色，是你喜欢的呢。', '最后这一抹颜色，来得正好。', '多谢各位，陪我到最后。'],
+    // 姬松
+    suzu: ['wink', '今天想早点热起来！', '听见立直，手心都烫了！', '啊，火苗被掐灭了！', '烫手，还是打错了！', '总算赶在结束前烧起来了！', '手还是烫的！再来一局吧！'],
+    yuuko: ['smile', '慢些打也好，我等得起。', '呀，立直棒摆得真整齐呢。', '这次没接上呢。', '哎呀，犹豫了还是送出去啦。', '慢了半拍，刚好赶上呢。', '头名呢，今晚加道菜吧。'],
+    hiroe: ['wink', '说好了啊，输赢都不许赖账。', '喊得这么响，怕我听不见？', '好家伙，还会拆我的台！', '这一把，算我请客了！', '先让你跑两步，追起来才好玩！', '别光顾着看分数，掌声呢？'],
+    kinue: ['smile', '今天也别漏掉任何空当。', '有人射门了，小心补位！', '跑到位了，球却没传来。', '糟了，自己的球门没守住。', '补上最后一脚！赶上了！', '守到终场哨了，我们赢了！'],
+    kyouko: ['focus', '先算清楚，值不值得。', '追还是退？得把这千点算进去。', '行，那就换个算法。', '这笔账，回去得重算。', '差一点算漏了这条路。', '终于能把这口气松下来了。'],
+    // 宫守
+    shiromi: ['smile', '椅子挺舒服……那就打一桌吧。', '唉，又得多想一件事。', '啧，还得自己选。', '果然……该再犹豫一下。', '走了条远路，倒是先到了。', '第一啊……那我坐着歇会儿。'],
+    aislinn: ['smile', '画好了，你看，这桌的四个人！', '立直棒，画在这里！', '呀！这条线断了。', '这里……画错一笔。', '换个颜色，第一名是我！', '把这一页，送给大家！'],
+    kurumi: ['wink', '坐直！要开始啦。', '立直就立直，别盯着我！', '喂，轮到我了吧！', '啊，拦住别人，漏了自己！', '分数看仔细，第一名换人了！', '好啦好啦，知道我厉害了吧！'],
+    sae: ['focus', '眼镜擦好了，坐哪儿都看得清。', '好，我会盯紧你的。', '……连我的封印也能解开？', '一眨眼的工夫，就漏了这张。', '盯了这么久，机会总算来了。', '呼，可以把眼镜摘下来了。'],
+    toyone: ['wink', '能跟大家同桌，太开心啦！', '有人立直了！好想追上去呀！', '等等，我的脚被绊住啦！', '呀，追得太近了！', '追上了！还多跑了一小步！', '第一名！能一起拍张照吗？']
+  };
+
+  // Speakers are fixed by character, not seat. A different greeting is
+  // available even if only one pair at the table has a special exchange.
+  const pairs = [
+    ['saki','teru','姐姐……这次，能陪我打完吗？','嗯。打到最后。'],
+    ['kuro','yuu','姐姐，暖手袋放你那边了。','小玄的手也要捂暖呀。'],
+    ['hiroe','kinue','绢惠，今天还给姐姐把门吗？','今天？我守的是自己的球门！'],
+    ['saki','nodoka','和，打完要不要一起回去？','好呀。不过牌桌上我可不会让你。'],
+    ['yuuki','nodoka','小和和，帮我收好这半个卷饼！','只剩半个了？刚刚还有三个呢。'],
+    ['saki','yuuki','优希，你的卷饼……','掉馅了？啊，还真掉了！'],
+    ['hisa','mako','真子，猜我今天打什么路数？','你先打两张，别急着考我。'],
+    ['hisa','saki','咲，今天想怎么赢？','想听听开杠的声音。'],
+    ['mako','nodoka','和，你那套算法，能教我吗？','可以。作为交换，请教我看牌河。'],
+    ['koromo','touka','透华，今天轮到谁陪衣玩？','当然是我！可别只顾着赏月。'],
+    ['hajime','touka','透华，要不要猜猜我手里有什么？','把手摊开！先让我数一数。'],
+    ['jun','tomoki','智纪，今天这阵风怎么说？','没数据。你先打一张。'],
+    ['mihoko','kana','华菜，别把袖子卷那么高。','队长放心，今天我手气可热了！'],
+    ['sumiyo','mihoko','队长，今天能陪我练练吗？','当然。不过你可别客气哦。'],
+    ['kana','sumiyo','纯代，别老坐得这么稳嘛。','你也该坐稳点，椅子要倒了。'],
+    ['miharu','seika','星夏，这次也一起看笔记吗？','好！这一页让我自己写吧。'],
+    ['ako','shizuno','小稳，比赛完了再跑山，听见没？','那就比比谁先到山顶！'],
+    ['kuro','shizuno','小稳，你口袋里鼓鼓的是什么？','松果。给你挑了个像宝牌的！'],
+    ['arata','kuro','小玄，你在找什么？','我在数宝牌能坐几个位置呀。'],
+    ['teru','sumire','堇，点心放在哪边了？','赢了再告诉你。'],
+    ['awai','teru','照，今天我要坐你的位子！','先把分数打上来。'],
+    ['sumire','awai','淡，别光盯着别人的点棒。','那等会儿，我把它们都赢过来！'],
+    ['takami','seiko','诚子，这杯茶给你。','谢啦，比坐河边吹风暖和多了。'],
+    ['toki','ryuuka','龙华，打完这局，肩膀借我靠靠？','好。打完叫我，别自己睡着。'],
+    ['sera','hiroko','浩子，今天给我记个大的！','先打出来，再挑笔的颜色。'],
+    ['izumi','sera','前辈，今天我想抢在你前头！','好啊，起跑的时候可别眨眼。'],
+    ['momoko','yumi','前辈，能看见我举的手吗？','从你进门那一刻就看见了。'],
+    ['kaori','yumi','学姐，我还可以问问题吗？','可以。先记下来，打完慢慢问。'],
+    ['satomi','kaori','佳织，系好安全带了吗？','咦？打麻将也要系吗？'],
+    ['mutsuki','satomi','车钥匙，放桌边不会掉吗？','哈哈，还是你想得周到。'],
+    ['komaki','kasumi','霞，刚才我睡着了吗？','只打了个盹。牌还没动呢。'],
+    ['haru','hatsumi','初美，黑糖要几块？','四块！东南西北，一边一块。'],
+    ['tomoe','komaki','小莳，轮到你时我叫你？','那就……轻轻叫一声吧。'],
+    ['kyouko','suzu','漫，准备好了吗？','前辈，今天别在我额头上写字啦！'],
+    ['hiroe','yuuko','由子，今天怎么这么安静？','我在等你说完呀。'],
+    ['kyouko','hiroe','洋榎，记得先看点差。','你看点差，我看你皱几次眉。'],
+    ['kurumi','shiromi','小白，坐直了再摸牌！','唔……坐直好累。'],
+    ['aislinn','shiromi','小白，看！我画了张沙发！','这个好……可以画大一点吗？'],
+    ['sae','toyone','丰音，把相机先收起来吧。','那说好啦，打完一起拍一张！'],
+    ['saki','koromo','衣，今天还要等到最后一张吗？','那要看咲会不会先去岭上啦！'],
+    ['shizuno','nodoka','和，跑了这么远，总算同桌了！','嗯。这次，我们好好打一场。'],
+    ['ako','nodoka','和，还记得我们挤一张小桌子吗？','记得。那时你也总想碰牌。'],
+    ['hisa','mihoko','美穗子，还记得上次我们同桌吗？','嗯。这次，换你来记住我吧。'],
+    ['touka','nodoka','原村和，今天的焦点会是谁呢？','我比较在意牌桌上的事。'],
+    ['toki','teru','这一巡，不知追不追得上你。','别急。我也会看着你。'],
+    ['shizuno','awai','站在山顶，能碰到星星吗？','等你爬上来，自己看呀！'],
+    ['hisa','yumi','你盯着我看了好一会儿了吧？','我在等你先开口。'],
+    ['saki','kasumi','霞，你会挑什么颜色的花？','挑你喜欢的，整束用同一种。'],
+    ['yuuki','suzu','喂，一起比比谁先热起来！','慢点，我还没脱外套呢！'],
+    ['toyone','hatsumi','初美，打完能给我签个名吗？','好呀！签在北边的角上行吗？']
+  ];
+
+  // All ten clubs have exchanges for members without a handwritten pair.
+  const clubs = {
+    saki:    ['今天社团室谁锁门？','打完一起走，就不会忘了。'],
+    koromo:  ['像不像我们平时的队内赛？','可别让另外两位抢了风头！'],
+    mihoko:  ['跟平时练习一样就好。','同校的，也得认真防呢。'],
+    shizuno: ['回去还走山路吗？','好啊，路上正好聊聊这局。'],
+    teru:    ['平时练习的习惯，你都记住了？','你猜，我会照旧打吗？'],
+    toki:    ['这桌还要互相留面子吗？','省了吧。回学校还得复盘呢。'],
+    yumi:    ['要不要把这桌记下来？','当然。拿回社里给大家看。'],
+    komaki:  ['回去时，绕到神社那边吧。','好。我们一起去还愿。'],
+    hiroe:   ['输了的人，回去负责买点心？','先讲好，一人只能拿一份！'],
+    shiromi: ['坐得这么近，像回部室了。','是啊。连椅子的声音都像。']
+  };
+  const clubLines = new Map(Object.entries(clubs).map(([id,words]) => [schools.get(id),words]));
+  const challenge = {
+    saki:'宣言牌……我得看清楚。', nodoka:'算上这根棒，点差又变了。', yuuki:'嘿，嗓门可不输我呀！',
+    hisa:'这么想让我猜你的听口呀？', mako:'是哪一巡转的向呢？',
+    koromo:'衣还想玩久一点呢。', touka:'宣言倒是挺有气势。', jun:'哟，场上的风变了。', hajime:'我猜你还藏了一手。', tomoki:'记下这声立直。',
+    mihoko:'多了一根立直棒呢。', kana:'怎么又来一根棒喵！', miharu:'这一巡，用红笔记。', sumiyo:'嗯。听清了。', seika:'先看脚下，再看前面。',
+    shizuno:'这段山路陡起来了！', ako:'哎呀，桌上可真热闹。', kuro:'立直棒，排好队呀。', yuu:'呼……捂捂手。', arata:'换条球道看看。',
+    teru:'好。让我看看你的选择。', sumire:'听见了。准星放稳。', takami:'茶还没凉呢。', seiko:'这回水面真热闹。', awai:'好亮！我也看见啦。',
+    toki:'让我歇口气呀。', ryuuka:'下一巡，会轮到谁呢？', sera:'嘿，有意思！', izumi:'这下有得追了。', hiroko:'这笔也记进档案。',
+    momoko:'嘘，我轻一点。', yumi:'先回头看牌河。', satomi:'哇，路口有点堵啦！', kaori:'大家都好厉害啊。', mutsuki:'慢点。别被带走了。',
+    komaki:'嗯……我醒了。', tomoe:'水声大起来了。', haru:'唔，糖先放下。', hatsumi:'哪边来的风呀？', kasumi:'好，我听见了。',
+    suzu:'这桌热得真快！', yuuko:'大家都很有精神呢。', hiroe:'来，谁嗓门大谁先喊！', kinue:'守住，别乱了脚步。', kyouko:'再看一遍分差。',
+    shiromi:'唉，真忙。', aislinn:'还要加一笔！', kurumi:'知道啦，听见了！', sae:'别急，一个个看。', toyone:'哇，我好想加入呀！'
+  };
+  const rivals = {
+    saki:{teru:'姐姐的立直……好久没听见了。',nodoka:'和，你这次算了多久？',koromo:'衣，这回不等海底了？'},
+    teru:{saki:'咲，宣言比上次响了。',awai:'淡，立直棒摆正。'},
+    nodoka:{saki:'咲，我会认真接住的。',yuuki:'优希，别把卷饼也放桌上。'},
+    yuuki:{nodoka:'小和和，你居然先喊！'},
+    koromo:{saki:'咲，你真要和衣比谁先摸到吗？'},
+    kana:{mihoko:'连队长也来考我了喵？'},
+    hisa:{mihoko:'美穗子，你笑起来可真难猜。'},
+    kuro:{yuu:'姐姐连立直的声音都好轻。'}, yuu:{kuro:'小玄，手别攥得太紧了。'},
+    toki:{ryuuka:'龙华，今天下手真不轻啊。'}, ryuuka:{toki:'怜，悠着点呀。'},
+    momoko:{yumi:'前辈的立直，我记下了。'}, yumi:{momoko:'桃子，这回我可看得很清楚。'},
+    hiroe:{kinue:'绢惠，连姐姐也不放过啊！'}, kinue:{hiroe:'姐姐声儿真大……'},
+    shizuno:{nodoka:'和，你还是这么干脆！'}, ako:{shizuno:'小稳，跑得也太快了吧！'},
+    toyone:{sae:'塞，能让我追上去吗？'}
+  };
+
+  const column = new Map([['riichi',2],['blocked',3],['dealIn',4],['comeback',5],['champion',6]]);
+  const say = (seat,text,expression) => ({seat,text,expression});
+  const idAt = (s,i) => Number.isInteger(i) && i>=0 && i<4 ? s?.players?.[i]?.character : undefined;
+  function order(s) {
+    if(Array.isArray(s.roundHistory))return s.roundHistory.length;
+    const hand=(s.roundIndex||0)+(s.honba||0);
+    return Number.isSafeInteger(hand)&&hand>0?hand:0;
+  }
+  function opening(s) {
+    if(!Array.isArray(s?.players)||s.players.length!==4)return [];
+    const ids=s.players.map(p=>p?.character);
+    if(!ids.every(id=>schools.has(id)))return [];
+    // Team matches replace every seat each hand. A pairing gets only this visit.
+    const n=s.mode==='team'?0:order(s);
+    const matches=[];
+    for(const [a,b,q,r] of pairs) {
+      const i=ids.indexOf(a), j=ids.indexOf(b);
+      if(i>=0&&j>=0)matches.push([i,j,q,r]);
+    }
+    // Give the human's special pair the first hand, then rotate the spotlight.
+    const priority=([a,b])=>a===0||b===0?0:1;
+    matches.sort((a,b)=>priority(a)-priority(b));
+    // A three- or four-member school contributes only one shared greeting.
+    const seen=new Set();
+    for(let i=0;i<3;i++)for(let j=i+1;j<4;j++){
+      const school=schools.get(ids[i]);
+      if(school!==schools.get(ids[j])||seen.has(school))continue;
+      seen.add(school);
+      const [q,r]=clubLines.get(school);
+      matches.push([i,j,q,r]);
+    }
+    if(matches.length) {
+      if(matches.length===1&&n%2===1){
+        // Alternate a sole pairing with a personal line to avoid a repeated dialogue.
+        const seat=matches[0][Math.floor(n/2)%2];
+        return [say(seat,lines[ids[seat]][1],lines[ids[seat]][0])];
+      }
+      const [i,j,q,r]=matches[n%matches.length];
+      return [say(i,q,lines[ids[i]][0]), say(j,r,lines[ids[j]][0])];
+    }
+    const seat=order(s)%4;
+    return [say(seat,lines[ids[seat]][1],lines[ids[seat]][0])];
+  }
+  function react(s,kind,actor,other) {
+    if(!Array.isArray(s?.players))return null;
+    const id=idAt(s,actor);
+    if(!schools.has(id)||!column.has(kind))return null;
+    const [pose]=lines[id];
+    let text=lines[id][column.get(kind)], expression=pose;
+    if(kind==='riichi'){
+      const opponent=idAt(s,other);
+      const count=s.players.filter(p=>p?.riichi).length;
+      const reply=rivals[id]?.[opponent];
+      if(reply)text=reply;
+      else if((order(s)+Math.max(0,count-1))%2===1)text=challenge[id];
+      expression=pose==='wink'?'wink':'focus';
+    }else if(kind==='dealIn')expression='down';
+    else if(kind==='blocked')expression='blink';
+    return say(actor,text,expression);
+  }
+  return {opening,react};
+})();
+
+// The two views only read public events and the local player's hand. Nothing
+// here advances the engine, consumes its RNG or enters a replay/save.
+function tableSituation({char,esc,icon,name,points,small,signed}) {
+  const rankName=n=>'第'+['一','二','三','四'][n-1]+'位';
+  const who=(s,i)=>char(s.players[i].character);
+  let spoken=[],current=[],cue=0,greeting=false;
+  const enabled=()=>app.preferences.banter!==false;
+  function speak(lines,opening=false) {
+    greeting=opening;
+    current=lines.filter(Boolean).map(line=>({...line,cue:++cue}));
+    spoken.push(...current);
+  }
+  function begin(s,resume=false) {
+    spoken=[];current=[];
+    if(!resume && enabled() && !s.result)speak(Banter.opening(s),true);
+  }
+  function update(before,s) {
+    if(!enabled()||s.result){current=[];return;}
+    if(!before)return;
+    const previous=before.players;
+    // Keep the line on screen through CPU draws and animations, until the
+    // next human discard. Only accepted riichi declarations get a reply.
+    if(previous[0].discards<s.players[0].river.length||
+       (greeting&&s.players.some(p=>p.river.length>2)))current=[];
+    const lines=[];
+    s.players.forEach((p,i)=>{
+      if(p.skillStatus==='blocked'&&previous[i].skillStatus!=='blocked'){
+        const defender=previous.findIndex((q,j)=>q.ward&&!s.players[j].ward);
+        lines.push(Banter.react(s,'blocked',i,defender));
+      }
+      if(p.riichi&&!previous[i].riichi){
+        const speaker=i===0?Game.rankOrder(s).find(j=>j!==0):0;
+        lines.push(Banter.react(s,'riichi',speaker,i));
+      }
+    });
+    if(lines.length)speak(lines);
+  }
+  function card(s,line) {
+    if(!line)return '';
+    const c=who(s,line.seat);
+    return '<div class="talk-line" style="--speaker:'+c.color+'">'+
+      '<span class="talk-face" data-expression="'+line.expression+'" data-cue="'+(line.cue||line.expression)+'">'+characterPortrait(c)+'</span>'+
+      '<span class="talk-text"><b>'+esc(c.name)+'</b><span>'+esc(line.text)+'</span></span></div>';
+  }
+  function chat(s) {
+    return enabled() && !s.result && current.length?'<div class="talk-stream'+(greeting?' talk-opener':'')+'">'+current.map(line=>card(s,line)).join('')+'</div>':'';
+  }
+  function history(s) {
+    if(!enabled()||!spoken.length)return '';
+    return '<details class="talk-history"><summary>本局对话 · '+spoken.length+'</summary>'+
+      spoken.map(q=>'<p><b>'+esc(who(s,q.seat).name)+'</b> '+esc(q.text)+'</p>').join('')+'</details>';
+  }
+  function result(s) {
+    if(!enabled())return '';
+    const r=s.result;
+    if(s.phase==='over'){
+      const first=Game.rankOrder(s)[0],start=s.handStartScores;
+      const passed=start?.length===4 && start[first]<Math.max(...start);
+      return card(s,Banter.react(s,passed?'comeback':'champion',first));
+    }
+    return r?.type==='ron'?card(s,Banter.react(s,'dealIn',r.from,r.winner)):'';
+  }
+
+  function badge(s) {
+    if(!Targets.available(s))return '';
+    const {gap,rank}=Targets.summary(s);
+    const status=gap?(rank===1?'领先 ':'距首位 ')+points(gap):rank===1?'同点领先':'同点追分';
+    return '<button class="race-badge" data-ui="targets" aria-haspopup="dialog" aria-label="终局点数，'+rankName(rank)+'，'+status+'">'+
+      icon('crown',16)+'<span class="race-place">'+rankName(rank)+' · </span>'+status+'<span aria-hidden="true">›</span></button>';
+  }
+  const link=s=>Targets.available(s)?'<button class="race-link" data-ui="targets" aria-haspopup="dialog">试算顺位 ›</button>':'';
+  const place=(r,goal)=>'<span class="race-place-chip'+(r.rank<=goal?' achieved':'')+'">'+rankName(r.rank)+(r.final?'':' *')+'</span>';
+  function value(r) {
+    if(r.from!==null)return points(r.hand);
+    const shares=r.share.filter(x=>x>0).sort((a,b)=>a-b);
+    return shares[0]===shares[2]?points(shares[0])+' 全':points(shares[0])+' / '+points(shares[2]);
+  }
+  function route(s,r,i,plan,leading) {
+    const title=i===0?'自摸':(leading?'':'直击 ')+esc(who(s,i).name);
+    return '<div class="race-route"><span>'+title+'</span>'+
+      (r?'<span><b>'+value(r)+'</b><small>'+esc(r.label)+'</small></span>'+
+         '<span>'+signed(r.gain)+'</span>'+place(r,plan.goal):'<small>常规档位内无法达成</small>')+'</div>';
+  }
+  function waits(s,shape,offer,declare,goal) {
+    if(!shape.tiles.length)return '<p class="race-note">'+(shape.discard!=null?'打出'+name(shape.discard)+'后还未听牌。':'选中能打入听牌的舍牌后，可以逐张试算顺位。')+'</p>';
+    const rows=Targets.waits(s,shape,declare);
+    const abort=declare&&s.players.slice(1).every(p=>p.riichi);
+    const caption=shape.discard!=null?'打'+name(shape.discard)+'后':s.players[0].drawn!=null?'摸牌前的听口':'当前听口';
+    const modes=offer?'<div class="race-options" role="group" aria-label="试算方式">'+['默听','立直'].map((label,n)=>
+      '<button class="race-option" data-estimate="'+n+'" aria-pressed="'+(!!n===declare)+'">'+label+'</button>').join('')+'</div>':'';
+    const cell=r=>r?'<span>'+place(r,goal)+'<b>'+signed(r.gain)+'</b></span>':'<span class="race-na">—</span>';
+    return '<section class="race-hand"><div class="race-subtitle"><h3>'+caption+' · 顺位试算</h3>'+modes+'</div>'+
+      (abort?'<p class="race-alert">若宣言被接受且没有人鸣牌，将因四家立直而流局。</p>':
+        shape.furiten?'<p class="race-alert">振听中，只能自摸。</p>':'')+
+      '<div class="race-grid" role="table" aria-label="各待牌和牌后的顺位与净得点">'+
+      '<div class="race-wait race-head" role="row">'+['待牌','自摸','下家放铳','对家放铳','上家放铳'].map(k=>'<span role="columnheader">'+k+'</span>').join('')+'</div>'+
+      rows.map(row=>'<div class="race-wait" role="row"><span role="rowheader" aria-label="'+name(row.tile)+'，未见'+row.count+'枚">'+small(row.tile)+'<small>未见 '+row.count+'</small></span>'+
+        [row.tsumo,...row.ron].map(r=>'<div role="cell">'+cell(r)+'</div>').join('')+'</div>').join('')+'</div>'+
+      '<p class="race-note">绿色表示达到目标，数值为净得点。“—” 表示该方式暂不可和。试算不改变出牌，不计里宝牌，也不预加偶发役。</p></section>';
+  }
+  function panel(s,goal,shape,offer,declare) {
+    const plan=Targets.plan(s,goal),leading=plan.rank===1;
+    const rival=esc(who(s,plan.seat).name);
+    const title=leading?'守住首位':'追至'+rankName(plan.goal);
+    const tabs=plan.rank<=2?'':'<div class="race-options" role="group" aria-label="目标顺位">'+plan.order.slice(0,plan.rank-1).map((_,i)=>
+      '<button class="race-option" data-goal="'+(i+1)+'" aria-pressed="'+(i+1===plan.goal)+'">'+rankName(i+1)+'</button>').join('')+'</div>';
+    const targets=leading?plan.risk:plan.ron;
+    const head=['和牌方式','最低点数','净得','顺位'];
+    if(leading)head.splice(0,3,'放铳对象','掉位门槛','净失');
+    const routeTable='<div class="race-grid"><div class="race-route race-head">'+head.map(h=>'<span>'+h+'</span>').join('')+'</div>'+
+      targets.map((r,i)=>route(s,r,i+1,plan,leading)).join('')+(leading?'':route(s,plan.tsumo,0,plan,false))+'</div>';
+    const gap=plan.gap?(leading?'领先 ':'落后 ')+rival+' '+points(plan.gap)+' 点':'与 '+rival+' 同点';
+    return '<div class="m-modalhead"><h2>终局点数</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
+      '<section class="race-summary"><div class="race-subtitle"><h3>'+icon('crown',18)+title+'</h3>'+tabs+'</div>'+
+      '<p>你在'+rankName(plan.rank)+' · '+gap+'</p>'+
+      '<small>'+Game.stageName(s)+' · '+s.honba+' 本场 · 供托 '+points(s.sticks*1000)+' 点 · 同点时'+(plan.tieWins?'你优先':'对方优先')+'</small></section>'+
+      (shape.tiles.length?waits(s,shape,offer,declare,plan.goal):'')+
+      '<h3 class="race-label">'+(leading?'放铳后失去首位的最低点数':'达到目标所需的最低点数')+'</h3>'+
+      routeTable+'<p class="race-note">按常规计分档位估算，不限当前牌形。'+(leading?'按单家荣和计算。':'自摸列出每家支付点数，闲家在前。')+
+      '和牌点数不含本场，净变动和顺位已计本场与供托。'+(s.mode==='east'?'星号表示连庄，顺位暂定。':'')+'</p>'+
+      (!shape.tiles.length?waits(s,shape,offer,declare,plan.goal):'');
+  }
+  return {begin,update,chat,history,result,badge,link,panel};
+}
 
 /* Animate the actual river tile. A redraw reattaches the hand at its elapsed time. */
 const DiscardFX = (() => {
@@ -1576,7 +2157,7 @@ const TableFX = (() => {
   function snapshot(state,sourceTile){
     const source=sourceTile && app.motionEnabled ? sourceTile.getBoundingClientRect() : null;
     return {originX:source?source.left+source.width/2:null,result:!!state.result,players:state.players.map(p=>({
-      discards:p.river.length,draws:p.drawCount,used:!!p.skillUsed,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
+      discards:p.river.length,draws:p.drawCount,used:!!p.skillUsed,skillStatus:p.skillStatus,riichi:!!p.riichi,ward:!!p.ward,calls:p.calls.map(meld=>meld.type)
     }))};
   }
 
@@ -1825,6 +2406,8 @@ const Table = (() => {
   const roundName = () => Game.stageName(state);
   const school = i => state.mode==='team'?Game.school(state,i):'';
   const sound = kind => { if (app.sound) app.sound(kind); };
+  const situation=tableSituation({char,esc,icon,name,points,small,signed});
+  let targetGoal=1,estimateRiichi=false;
   let state=null, timer=0, active=false, modal='', selected=-1, declaring=false, speed=1, actions=[];
   let dialogOpener='',waitsOpen=false,arranging=false;
   const tableKey='saki.after.school.table.v2';
@@ -1882,9 +2465,9 @@ const Table = (() => {
     const lobby=document.getElementById('lobby');
     if(lobby){lobby.classList.toggle('hidden',view);lobby.hidden=view;}
   }
-  function enter(s){
+  function enter(s,resuming=false){
     if(typeof WinShow!=='undefined')WinShow.cancel();
-    stopClock(); TableFX.reset(); waitsOpen=false; state=s; modal=''; resetChoice(); setActive(true); save(); render();
+    stopClock(); TableFX.reset(); waitsOpen=false; state=s; situation.begin(s,resuming); modal=''; resetChoice(); setActive(true); save(); render();
     if(s.skills)SkillAudio.prepare(s.players.map(p=>p.character));
     window.scrollTo(0,0);
   }
@@ -1896,7 +2479,7 @@ const Table = (() => {
   function resume(s){
     if(s?.players?.length===4){
       Game.restoreWinScoring(s);
-      enter(s);
+      enter(s,true);
     }
   }
   function leave(){
@@ -2085,7 +2668,7 @@ const Table = (() => {
   function riichiPreview(player,shape){
     const {totalLabel,warning,rows}=waitDetails(player,shape,true);
     return '<div id="m-riichi-preview" class="m-wait-preview" role="status" aria-atomic="true">'+
-      '<div class="m-wait-heading"><strong>打'+name(shape.discard)+'后听牌</strong>'+totalLabel+warning+'</div>'+rows+'</div>';
+      '<div class="m-wait-heading"><strong>打'+name(shape.discard)+'后听牌</strong>'+totalLabel+warning+'</div>'+rows+situation.link(state)+'</div>';
   }
   function waitsPanel(player,shape,current){
     if(state.result||declaring||(!shape.tiles.length&&!current.tiles.length&&!waitsOpen))return '';
@@ -2100,7 +2683,7 @@ const Table = (() => {
     if(waitsOpen&&shape.tiles.length){
       const {totalLabel,warning,rows}=waitDetails(player,shape,false);
       body='<div class="m-wait-heading">'+totalLabel+warning+'</div>'+rows+
-        '<p class="m-wait-note">未见枚数已扣除自己的手牌和桌面可见牌。</p>';
+        situation.link(state)+'<p class="m-wait-note">未见枚数已扣除自己的手牌和桌面可见牌。</p>';
     }
     if(waitsOpen&&!body)body='<p class="m-wait-note">'+(shape.discard!==null?'这张舍牌打出后还没有待牌。':
       '手牌摸切或鸣牌后，这里会更新听口。')+'</p>';
@@ -2293,7 +2876,7 @@ const Table = (() => {
       const rank=Game.rankOrder(state).indexOf(0)+1;
       const me=state.players[0];
       return dialog(resultHeading(icon('crown',16)+' 终场顺位','第'+['一','二','三','四'][rank-1]+'位',
-        (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+scores(null,true)+matchRecap()+
+        (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+situation.result(state)+scores(null,true)+matchRecap()+
         '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button>'+review+
         '<button class="m-btn m-play" data-ui="replay">再来一场</button></div>','m-result');
     }
@@ -2304,7 +2887,7 @@ const Table = (() => {
     const unlocked=Records.unlocked(state);
     const achievement=unlocked.length?'<p class="m-first-yaku"><b>图鉴首次达成</b>'+esc(unlocked.join(' · '))+'</p>':'';
     const next=r.final?'查看最终顺位':state.mode==='team'?'交棒给'+char(state.teams[0][state.roundIndex+1]).name:'进入下一局';
-    return dialog(resultHeading(icon('flag',15)+' '+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+scores(r.delta,false)+
+    return dialog(resultHeading(icon('flag',15)+' '+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+situation.result(state)+scores(r.delta,false)+
       '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(app.storageOK===false?'返回大厅':'保存退出')+'</button>'+review+
       '<button class="m-btn m-play" data-ui="next">'+esc(next)+'</button></div>','m-result m-tier-'+tier);
   }
@@ -2332,6 +2915,7 @@ const Table = (() => {
       '<div class="m-insp-tabs">'+tabs+'</div>'+
       '<details class="m-seat-skill"><summary>'+icon('skill',15)+'<strong>'+esc(c.skill)+'</strong><small>'+skillStatus+'</small></summary>'+
       '<p>'+esc(c.desc)+'</p>'+passiveInfo(c)+'</details>'+
+      (i>0?'<div class="seat-approach"><b>电脑打法 · '+PlayerStyles[c.id].label+'</b> '+PlayerStyles[c.id].description+'</div>':'')+
       (sealed(i)?'<p class="m-skill-state">臼泽塞已锁定'+esc(c.name)+'。下次发动技能或摸牌技能生效时，将被抵消。</p>':'')+
       '<h3 class="m-insp-h">'+(school(i)?esc(school(i))+' · ':'')+esc(c.name)+'的牌河 <small>'+p.river.length+' 张</small></h3>'+
       (grid?'<div class="m-check-grid">'+grid+'</div>':'<p class="m-empty">还没有舍牌</p>')+
@@ -2353,11 +2937,19 @@ const Table = (() => {
       '<p>R 立直　S 技能　W 和牌　P 跳过鸣牌</p></div>','m-tuning');
   }
   function panel(){
+    if(modal==='targets'){
+      const player=state.players[0];
+      const can=type=>!arranging&&selected>=0&&actions.some(a=>a.type===type&&a.tile===player.hand[selected]&&
+        (a.handIndex===undefined||a.handIndex===selected));
+      const offer=can('riichi');
+      const shape=waitShape(player,can('discard')||offer?selected:-1);
+      return dialog(situation.panel(state,targetGoal,shape,offer,offer&&estimateRiichi),'m-targets');
+    }
     if(modal==='tuning')return tuningPanel();
     if(modal==='skill-info')return skillInfo();
     if(modal.startsWith('river'))return inspectSeat(Number(modal.slice(5)));
     if(modal==='log') return dialog('<div class="m-modalhead"><h2>对局记录</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
-      '<div class="m-kicker">'+roundName()+' · '+state.honba+' 本场</div><ol class="m-history">'+state.log.slice().reverse().map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol>','m-log');
+      '<div class="m-kicker">'+roundName()+' · '+state.honba+' 本场</div>'+situation.history(state)+'<ol class="m-history">'+state.log.slice().reverse().map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol>','m-log');
     if(modal==='pause')return dialog('<div class="m-kicker">'+icon('pause',14)+' 对局暂停</div><h2>'+roundName()+'</h2><div class="m-pause-round">'+state.honba+' 本场<span>·</span>余牌 '+state.wall.length+' 枚</div>'+
       '<p class="m-detail">'+(app.storageOK===false?'进度仅在本次会话内保留。':'牌局进度已自动保存。')+'</p><div class="m-menubtns">'+
       '<button class="m-btn m-play" data-ui="close">'+icon('play',15)+' 继续对局</button>'+
@@ -2370,7 +2962,7 @@ const Table = (() => {
   }
   function focusSelector(button){
     if(!button || !root().contains(button) || !button.matches('button'))return '';
-    for(const key of ['hand','ui','inspect']){
+    for(const key of ['hand','ui','inspect','goal','estimate']){
       if(button.hasAttribute('data-'+key)){
         return 'button.'+button.classList[0]+'[data-'+key+'="'+button.dataset[key]+'"]';
       }
@@ -2388,7 +2980,7 @@ const Table = (() => {
     else if(state.turn===0)status=state.phase==='draw'?'你摸牌':state.players[0].riichi&&actions.every(a=>a.type==='discard')?'自动摸切':'你的回合';
     else status=['','下家','对家','上家'][state.turn]+(state.phase==='draw'?'摸牌':'行动中');
     return '<header class="m-header"><div class="m-heading"><span class="m-logo" aria-hidden="true">'+face(33)+'</span>'+
-      '<div><strong>雀一下</strong><small>'+mode+' <i></i><span'+(myDecision?' class="m-turn-now"':'')+'>'+status+'</span></small></div></div>'+
+      '<div><strong>雀一下</strong>'+situation.badge(state)+'<small>'+mode+' <i></i><span'+(myDecision?' class="m-turn-now"':'')+'>'+status+'</span></small></div></div>'+
       '<div class="m-tools">'+(enabled?'<span class="m-auto-label" aria-hidden="true"><span>'+enabled+'</span><span>'+compact+'</span></span>':'')+'<button class="m-speed" data-ui="speed" title="切换电脑速度" aria-label="电脑速度 '+speed+' 倍，点击切换">'+icon('fast',16)+'<span>'+speed+'×</span></button>'+
       '<button class="m-iconbtn m-quick'+(enabled?' m-quick-on':'')+'" data-ui="tuning" aria-label="操作设置'+(enabled?'，已开启'+enabled:'')+'" title="操作设置">'+icon('tuning')+'</button>'+
       '<button class="m-iconbtn" data-ui="log" aria-label="对局记录" title="对局记录">'+icon('log')+'</button>'+
@@ -2417,7 +3009,7 @@ const Table = (() => {
       '<button class="m-spot'+(play?'':' m-opening')+'" style="--spot-color:'+actor.color+'" type="button" data-inspect="'+seat+'" title="查看'+esc(actor.name)+'的牌河" aria-label="'+esc(title+'，'+subject+'，'+caption+'，查看牌河')+'">'+characterPortrait(actor,'m-spot-portrait')+
       '<span class="m-spot-caption"><span class="m-spot-label">'+esc(title)+'</span>'+
       '<span class="m-spot-main">'+(play?small(play.tile):'')+'<span><strong>'+esc(subject)+'</strong><span>'+esc(caption)+'</span></span></span></span></button>'+
-      '<section class="m-feed"><div class="m-feed-head"><h2>本局记录</h2><button class="m-feed-open" data-ui="log" aria-label="查看完整对局记录">查看全部 <span aria-hidden="true">›</span></button></div>'+
+      situation.chat(state)+'<section class="m-feed"><div class="m-feed-head"><h2>本局记录</h2><button class="m-feed-open" data-ui="log" aria-label="查看完整对局记录">查看全部 <span aria-hidden="true">›</span></button></div>'+
       '<ol>'+entries+'</ol></section>'+
       '<section class="m-ability-note" style="--spot-color:'+c.color+'"><div class="m-ability-head"><span>'+icon('skill',15)+' 我的技能</span><small>'+esc(status)+'</small></div>'+
       '<h2>'+esc(c.skill)+'</h2><p>'+esc(c.desc)+'</p>'+passiveInfo(c)+'</section></aside>';
@@ -2471,6 +3063,7 @@ const Table = (() => {
     if(typeof RoomMusic!=='undefined')RoomMusic.setTable(state);
     if(app.preferences.winShow!==false)root().dataset.riichiCue=String(speed);
     else delete root().dataset.riichiCue;
+    situation.update(before,state);
     const previousDialog=root().querySelector('.m-dialog');
     const previouslyFocused=focusSelector(document.activeElement);
     stopClock(); actions=decisionOptions();
@@ -2482,6 +3075,7 @@ const Table = (() => {
     if(currentDialog){
       currentDialog.querySelector('h2').id='table-dialog-title';
       if(previousDialog && previouslyFocused)target=currentDialog.querySelector(previouslyFocused);
+      if(previousDialog && modal==='targets')currentDialog.scrollTop=previousDialog.scrollTop;
       target ||= currentDialog;
     }else if(previousDialog){
       target=dialogOpener && root().querySelector(dialogOpener);
@@ -2560,7 +3154,12 @@ const Table = (() => {
       b.setAttribute('aria-checked',String(options[b.dataset.option]));
       sound('tap');return;
     }
-    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info','tuning'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
+    if(modal==='targets'&&(b.dataset.goal||b.dataset.estimate)){
+      if(b.dataset.goal)targetGoal=Number(b.dataset.goal);
+      else estimateRiichi=b.dataset.estimate==='1';
+      sound('tap');render();return;
+    }
+    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info','tuning','targets'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
     if(b.hasAttribute('data-inspect')){modal='river'+b.dataset.inspect;sound('tap');render();return;}
     if(b.hasAttribute('data-hand')){
       const j=Number(b.dataset.hand);
@@ -2576,6 +3175,9 @@ const Table = (() => {
       case 'riichi':declaring=!declaring;selected=-1;sound('tap');updateChoice();return;
       case 'arrange':arranging=!arranging;selected=-1;sound('tap');updateChoice();return;
       case 'sort':delete state.manualOrder;selected=-1;save();sound('tap');updateChoice();return;
+      case 'targets':
+        if(!Targets.available(state))return;
+        modal='targets';targetGoal=1;estimateRiichi=declaring;break;
       case 'tuning':modal='tuning';break;
       case 'pause':modal='pause';save();break;
       case 'skill-info':modal='skill-info';break;
@@ -2585,7 +3187,7 @@ const Table = (() => {
       case 'rules':app.showRules();return;
       case 'feedback':app.showFeedback(b);return;
       case 'lobby':leave();return;
-      case 'next':waitsOpen=false;TableFX.reset();Game.next(state);resetChoice();save();
+      case 'next':waitsOpen=false;TableFX.reset();Game.next(state);situation.begin(state);resetChoice();save();
         if(state.skills&&state.mode==='team'&&state.phase!=='over')SkillAudio.prepare(state.players.map(p=>p.character));break;
       case 'review':Records.open('review',b,state);return;
       case 'replay':{

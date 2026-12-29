@@ -111,7 +111,7 @@
       cancelAnimationFrame(rec.raf);
       const start=performance.now();
       const [duration,close,open]=expression==='wink'?[540,.22,.69]:
-        expression==='smile'?[460,.25,.61]:expression==='focus'?[320,.29,.68]:
+        expression==='smile'?[460,.25,.61]:expression==='focus'?[320,.29,.68]:expression==='down'?[720,.21,.73]:
         [178+Math.random()*56,.35,.56];
       function frame(now){
         const t=(now-start)/duration;
@@ -129,7 +129,9 @@
     const {holder,img}=rec;
     const scene=holder.closest?.('#skillScene');
     const kind=scene?'skill':holder.matches('.fx-portrait')?'riichi':holder.dataset?.reaction;
-    if(kind && root.dataset.motion==='full'){
+    if(holder.dataset?.expression && root.dataset.motion==='full'){
+      schedule(185,holder.dataset.expression);
+    }else if(kind && root.dataset.motion==='full'){
       const {delay,expression}=reaction(img.dataset.portrait,kind,Number(scene?.dataset.duration));
       schedule(delay,expression);
     }else schedule(holder.matches('.gallery-art,.hero-art,.m-skill-art')?900+Math.random()*750:1250+Math.random()*3300);
@@ -149,7 +151,7 @@
     // The source picture on cards already supplies the entire body. A snug
     // transparent patch over the eyes avoids duplicating hundreds of thousands
     // of pixels and running two perpetual animations on every card.
-    const compact=holder.matches('.seat-preview,.m-spot,.m-result-portrait,.fx-portrait');
+    const compact=holder.matches('.seat-preview,.m-spot,.talk-face,.m-result-portrait,.fx-portrait');
     const size=Math.max(img.clientWidth,img.clientHeight*w/h);
     const density=Math.min(window.devicePixelRatio||1,compact?1.4:2);
     const scale=Math.min(1.6,img.naturalWidth/w,Math.ceil(size*density)/w);
@@ -274,12 +276,14 @@
       else start(rec);
     }
   });
-  const targets='.hero-art,.draft-cover,.seat-preview,.gallery-art,.m-spot,.m-skill-art,.m-result-portrait,.skill-actor,#winShow [data-reaction],.fx-host[data-kind=riichi] .fx-portrait';
+  const targets='.hero-art,.draft-cover,.seat-preview,.gallery-art,.m-spot,.talk-face,.m-skill-art,.m-result-portrait,.skill-actor,#winShow [data-reaction],.fx-host[data-kind=riichi] .fx-portrait';
   // A redraw does not interrupt the blink of the current discard's actor.
   function reuseSeat(img,holder){
-    if(!holder.matches('.m-spot'))return;
+    const selector=holder.matches('.talk-face')?'.talk-face':'.m-spot';
+    if(!holder.matches(selector))return;
     for(const [old,rec] of live){
-      if(old.isConnected||!rec.stage||old.dataset.portrait!==img.dataset.portrait||!rec.holder.matches('.m-spot'))continue;
+      if(old.isConnected||!rec.stage||old.dataset.portrait!==img.dataset.portrait||!rec.holder.matches(selector))continue;
+      if(selector==='.talk-face' && rec.holder.dataset.cue!==holder.dataset.cue)continue;
       visibility.unobserve(old);
       sizes.unobserve(old);
       live.delete(old);

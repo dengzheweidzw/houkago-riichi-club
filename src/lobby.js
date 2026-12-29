@@ -92,7 +92,7 @@ const app=(()=>{
   randomStart:storedPrefs.randomStart!==false,sfx:storedPrefs.sfx===true,
   haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false,
   portraits:storedPrefs.portraits ?? (storedPrefs.motion!==false),
-  cutins:storedPrefs.cutins!==false,winShow:storedPrefs.winShow!==false,voice:storedPrefs.voice!==false,
+  cutins:storedPrefs.cutins!==false,winShow:storedPrefs.winShow!==false,banter:storedPrefs.banter!==false,voice:storedPrefs.voice!==false,
   music:storedPrefs.music!==false,ambience:storedPrefs.ambience!==false,
   musicVolume:Number.isInteger(storedPrefs.musicVolume)?Math.max(0,Math.min(100,storedPrefs.musicVolume)):35,
   voiceLanguage:storedPrefs.voiceLanguage==='ja'?'ja':'zh'
@@ -292,7 +292,7 @@ const app=(()=>{
  function draftMembers(){
   const query=normalizeQuery(draftQuery);
   return draftGroup.members.filter(c=>(!draftStyle||c.playstyle===draftStyle) &&
-   (!query||[c.name,c.skill,c.jp,c.rom].some(value=>value&&normalizeQuery(value).includes(query))));
+   (!query||[c.name,c.skill,c.jp,c.rom,PlayerStyles[c.id].label].some(value=>value&&normalizeQuery(value).includes(query))));
  }
  let draftObserver;
  function stopDraftObserver(){draftObserver?.disconnect();draftObserver=null}
@@ -332,7 +332,7 @@ const app=(()=>{
   const styles=playstyles.map(style=>'<option>'+style+'</option>').join('');
   $('sheet-body').innerHTML='<div class="draft-surface"><div class="draft-toolbar"><span>'+matchLabel(cfg)+'</span><button id="shuffleTeam">'+icon('shuffle')+' 随机三位对手</button></div>'+
    '<div class="draft-seats" id="draftSeats" aria-label="选择要更换的席位"></div>'+
-   '<div class="draft-filters"><label class="draft-search">'+icon('search')+'<input type="search" id="draftSearch" aria-label="搜索雀士姓名或技能" aria-controls="draftPool" placeholder="搜姓名或技能" autocomplete="off" spellcheck="false"></label>'+
+   '<div class="draft-filters"><label class="draft-search">'+icon('search')+'<input type="search" id="draftSearch" aria-label="搜索雀士姓名、技能或电脑打法" aria-controls="draftPool" placeholder="搜姓名、技能、打法" autocomplete="off" spellcheck="false"></label>'+
    '<button type="button" id="draftSchoolToggle" aria-expanded="false" aria-controls="draftSchools"><span></span><i aria-hidden="true"></i></button>'+
    '<div class="draft-schools" id="draftSchools" role="group" aria-label="选择学校" hidden>'+schools+'</div>'+
    '<select id="draftStyle" aria-label="按打法筛选"><option value="">全部打法</option>'+styles+'</select>'+
@@ -397,7 +397,8 @@ const app=(()=>{
    const caption='<div class="draft-identity"><span class="draft-campus">'+school.crest+c.school+'</span>'+
     '<b class="draft-name">'+c.name+'</b><span class="draft-rom" aria-hidden="true">'+c.rom+'</span></div>';
    footer.innerHTML='<div class="draft-intel" aria-live="polite">'+artwork+caption+
-    '<div class="draft-readout"><strong id="draftSkillName">'+icon(c.icon)+c.skill+'<small>'+c.playstyle+'</small></strong><p id="draftSkillDesc">'+detail+'</p></div></div>'+
+    '<div class="draft-readout"><strong id="draftSkillName">'+icon(c.icon)+c.skill+'<small>'+c.playstyle+'</small></strong><p id="draftSkillDesc">'+detail+'</p>'+
+    '<div class="draft-style"><b>电脑打法 · '+PlayerStyles[c.id].label+'</b> '+PlayerStyles[c.id].description+'</div></div></div>'+
     '<div class="draft-ready"></div>';
   }
   footer.querySelector('.draft-ready').innerHTML='<span role="status">'+(pending?pendingNote:message || (saved?'开新局会替换已保存的牌局。':seatNames[editSeat]+'席 · 已入座'))+'</span><div class="draft-actions">'+
@@ -506,7 +507,7 @@ const app=(()=>{
   $('keepGame').onclick=()=>challenge?closeSheet():openDraft(editSeat);
   $('newGame').onclick=()=>start(options);
  }
- const settingLabels={randomStart:'随机起家',sfx:'游戏声音',voice:'技能语音',music:'场景音乐',ambience:'环境音',cutins:'全屏技能演出',winShow:'立直与和牌演出',motion:'牌桌动效',portraits:'动态立绘',haptics:'操作震动'};
+ const settingLabels={randomStart:'随机起家',sfx:'游戏声音',voice:'技能语音',music:'场景音乐',ambience:'环境音',cutins:'全屏技能演出',winShow:'立直与和牌演出',banter:'角色对话',motion:'牌桌动效',portraits:'动态立绘',haptics:'操作震动'};
  function settingRow(key){
   const label=settingLabels[key];
   return '<div class="option-row"><div><strong>'+label+'</strong><small id="pref-note-'+key+'"></small></div><button type="button" class="switch" role="switch" aria-label="'+label+'" aria-describedby="pref-note-'+key+'" data-switch="'+key+'"><span></span></button></div>';
@@ -567,6 +568,7 @@ const app=(()=>{
    sfx:'控制牌桌音效、配音、音乐和环境音。',
    music:'随场景换曲，立直时节奏加快。',
    ambience:'保留雨声、风声等场景细节。',
+   banter:'开场、立直、技能被挡与结算时显示短对白，不播放语音。',
    winShow:motionEnabled()?'立直时特写，和牌后可点击跳过。':'开启牌桌动效后可使用。',
    voice:cfg.sfx?'关闭后保留字幕和技能音效。':'开启游戏声音后可播放配音。',
    cutins:motionEnabled()?'点击画面可跳过。关闭后改为牌桌横幅。':'开启牌桌动效后可播放全屏演出。',
@@ -594,7 +596,7 @@ const app=(()=>{
  function panels(rules){
   const parts=[
    ['audio','声音','sound',soundRows()],
-   ['effects','演出与反馈','bolt',['motion','cutins','winShow','portraits','haptics'].map(settingRow).join('')]
+   ['effects','演出与反馈','bolt',['motion','cutins','winShow','banter','portraits','haptics'].map(settingRow).join('')]
   ];
   if(rules)parts.unshift(['rules','对局','sliders',rules]);
   return '<div class="pref-tabs" role="tablist" aria-label="设置分组">'+
@@ -679,6 +681,7 @@ const app=(()=>{
    +entry('怎样和牌？','基本牌形是四组面子加一对雀头。面子可以是同花色的三张连号，也可以是三张相同牌。和牌至少需要一役。')+'<div class="wait-row"><div class="guide-hand">'+[[0,1,2],[11,12,13],[24,25,26],[33,33,33],[31,31]].map(group).join('')+'</div></div><div class="rule-example">例：三组顺子、红中刻子、白板作雀头，以「役牌·中」和牌。</div>'
    +entry('先从立直入手','门前清听牌时，点「立直」再选宣言牌，可预览打出后听哪些牌。「未见」是扣除自己手牌和桌面公開牌后的枚数。确认宣言后支付 1,000 点供托，立直和牌时可翻里宝牌。')
    +entry('查看自己的听口','听牌后可展开手牌下方的「我的听口」，查看待牌、未见张数和振听原因。选中一张能打入听牌的牌，也能先预览再决定是否打出。')
+   +entry('终局怎样追分？','一局战、东四局和大将战，点左上角的点差，可查直击各家与自摸需要的点数。选中能打入听牌的舍牌后，还可逐张查看和牌后的顺位。')
    +entry('自摸与荣和','自己摸到和牌张选「自摸」。他人打出和牌张可选「荣和」，由放铳者付款。')
    +entry('操作设置','在牌桌或暂停菜单里可开启「自动和牌」或「不鸣牌」。不鸣牌时仍可荣和。关闭「自动理牌」后，出牌时可手动交换手牌位置。')
    +entry('键盘操作','用 ← → 选牌，Enter 确认，Esc 取消选择或暂停。R 立直，S 技能，W 和牌。P 跳过鸣牌，有荣和机会时此快捷键无效。')

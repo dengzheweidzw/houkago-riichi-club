@@ -27,6 +27,7 @@
             '<div class="gallery-school"></div><h2 id="galleryName" aria-live="polite"></h2>'+
             '<h3 class="gallery-skill"></h3><p class="gallery-detail"></p>'+
             '<h3>被动特性</h3><p class="gallery-passive"></p>'+
+            '<h3 class="gallery-style"></h3><p class="gallery-approach"></p>'+
           '</div>'+
           '<div class="gallery-audio"><button type="button" data-preview>'+icon('M5 3L17 10 5 17Z')+'技能预览</button>'+
           app.voiceButtons()+'<button type="button" data-sound></button></div>'+
@@ -95,6 +96,8 @@
       one('.gallery-skill').textContent = c.skill;
       one('.gallery-detail').textContent = c.desc;
       one('.gallery-passive').textContent = c.passive;
+      one('.gallery-style').textContent = '电脑打法 · '+PlayerStyles[c.id].label;
+      one('.gallery-approach').textContent = PlayerStyles[c.id].description;
       one('.gallery-copy').scrollTop = 0;
       if (roles.length>1) one('.gallery-count').textContent = (index+1)+' / '+roles.length;
       app.sound();

@@ -24,6 +24,8 @@ const Table = (() => {
   const roundName = () => Game.stageName(state);
   const school = i => state.mode==='team'?Game.school(state,i):'';
   const sound = kind => { if (app.sound) app.sound(kind); };
+  const situation=tableSituation({char,esc,icon,name,points,small,signed});
+  let targetGoal=1,estimateRiichi=false;
   let state=null, timer=0, active=false, modal='', selected=-1, declaring=false, speed=1, actions=[];
   let dialogOpener='',waitsOpen=false,arranging=false;
   const tableKey='saki.after.school.table.v2';
@@ -81,9 +83,9 @@ const Table = (() => {
     const lobby=document.getElementById('lobby');
     if(lobby){lobby.classList.toggle('hidden',view);lobby.hidden=view;}
   }
-  function enter(s){
+  function enter(s,resuming=false){
     if(typeof WinShow!=='undefined')WinShow.cancel();
-    stopClock(); TableFX.reset(); waitsOpen=false; state=s; modal=''; resetChoice(); setActive(true); save(); render();
+    stopClock(); TableFX.reset(); waitsOpen=false; state=s; situation.begin(s,resuming); modal=''; resetChoice(); setActive(true); save(); render();
     if(s.skills)SkillAudio.prepare(s.players.map(p=>p.character));
     window.scrollTo(0,0);
   }
@@ -95,7 +97,7 @@ const Table = (() => {
   function resume(s){
     if(s?.players?.length===4){
       Game.restoreWinScoring(s);
-      enter(s);
+      enter(s,true);
     }
   }
   function leave(){
@@ -284,7 +286,7 @@ const Table = (() => {
   function riichiPreview(player,shape){
     const {totalLabel,warning,rows}=waitDetails(player,shape,true);
     return '<div id="m-riichi-preview" class="m-wait-preview" role="status" aria-atomic="true">'+
-      '<div class="m-wait-heading"><strong>打'+name(shape.discard)+'后听牌</strong>'+totalLabel+warning+'</div>'+rows+'</div>';
+      '<div class="m-wait-heading"><strong>打'+name(shape.discard)+'后听牌</strong>'+totalLabel+warning+'</div>'+rows+situation.link(state)+'</div>';
   }
   function waitsPanel(player,shape,current){
     if(state.result||declaring||(!shape.tiles.length&&!current.tiles.length&&!waitsOpen))return '';
@@ -299,7 +301,7 @@ const Table = (() => {
     if(waitsOpen&&shape.tiles.length){
       const {totalLabel,warning,rows}=waitDetails(player,shape,false);
       body='<div class="m-wait-heading">'+totalLabel+warning+'</div>'+rows+
-        '<p class="m-wait-note">未见枚数已扣除自己的手牌和桌面可见牌。</p>';
+        situation.link(state)+'<p class="m-wait-note">未见枚数已扣除自己的手牌和桌面可见牌。</p>';
     }
     if(waitsOpen&&!body)body='<p class="m-wait-note">'+(shape.discard!==null?'这张舍牌打出后还没有待牌。':
       '手牌摸切或鸣牌后，这里会更新听口。')+'</p>';
@@ -492,7 +494,7 @@ const Table = (() => {
       const rank=Game.rankOrder(state).indexOf(0)+1;
       const me=state.players[0];
       return dialog(resultHeading(icon('crown',16)+' 终场顺位','第'+['一','二','三','四'][rank-1]+'位',
-        (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+scores(null,true)+matchRecap()+
+        (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+situation.result(state)+scores(null,true)+matchRecap()+
         '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button>'+review+
         '<button class="m-btn m-play" data-ui="replay">再来一场</button></div>','m-result');
     }
@@ -503,7 +505,7 @@ const Table = (() => {
     const unlocked=Records.unlocked(state);
     const achievement=unlocked.length?'<p class="m-first-yaku"><b>图鉴首次达成</b>'+esc(unlocked.join(' · '))+'</p>':'';
     const next=r.final?'查看最终顺位':state.mode==='team'?'交棒给'+char(state.teams[0][state.roundIndex+1]).name:'进入下一局';
-    return dialog(resultHeading(icon('flag',15)+' '+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+scores(r.delta,false)+
+    return dialog(resultHeading(icon('flag',15)+' '+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+situation.result(state)+scores(r.delta,false)+
       '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(app.storageOK===false?'返回大厅':'保存退出')+'</button>'+review+
       '<button class="m-btn m-play" data-ui="next">'+esc(next)+'</button></div>','m-result m-tier-'+tier);
   }
@@ -531,6 +533,7 @@ const Table = (() => {
       '<div class="m-insp-tabs">'+tabs+'</div>'+
       '<details class="m-seat-skill"><summary>'+icon('skill',15)+'<strong>'+esc(c.skill)+'</strong><small>'+skillStatus+'</small></summary>'+
       '<p>'+esc(c.desc)+'</p>'+passiveInfo(c)+'</details>'+
+      (i>0?'<div class="seat-approach"><b>电脑打法 · '+PlayerStyles[c.id].label+'</b> '+PlayerStyles[c.id].description+'</div>':'')+
       (sealed(i)?'<p class="m-skill-state">臼泽塞已锁定'+esc(c.name)+'。下次发动技能或摸牌技能生效时，将被抵消。</p>':'')+
       '<h3 class="m-insp-h">'+(school(i)?esc(school(i))+' · ':'')+esc(c.name)+'的牌河 <small>'+p.river.length+' 张</small></h3>'+
       (grid?'<div class="m-check-grid">'+grid+'</div>':'<p class="m-empty">还没有舍牌</p>')+
@@ -552,11 +555,19 @@ const Table = (() => {
       '<p>R 立直　S 技能　W 和牌　P 跳过鸣牌</p></div>','m-tuning');
   }
   function panel(){
+    if(modal==='targets'){
+      const player=state.players[0];
+      const can=type=>!arranging&&selected>=0&&actions.some(a=>a.type===type&&a.tile===player.hand[selected]&&
+        (a.handIndex===undefined||a.handIndex===selected));
+      const offer=can('riichi');
+      const shape=waitShape(player,can('discard')||offer?selected:-1);
+      return dialog(situation.panel(state,targetGoal,shape,offer,offer&&estimateRiichi),'m-targets');
+    }
     if(modal==='tuning')return tuningPanel();
     if(modal==='skill-info')return skillInfo();
     if(modal.startsWith('river'))return inspectSeat(Number(modal.slice(5)));
     if(modal==='log') return dialog('<div class="m-modalhead"><h2>对局记录</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
-      '<div class="m-kicker">'+roundName()+' · '+state.honba+' 本场</div><ol class="m-history">'+state.log.slice().reverse().map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol>','m-log');
+      '<div class="m-kicker">'+roundName()+' · '+state.honba+' 本场</div>'+situation.history(state)+'<ol class="m-history">'+state.log.slice().reverse().map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol>','m-log');
     if(modal==='pause')return dialog('<div class="m-kicker">'+icon('pause',14)+' 对局暂停</div><h2>'+roundName()+'</h2><div class="m-pause-round">'+state.honba+' 本场<span>·</span>余牌 '+state.wall.length+' 枚</div>'+
       '<p class="m-detail">'+(app.storageOK===false?'进度仅在本次会话内保留。':'牌局进度已自动保存。')+'</p><div class="m-menubtns">'+
       '<button class="m-btn m-play" data-ui="close">'+icon('play',15)+' 继续对局</button>'+
@@ -569,7 +580,7 @@ const Table = (() => {
   }
   function focusSelector(button){
     if(!button || !root().contains(button) || !button.matches('button'))return '';
-    for(const key of ['hand','ui','inspect']){
+    for(const key of ['hand','ui','inspect','goal','estimate']){
       if(button.hasAttribute('data-'+key)){
         return 'button.'+button.classList[0]+'[data-'+key+'="'+button.dataset[key]+'"]';
       }
@@ -587,7 +598,7 @@ const Table = (() => {
     else if(state.turn===0)status=state.phase==='draw'?'你摸牌':state.players[0].riichi&&actions.every(a=>a.type==='discard')?'自动摸切':'你的回合';
     else status=['','下家','对家','上家'][state.turn]+(state.phase==='draw'?'摸牌':'行动中');
     return '<header class="m-header"><div class="m-heading"><span class="m-logo" aria-hidden="true">'+face(33)+'</span>'+
-      '<div><strong>雀一下</strong><small>'+mode+' <i></i><span'+(myDecision?' class="m-turn-now"':'')+'>'+status+'</span></small></div></div>'+
+      '<div><strong>雀一下</strong>'+situation.badge(state)+'<small>'+mode+' <i></i><span'+(myDecision?' class="m-turn-now"':'')+'>'+status+'</span></small></div></div>'+
       '<div class="m-tools">'+(enabled?'<span class="m-auto-label" aria-hidden="true"><span>'+enabled+'</span><span>'+compact+'</span></span>':'')+'<button class="m-speed" data-ui="speed" title="切换电脑速度" aria-label="电脑速度 '+speed+' 倍，点击切换">'+icon('fast',16)+'<span>'+speed+'×</span></button>'+
       '<button class="m-iconbtn m-quick'+(enabled?' m-quick-on':'')+'" data-ui="tuning" aria-label="操作设置'+(enabled?'，已开启'+enabled:'')+'" title="操作设置">'+icon('tuning')+'</button>'+
       '<button class="m-iconbtn" data-ui="log" aria-label="对局记录" title="对局记录">'+icon('log')+'</button>'+
@@ -616,7 +627,7 @@ const Table = (() => {
       '<button class="m-spot'+(play?'':' m-opening')+'" style="--spot-color:'+actor.color+'" type="button" data-inspect="'+seat+'" title="查看'+esc(actor.name)+'的牌河" aria-label="'+esc(title+'，'+subject+'，'+caption+'，查看牌河')+'">'+characterPortrait(actor,'m-spot-portrait')+
       '<span class="m-spot-caption"><span class="m-spot-label">'+esc(title)+'</span>'+
       '<span class="m-spot-main">'+(play?small(play.tile):'')+'<span><strong>'+esc(subject)+'</strong><span>'+esc(caption)+'</span></span></span></span></button>'+
-      '<section class="m-feed"><div class="m-feed-head"><h2>本局记录</h2><button class="m-feed-open" data-ui="log" aria-label="查看完整对局记录">查看全部 <span aria-hidden="true">›</span></button></div>'+
+      situation.chat(state)+'<section class="m-feed"><div class="m-feed-head"><h2>本局记录</h2><button class="m-feed-open" data-ui="log" aria-label="查看完整对局记录">查看全部 <span aria-hidden="true">›</span></button></div>'+
       '<ol>'+entries+'</ol></section>'+
       '<section class="m-ability-note" style="--spot-color:'+c.color+'"><div class="m-ability-head"><span>'+icon('skill',15)+' 我的技能</span><small>'+esc(status)+'</small></div>'+
       '<h2>'+esc(c.skill)+'</h2><p>'+esc(c.desc)+'</p>'+passiveInfo(c)+'</section></aside>';
@@ -670,6 +681,7 @@ const Table = (() => {
     if(typeof RoomMusic!=='undefined')RoomMusic.setTable(state);
     if(app.preferences.winShow!==false)root().dataset.riichiCue=String(speed);
     else delete root().dataset.riichiCue;
+    situation.update(before,state);
     const previousDialog=root().querySelector('.m-dialog');
     const previouslyFocused=focusSelector(document.activeElement);
     stopClock(); actions=decisionOptions();
@@ -681,6 +693,7 @@ const Table = (() => {
     if(currentDialog){
       currentDialog.querySelector('h2').id='table-dialog-title';
       if(previousDialog && previouslyFocused)target=currentDialog.querySelector(previouslyFocused);
+      if(previousDialog && modal==='targets')currentDialog.scrollTop=previousDialog.scrollTop;
       target ||= currentDialog;
     }else if(previousDialog){
       target=dialogOpener && root().querySelector(dialogOpener);
@@ -759,7 +772,12 @@ const Table = (() => {
       b.setAttribute('aria-checked',String(options[b.dataset.option]));
       sound('tap');return;
     }
-    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info','tuning'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
+    if(modal==='targets'&&(b.dataset.goal||b.dataset.estimate)){
+      if(b.dataset.goal)targetGoal=Number(b.dataset.goal);
+      else estimateRiichi=b.dataset.estimate==='1';
+      sound('tap');render();return;
+    }
+    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info','tuning','targets'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
     if(b.hasAttribute('data-inspect')){modal='river'+b.dataset.inspect;sound('tap');render();return;}
     if(b.hasAttribute('data-hand')){
       const j=Number(b.dataset.hand);
@@ -775,6 +793,9 @@ const Table = (() => {
       case 'riichi':declaring=!declaring;selected=-1;sound('tap');updateChoice();return;
       case 'arrange':arranging=!arranging;selected=-1;sound('tap');updateChoice();return;
       case 'sort':delete state.manualOrder;selected=-1;save();sound('tap');updateChoice();return;
+      case 'targets':
+        if(!Targets.available(state))return;
+        modal='targets';targetGoal=1;estimateRiichi=declaring;break;
       case 'tuning':modal='tuning';break;
       case 'pause':modal='pause';save();break;
       case 'skill-info':modal='skill-info';break;
@@ -784,7 +805,7 @@ const Table = (() => {
       case 'rules':app.showRules();return;
       case 'feedback':app.showFeedback(b);return;
       case 'lobby':leave();return;
-      case 'next':waitsOpen=false;TableFX.reset();Game.next(state);resetChoice();save();
+      case 'next':waitsOpen=false;TableFX.reset();Game.next(state);situation.begin(state);resetChoice();save();
         if(state.skills&&state.mode==='team'&&state.phase!=='over')SkillAudio.prepare(state.players.map(p=>p.character));break;
       case 'review':Records.open('review',b,state);return;
       case 'replay':{

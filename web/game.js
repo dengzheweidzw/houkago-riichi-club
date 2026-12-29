@@ -31,7 +31,7 @@ const TablePack = (() => {
   }
   let ready = false;
   function load() {
-    return Promise.all([request('web/table.css?v=aa9a9965c12457e7', false), request('web/table.js?v=f658b727f09270cc', true)]).then(() => {
+    return Promise.all([request('web/table.css?v=4c8bd52e71659ddf', false), request('web/table.js?v=a30b11bd39077210', true)]).then(() => {
       if (typeof Table === 'undefined' || typeof SkillScene === 'undefined') throw new Error('Incomplete bundle');
       ready = true;
     });
@@ -128,6 +128,76 @@ const RoundInfo=(()=>{
   const stageName=s=>s.mode==='team'?stages[s.roundIndex]:'东'+['一','二','三','四'][s.roundIndex]+'局';
   const school=(s,i)=>schools[s.players[i].character];
   return {schools,stages,stageName,school};
+})();
+
+// Public tendencies, shared by the roster and the CPU. No private tiles, saves
+// or extra RNG. Higher guard means more defensive, higher value favours points.
+// Each axis is a small preference, not a separate power or a forced action.
+const PlayerStyles = (() => {
+  const style = (label, description, riichi, call, guard, value) =>
+    Object.freeze({label, description, riichi, call, guard, value});
+  return Object.freeze({
+    // 清澄
+    saki:    style('留刻求杠','同向听时保留暗刻，有利才开杠。窄听遇到立直会留后路。', 0,-1, 0,1),
+    nodoka:  style('进张优先','优先向听数和未见进张，听口宽时更愿意立直。', 0, 0, 0,0),
+    yuuki:   style('开局抢攻','前几巡积极抢立直，能靠吃碰提速时很少犹豫。', 2, 2,-1,0),
+    mako:    style('读河留安','牌效接近时留多家现物，遭遇立直更愿意默听。',-1, 0, 2,0),
+    hisa:    style('窄听奇袭','听口接近时偏爱幺九窄听，即使待牌少也敢立直。', 1,-1, 0,1),
+    // 龙门渕
+    koromo:  style('末巡强攻','重视高打点，余牌降到二十四张后更敢冒险。', 1,-1,-1,2),
+    touka:   style('华丽门清','保留门清和宝牌，优先考虑高打点立直。', 2,-2, 0,2),
+    jun:     style('鸣牌变速','偏好通过吃碰加速，遇到先制立直时收敛。', 0, 2, 1,0),
+    hajime:  style('灵活转守','鸣牌积极，听牌前遇到威胁会优先打现物。',-1, 1, 2,1),
+    tomoki:  style('精算进张','优先进张枚数，牌效接近时偏好进张种类多的牌形。', 0,-1, 1,0),
+    // 风越
+    mihoko:  style('稳守读局','早巡少鸣牌，先留安全牌。有役时倾向默听避险。',-2,-1, 2,1),
+    miharu:  style('预留退路','优先保留领先对手的现物，危险时更愿意转守。',-1,-1, 2,0),
+    seika:   style('落后追分','落后时积极追立，牌效接近时偏爱保留对子。', 0, 0, 1,1),
+    sumiyo:  style('稳留字牌','优先保留有机会成刻的字牌对子，听窄时谨慎立直。',-1, 1, 1,0),
+    kana:    style('逆境豪攻','重视和牌打点，落后八千点后更敢追立。', 1, 0,-1,2),
+    // 阿知贺
+    shizuno: style('深山持久','前半局遇到立直稳守，临近流局时敢守住听牌。',-1, 1, 1,0),
+    ako:     style('吃碰快和','积极鸣牌缩短向听，偏爱能尽快荣和的听口。', 0, 2, 0,0),
+    kuro:    style('珍藏宝牌','牌效接近时尽量保住宝牌，已有高打点就倾向默听。',-1, 0, 0,1),
+    yuu:     style('暖色筑牌','同向听时偏爱保留暖牌，和牌已有役时谨慎追立。',-1, 0, 1,1),
+    arata:   style('筒子成型','偏好保留相互衔接的筒子，鸣牌有利就加速。', 0, 1, 0,1),
+    // 白糸台
+    teru:    style('连和施压','优先快速听牌，坐庄或刚和过牌时更愿意抢立直。', 1, 1, 0,1),
+    takami:  style('静待收获','前几巡重视门清，后半局倾向追求更高打点。',-1,-2, 0,2),
+    sumire:  style('盯防上位','牌效接近时留上一顺位对手的现物，受压时更谨慎。', 0, 0, 2,1),
+    seiko:   style('副露连携','倾向尽早开门，吃碰后积极继续鸣牌提速。',-1, 2,-1,0),
+    awai:    style('先制施压','倾向保留门清，早巡好形会主动立直施压。', 2,-1,-1,1),
+    // 千里山
+    toki:    style('择机默听','偏好保留门清，窄听有役时倾向默听等待变化。',-2,-1, 1,0),
+    izumi:   style('中张快攻','同向听下优先留中张，开局愿意吃碰提速。', 1, 2, 0,0),
+    sera:    style('打点为先','兼顾待牌张数与高打点，为了提升火力敢于追立。', 2, 0,-1,2),
+    hiroko:  style('观察牌河','留意舍牌最多的对手，优先留下对她安全的牌。', 0, 0, 2,0),
+    ryuuka:  style('沉着进攻','倾向保留门清和打点，面对追击会给自己留退路。', 0,-1, 1,1),
+    // 鹤贺
+    mutsuki: style('两面优先','优先保留两面搭子，听口宽时倾向主动立直。', 1,-1, 1,0),
+    kaori:   style('幺九成刻','喜欢留有机会成刻的幺九对子，门清听牌敢立直。', 1,-1,-1,0),
+    satomi:  style('轻快鸣牌','开局愿意吃碰，门清听牌遇到立直则偏向默听。',-1, 2, 0,1),
+    momoko:  style('隐身默听','手牌有役时倾向默听，牌效接近时预留现物。',-2, 0, 1,0),
+    yumi:    style('追踪立直','面对立直更重视现物，保留门清以便及时转守。', 0,-1, 2,1),
+    // 永水
+    komaki:  style('幺九聚集','门清时幺九种类多就优先保留，尽量避免过早副露。', 0,-2, 0,1),
+    tomoe:   style('防守副露','主动防备高打点副露，遇到威胁倾向默听。',-1, 0, 2,1),
+    haru:    style('七对路线','对子较多就尽量保持门清，同向听时少拆对子。',-1,-2, 1,1),
+    hatsumi: style('风牌成组','优先留有机会成组的客风，坐北时更加明显。', 1, 1, 0,1),
+    kasumi:  style('染手取势','数牌集中时偏爱保留主花色，听牌时看重打点。', 0, 1, 0,2),
+    // 姬松
+    suzu:    style('中盘加速','前几巡保留门清，中盘开始更愿意立直进攻。', 1,-1,-1,1),
+    yuuko:   style('役牌快碰','留住仍能碰出的役牌对子，用副露缩短向听。',-1, 2, 1,0),
+    hiroe:   style('直击优先','优先能荣和的宽听，有役时倾向默听直击。',-2, 1, 0,1),
+    kinue:   style('稳步补形','愿意鸣牌补齐牌形，面对立直会更重视安全。', 0, 1, 1,0),
+    kyouko:  style('攻守切换','重视对多家安全的现物，已有打点时少冒险。',-1, 0, 2,1),
+    // 宫守
+    shiromi: style('进退两便','优先保留多种进张，听牌遇到威胁不急着立直。',-1,-1, 1,0),
+    aislinn: style('门清顺子','同向听时保留相连数牌，偏爱门清好形立直。', 1,-2, 0,0),
+    kurumi:  style('截断下家','同等牌效时少给下家吃牌机会，愿意主动副露。', 0, 1, 1,0),
+    sae:     style('牵制攻势','有副露威胁时提早防备，保留现物避免放铳。',-1,-1, 2,1),
+    toyone:  style('追立应战','平时耐心保留门清，有人先立直时尤其喜欢追立。', 0,-2, 0,1)
+  });
 })();
 
 const Rules = (() => {
@@ -862,7 +932,7 @@ const Records = (() => {
       if(!four(o.teams,validTeam) || new Set(o.teams.map(ids=>role(ids[0]).school)).size!==4)return false;
     }
     return (o.lineup==null || lineup(o.lineup)) && (o.characters==null || lineup(o.characters)) &&
-      [o.randomStart,o.sfx,o.skills,o.motion,o.portraits,o.haptics,o.voice,o.cutins,o.winShow,o.music,o.ambience].every(optionalBool) &&
+      [o.randomStart,o.sfx,o.skills,o.motion,o.portraits,o.haptics,o.voice,o.cutins,o.winShow,o.banter,o.music,o.ambience].every(optionalBool) &&
       (o.musicVolume==null || Number.isInteger(o.musicVolume) && o.musicVolume>=0 && o.musicVolume<=100) &&
       (o.room==null || Rooms.valid(o.room)) &&
       (o.roomMode==null || ['fixed','clock','random'].includes(o.roomMode)) &&
@@ -1614,7 +1684,7 @@ const app=(()=>{
   randomStart:storedPrefs.randomStart!==false,sfx:storedPrefs.sfx===true,
   haptics:storedPrefs.haptics!==false,motion:storedPrefs.motion!==false,
   portraits:storedPrefs.portraits ?? (storedPrefs.motion!==false),
-  cutins:storedPrefs.cutins!==false,winShow:storedPrefs.winShow!==false,voice:storedPrefs.voice!==false,
+  cutins:storedPrefs.cutins!==false,winShow:storedPrefs.winShow!==false,banter:storedPrefs.banter!==false,voice:storedPrefs.voice!==false,
   music:storedPrefs.music!==false,ambience:storedPrefs.ambience!==false,
   musicVolume:Number.isInteger(storedPrefs.musicVolume)?Math.max(0,Math.min(100,storedPrefs.musicVolume)):35,
   voiceLanguage:storedPrefs.voiceLanguage==='ja'?'ja':'zh'
@@ -1814,7 +1884,7 @@ const app=(()=>{
  function draftMembers(){
   const query=normalizeQuery(draftQuery);
   return draftGroup.members.filter(c=>(!draftStyle||c.playstyle===draftStyle) &&
-   (!query||[c.name,c.skill,c.jp,c.rom].some(value=>value&&normalizeQuery(value).includes(query))));
+   (!query||[c.name,c.skill,c.jp,c.rom,PlayerStyles[c.id].label].some(value=>value&&normalizeQuery(value).includes(query))));
  }
  let draftObserver;
  function stopDraftObserver(){draftObserver?.disconnect();draftObserver=null}
@@ -1854,7 +1924,7 @@ const app=(()=>{
   const styles=playstyles.map(style=>'<option>'+style+'</option>').join('');
   $('sheet-body').innerHTML='<div class="draft-surface"><div class="draft-toolbar"><span>'+matchLabel(cfg)+'</span><button id="shuffleTeam">'+icon('shuffle')+' 随机三位对手</button></div>'+
    '<div class="draft-seats" id="draftSeats" aria-label="选择要更换的席位"></div>'+
-   '<div class="draft-filters"><label class="draft-search">'+icon('search')+'<input type="search" id="draftSearch" aria-label="搜索雀士姓名或技能" aria-controls="draftPool" placeholder="搜姓名或技能" autocomplete="off" spellcheck="false"></label>'+
+   '<div class="draft-filters"><label class="draft-search">'+icon('search')+'<input type="search" id="draftSearch" aria-label="搜索雀士姓名、技能或电脑打法" aria-controls="draftPool" placeholder="搜姓名、技能、打法" autocomplete="off" spellcheck="false"></label>'+
    '<button type="button" id="draftSchoolToggle" aria-expanded="false" aria-controls="draftSchools"><span></span><i aria-hidden="true"></i></button>'+
    '<div class="draft-schools" id="draftSchools" role="group" aria-label="选择学校" hidden>'+schools+'</div>'+
    '<select id="draftStyle" aria-label="按打法筛选"><option value="">全部打法</option>'+styles+'</select>'+
@@ -1919,7 +1989,8 @@ const app=(()=>{
    const caption='<div class="draft-identity"><span class="draft-campus">'+school.crest+c.school+'</span>'+
     '<b class="draft-name">'+c.name+'</b><span class="draft-rom" aria-hidden="true">'+c.rom+'</span></div>';
    footer.innerHTML='<div class="draft-intel" aria-live="polite">'+artwork+caption+
-    '<div class="draft-readout"><strong id="draftSkillName">'+icon(c.icon)+c.skill+'<small>'+c.playstyle+'</small></strong><p id="draftSkillDesc">'+detail+'</p></div></div>'+
+    '<div class="draft-readout"><strong id="draftSkillName">'+icon(c.icon)+c.skill+'<small>'+c.playstyle+'</small></strong><p id="draftSkillDesc">'+detail+'</p>'+
+    '<div class="draft-style"><b>电脑打法 · '+PlayerStyles[c.id].label+'</b> '+PlayerStyles[c.id].description+'</div></div></div>'+
     '<div class="draft-ready"></div>';
   }
   footer.querySelector('.draft-ready').innerHTML='<span role="status">'+(pending?pendingNote:message || (saved?'开新局会替换已保存的牌局。':seatNames[editSeat]+'席 · 已入座'))+'</span><div class="draft-actions">'+
@@ -2028,7 +2099,7 @@ const app=(()=>{
   $('keepGame').onclick=()=>challenge?closeSheet():openDraft(editSeat);
   $('newGame').onclick=()=>start(options);
  }
- const settingLabels={randomStart:'随机起家',sfx:'游戏声音',voice:'技能语音',music:'场景音乐',ambience:'环境音',cutins:'全屏技能演出',winShow:'立直与和牌演出',motion:'牌桌动效',portraits:'动态立绘',haptics:'操作震动'};
+ const settingLabels={randomStart:'随机起家',sfx:'游戏声音',voice:'技能语音',music:'场景音乐',ambience:'环境音',cutins:'全屏技能演出',winShow:'立直与和牌演出',banter:'角色对话',motion:'牌桌动效',portraits:'动态立绘',haptics:'操作震动'};
  function settingRow(key){
   const label=settingLabels[key];
   return '<div class="option-row"><div><strong>'+label+'</strong><small id="pref-note-'+key+'"></small></div><button type="button" class="switch" role="switch" aria-label="'+label+'" aria-describedby="pref-note-'+key+'" data-switch="'+key+'"><span></span></button></div>';
@@ -2089,6 +2160,7 @@ const app=(()=>{
    sfx:'控制牌桌音效、配音、音乐和环境音。',
    music:'随场景换曲，立直时节奏加快。',
    ambience:'保留雨声、风声等场景细节。',
+   banter:'开场、立直、技能被挡与结算时显示短对白，不播放语音。',
    winShow:motionEnabled()?'立直时特写，和牌后可点击跳过。':'开启牌桌动效后可使用。',
    voice:cfg.sfx?'关闭后保留字幕和技能音效。':'开启游戏声音后可播放配音。',
    cutins:motionEnabled()?'点击画面可跳过。关闭后改为牌桌横幅。':'开启牌桌动效后可播放全屏演出。',
@@ -2116,7 +2188,7 @@ const app=(()=>{
  function panels(rules){
   const parts=[
    ['audio','声音','sound',soundRows()],
-   ['effects','演出与反馈','bolt',['motion','cutins','winShow','portraits','haptics'].map(settingRow).join('')]
+   ['effects','演出与反馈','bolt',['motion','cutins','winShow','banter','portraits','haptics'].map(settingRow).join('')]
   ];
   if(rules)parts.unshift(['rules','对局','sliders',rules]);
   return '<div class="pref-tabs" role="tablist" aria-label="设置分组">'+
@@ -2201,6 +2273,7 @@ const app=(()=>{
    +entry('怎样和牌？','基本牌形是四组面子加一对雀头。面子可以是同花色的三张连号，也可以是三张相同牌。和牌至少需要一役。')+'<div class="wait-row"><div class="guide-hand">'+[[0,1,2],[11,12,13],[24,25,26],[33,33,33],[31,31]].map(group).join('')+'</div></div><div class="rule-example">例：三组顺子、红中刻子、白板作雀头，以「役牌·中」和牌。</div>'
    +entry('先从立直入手','门前清听牌时，点「立直」再选宣言牌，可预览打出后听哪些牌。「未见」是扣除自己手牌和桌面公開牌后的枚数。确认宣言后支付 1,000 点供托，立直和牌时可翻里宝牌。')
    +entry('查看自己的听口','听牌后可展开手牌下方的「我的听口」，查看待牌、未见张数和振听原因。选中一张能打入听牌的牌，也能先预览再决定是否打出。')
+   +entry('终局怎样追分？','一局战、东四局和大将战，点左上角的点差，可查直击各家与自摸需要的点数。选中能打入听牌的舍牌后，还可逐张查看和牌后的顺位。')
    +entry('自摸与荣和','自己摸到和牌张选「自摸」。他人打出和牌张可选「荣和」，由放铳者付款。')
    +entry('操作设置','在牌桌或暂停菜单里可开启「自动和牌」或「不鸣牌」。不鸣牌时仍可荣和。关闭「自动理牌」后，出牌时可手动交换手牌位置。')
    +entry('键盘操作','用 ← → 选牌，Enter 确认，Esc 取消选择或暂停。R 立直，S 技能，W 和牌。P 跳过鸣牌，有荣和机会时此快捷键无效。')
@@ -2395,6 +2468,7 @@ const app=(()=>{
             '<div class="gallery-school"></div><h2 id="galleryName" aria-live="polite"></h2>'+
             '<h3 class="gallery-skill"></h3><p class="gallery-detail"></p>'+
             '<h3>被动特性</h3><p class="gallery-passive"></p>'+
+            '<h3 class="gallery-style"></h3><p class="gallery-approach"></p>'+
           '</div>'+
           '<div class="gallery-audio"><button type="button" data-preview>'+icon('M5 3L17 10 5 17Z')+'技能预览</button>'+
           app.voiceButtons()+'<button type="button" data-sound></button></div>'+
@@ -2463,6 +2537,8 @@ const app=(()=>{
       one('.gallery-skill').textContent = c.skill;
       one('.gallery-detail').textContent = c.desc;
       one('.gallery-passive').textContent = c.passive;
+      one('.gallery-style').textContent = '电脑打法 · '+PlayerStyles[c.id].label;
+      one('.gallery-approach').textContent = PlayerStyles[c.id].description;
       one('.gallery-copy').scrollTop = 0;
       if (roles.length>1) one('.gallery-count').textContent = (index+1)+' / '+roles.length;
       app.sound();
@@ -2646,7 +2722,7 @@ const app=(()=>{
       cancelAnimationFrame(rec.raf);
       const start=performance.now();
       const [duration,close,open]=expression==='wink'?[540,.22,.69]:
-        expression==='smile'?[460,.25,.61]:expression==='focus'?[320,.29,.68]:
+        expression==='smile'?[460,.25,.61]:expression==='focus'?[320,.29,.68]:expression==='down'?[720,.21,.73]:
         [178+Math.random()*56,.35,.56];
       function frame(now){
         const t=(now-start)/duration;
@@ -2664,7 +2740,9 @@ const app=(()=>{
     const {holder,img}=rec;
     const scene=holder.closest?.('#skillScene');
     const kind=scene?'skill':holder.matches('.fx-portrait')?'riichi':holder.dataset?.reaction;
-    if(kind && root.dataset.motion==='full'){
+    if(holder.dataset?.expression && root.dataset.motion==='full'){
+      schedule(185,holder.dataset.expression);
+    }else if(kind && root.dataset.motion==='full'){
       const {delay,expression}=reaction(img.dataset.portrait,kind,Number(scene?.dataset.duration));
       schedule(delay,expression);
     }else schedule(holder.matches('.gallery-art,.hero-art,.m-skill-art')?900+Math.random()*750:1250+Math.random()*3300);
@@ -2684,7 +2762,7 @@ const app=(()=>{
     // The source picture on cards already supplies the entire body. A snug
     // transparent patch over the eyes avoids duplicating hundreds of thousands
     // of pixels and running two perpetual animations on every card.
-    const compact=holder.matches('.seat-preview,.m-spot,.m-result-portrait,.fx-portrait');
+    const compact=holder.matches('.seat-preview,.m-spot,.talk-face,.m-result-portrait,.fx-portrait');
     const size=Math.max(img.clientWidth,img.clientHeight*w/h);
     const density=Math.min(window.devicePixelRatio||1,compact?1.4:2);
     const scale=Math.min(1.6,img.naturalWidth/w,Math.ceil(size*density)/w);
@@ -2809,12 +2887,14 @@ const app=(()=>{
       else start(rec);
     }
   });
-  const targets='.hero-art,.draft-cover,.seat-preview,.gallery-art,.m-spot,.m-skill-art,.m-result-portrait,.skill-actor,#winShow [data-reaction],.fx-host[data-kind=riichi] .fx-portrait';
+  const targets='.hero-art,.draft-cover,.seat-preview,.gallery-art,.m-spot,.talk-face,.m-skill-art,.m-result-portrait,.skill-actor,#winShow [data-reaction],.fx-host[data-kind=riichi] .fx-portrait';
   // A redraw does not interrupt the blink of the current discard's actor.
   function reuseSeat(img,holder){
-    if(!holder.matches('.m-spot'))return;
+    const selector=holder.matches('.talk-face')?'.talk-face':'.m-spot';
+    if(!holder.matches(selector))return;
     for(const [old,rec] of live){
-      if(old.isConnected||!rec.stage||old.dataset.portrait!==img.dataset.portrait||!rec.holder.matches('.m-spot'))continue;
+      if(old.isConnected||!rec.stage||old.dataset.portrait!==img.dataset.portrait||!rec.holder.matches(selector))continue;
+      if(selector==='.talk-face' && rec.holder.dataset.cue!==holder.dataset.cue)continue;
       visibility.unobserve(old);
       sizes.unobserve(old);
       live.delete(old);

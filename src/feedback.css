@@ -70,3 +70,13 @@
   :is(.is-settings,.is-feedback) .lineup-actions button {min-height:36px;padding-block:4px}
   .pref-tabs button {min-height:30px}
 }
+
+.draft-style {
+  margin-top:7px;padding-top:6px;border-top:1px solid #ffdaee26;
+  color:#e1deeb;font-size:12px;line-height:1.6;
+}
+.draft-style b {color:#aae9d9;white-space:nowrap;margin-right:4px}
+.gallery-copy .gallery-style {color:#afe8db}
+@media(max-width:600px),(max-height:500px){
+  .draft-style {margin-top:4px;padding-top:4px;font-size:11px}
+}

@@ -3,9 +3,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const source = ['cast', 'rules', 'tactical', 'game'].map(name =>
+const source = ['cast', 'styles-ai', 'rules', 'tactical', 'game'].map(name =>
   fs.readFileSync(path.join(__dirname, '..', 'src', name + '.js'), 'utf8')).join('\n');
-const { Game, Rules, ROSTER } = vm.runInNewContext(source + ';({Game, Rules, ROSTER})');
+const { Game, Rules, ROSTER, PlayerStyles } = vm.runInNewContext(source + ';({Game, Rules, ROSTER, PlayerStyles})');
 const tiles = text => [...text.matchAll(/([1-9]+)([mpsz])/g)].flatMap(([,digits,suit]) =>
   [...digits].map(digit => 'mpsz'.indexOf(suit) * 9 + Number(digit) - 1));
 const value = text => tiles(text)[0];
@@ -57,4 +57,4 @@ function position(id, {seat=0, hand=ready, river='', opponents=[], top='', meld=
   return s;
 }
 
-module.exports = {Game, Rules, ROSTER, tiles, value, position, conserved};
+module.exports = {Game, Rules, ROSTER, PlayerStyles, tiles, value, position, conserved};
