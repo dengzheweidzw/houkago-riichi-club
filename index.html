@@ -73,9 +73,9 @@ window.arrival=(()=>{
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/icon-192.png">
-<link rel="preload" as="style" href="web/game.css?v=a7efa9d7e4cf623a">
-<link rel="stylesheet" id="lobbyStyle" href="web/game.css?v=a7efa9d7e4cf623a" media="print" onload="this.onload=null;this.media='all';arrival('css')" onerror="arrival('error')">
-<script defer src="web/game.js?v=f96fc882df96adf6" onerror="arrival('error')"></script>
+<link rel="preload" as="style" href="web/game.css?v=760d90c4d43a4247">
+<link rel="stylesheet" id="lobbyStyle" href="web/game.css?v=760d90c4d43a4247" media="print" onload="this.onload=null;this.media='all';arrival('css')" onerror="arrival('error')">
+<script defer src="web/game.js?v=d9adafb8bffa5d97" onerror="arrival('error')"></script>
 <script>// Start only the pictures the lobby will use. Saved values never become URLs
 // unless they match the build's asset list.
 (() => {
@@ -128,6 +128,12 @@ window.arrival=(()=>{
  <div class="hero-actions"><button type="button" class="btn-gold" id="play" aria-describedby="saveSummary"><i data-i="play"></i><span>快速开局</span></button><button type="button" class="btn-glass" id="setup"><i data-i="sliders"></i><span>对局设置</span></button></div></div>
  <button type="button" class="hero-sign" id="heroProfile" aria-haspopup="dialog"></button>
  <div class="hero-trim" aria-hidden="true"><i></i></div></section>
+ <button type="button" id="nationalCup" aria-haspopup="dialog">
+  <svg aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 5h20v9a10 11 0 0 1-20 0Z M10 9H4c0 7 3 11 9 11m17-11h6c0 7-3 11-9 11M20 25v6m-6 1h12m-15 4h18"/><path fill="currentColor" stroke="none" d="m20 9 2 4 4 1-3 3 .7 4-3.7-2-3.7 2 .7-4-3-3 4-1Z"/></svg>
+  <span class="cup-entry-text"><strong>全国大赛</strong><small id="cupDescription">十校角逐 · 五人接力</small></span>
+  <span class="cup-entry-steps" aria-hidden="true"><i>预选赛</i><i>半决赛</i><i>决赛</i></span>
+  <span class="cup-entry-go"><b id="cupAction">选择校队</b><i data-i="arrow"></i></span>
+ </button>
  <nav class="club-nav" aria-label="对局记录与工具">
   <button type="button" data-records="stats" id="openStats"><i data-i="stats"></i>个人战绩</button>
   <button type="button" data-records="yaku" id="openYaku"><i data-i="tiles"></i>役种图鉴</button>

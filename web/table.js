@@ -1583,6 +1583,543 @@ const Game = (() => {
     stageName,school,optionsFor};
 })();
 
+// Each route follows a small keepsake through three rounds. Lines never
+// assume a particular seating order, hand result or active skill.
+const NationalStory=(()=>{
+  const routes=new Map();
+  function school(name,motto,title,scene,opening,preliminary,semifinal,final){
+    const info=Object.freeze({motto,title,scene});
+    routes.set(name,{info,opening,preliminary,semifinal,final});
+  }
+
+  school('清澄高校','放学后，五个人一起走','清澄的约定','樱色归途',[
+    '久拿出一本崭新的社团日志。全国大赛这一页，谁先写？',
+    '和接过日志，认真地画下半决赛的座次。咲在旁边添了朵小花。',
+    '日志翻到决赛那页。五个人传了一圈，谁也没舍得先动笔。'
+  ],[
+    '晋级名单贴出来了。优希抢过笔，在日志第一行写了五个大大的名字。',
+    '清澄止步预选。真子把几手难打的牌画进日志，约大家放学后再摆一遍。'
+  ],[
+    '清澄拿到决赛席位。久在那朵小花上又添了四瓣，合上日志，笑了。',
+    '半决赛散场了。咲把日志抱在胸前，跑去追在门口等她的四个人。'
+  ],[
+    '清澄夺冠。后来谁翻到这页，都会看见五种笔迹写着同一句「明天社团室见」。',
+    '清澄收下银牌。日志上多了五个小小的愿望，第一条是再来这张桌子打一次。',
+    '拿到季军，五个人挤在窗边写完了决赛那页。纸上还沾了一点卷饼酱。',
+    '决赛第四。久把笔留给咲。咲想了半天，写下了下一次社团活动的日期。'
+  ]);
+  school('龙门渕高校','最好的镜头留给全队','月下主角','月影剧场',[
+    '透华找准了镜头的位置，衣却踮着脚，想把五个人都塞进画面。',
+    '休息室里，智纪调好自拍倒计时。这次透华也能赶上合影了。',
+    '决赛开场前，衣把相机交给了工作人员，郑重地比了个五。'
+  ],[
+    '龙门渕晋级。照片洗出来时大家才发现，掌镜的透华只露出了一截头发。',
+    '预选止步。纯举起相机，拍下了透华一边嫌灯光太暗，一边给衣理头发的样子。'
+  ],[
+    '晋级决赛的广播恰好响起。快门一闪，五个人同时扭头看向门外。',
+    '没能进决赛。国广一变出五张早就准备好的相纸，每张背面都写着今天的日期。'
+  ],[
+    '龙门渕捧杯。五个人都在画面里，衣趴在奖杯边上，仔细找里面映出的五张脸。',
+    '银牌到手。透华挑了半天，最喜欢的还是大家笑得东倒西歪的那一张。',
+    '龙门渕获得季军。衣把铜牌举到镜头前，说今天的月亮是这个颜色。',
+    '决赛第四。透华没有删掉那张红着眼睛的照片。相册的下一页还空着呢。'
+  ]);
+  school('风越女子高校','身后有整间社团室','风越旗手','长风晴空',[
+    '风越的应援旗大得摊不开。美穗子沿着边角，找到了自己的名字。',
+    '旗子挂上看台了。华菜一眼就发现，自己的名字旁边多了个猫爪。',
+    '决赛的看台只剩一小块空位，风越的队员们合力把旗举了起来。'
+  ],[
+    '风越晋级。未春数了两遍，旗上的每个名字，今天都有人在场边喊过。',
+    '预选止步。大家把旗叠好，刻意把绣着五个人名字的那一角留在外面。'
+  ],[
+    '风越闯入决赛。华菜跑到看台下比了个猫爪，整面旗都跟着晃了起来。',
+    '风越停在半决赛。五人走出赛场，看台上的同伴还在一遍遍喊着她们的名字。'
+  ],[
+    '风越夺冠。美穗子刚想说声辛苦了，整个人就被应援旗和一大群队友裹了进去。',
+    '风越摘银。合影时华菜把银牌挂在猫爪旁，悄悄用袖子擦了擦眼睛。',
+    '风越拿到季军。返程时大家轮流抱着那面旗，五枚铜牌在车窗边轻轻碰响。',
+    '决赛第四。美穗子带着队员走向看台，一排排地向还举着旗的同伴鞠躬。'
+  ]);
+  school('阿知贺女子学院','山顶见，一个都别落下','山巅同行者','金色山路',[
+    '稳乃在赛程表上画了一条山路，路边歪歪扭扭站着五个小人。',
+    '通往半决赛的楼梯有点长。憧抬头一看，稳乃又在前面招手了。',
+    '赛程表上只差最后一段山路了。灼把铅笔郑重地削尖。'
+  ],[
+    '阿知贺晋级。玄在山路第一个转弯处画了间小店，招牌上写着热茶免费。',
+    '预选止步。稳乃抹掉眼泪，把那张赛程表折好，放回登山包最里面。'
+  ],[
+    '阿知贺进了决赛。宥给山路边的五个小人各添了一条围巾，说上面风大。',
+    '没能进决赛。憧把那张山路图贴在了社团室门口，大家约好下次从这里出发。'
+  ],[
+    '阿知贺登顶。奖杯边摆着那张皱巴巴的赛程表，山顶挤着五个手牵手的小人。',
+    '阿知贺获得亚军。稳乃把银牌搭在山顶上比了比，又把那座山画高了一点。',
+    '阿知贺拿下季军。回程路上，玄把铜牌的轮廓描在山边，添了一轮夕阳。',
+    '决赛第四。灼在山路尽头画了一个路标，箭头指向了大家第一次练牌的地方。'
+  ]);
+  school('白糸台高校','这一页，写下新的名字','白糸台之星','绯红星轨',[
+    '堇在休息室白板上写下今日目标。淡凑上去，在末尾画了颗星。',
+    '白板上已经写满了牌形。照拿起板擦，给那颗小星星留了位置。',
+    '决赛前，尧深擦干净白板。淡这回只画了五颗并排的小星星。'
+  ],[
+    '白糸台晋级。诚子刚把半决赛的对阵表贴上白板，大家便凑过去看了起来。',
+    '白糸台止步预选。堇擦掉白板上的目标，把今天最难的一手牌重新写了上去。'
+  ],[
+    '决赛席位到手。堇合上记号笔的笔帽，发现手背上也被淡画了一颗星。',
+    '半决赛落幕。照盯着白板看了一会儿，在那颗星的下面补上明天集合的时间。'
+  ],[
+    '白糸台夺冠。淡嚷着要把整块白板带走。照拍了张照片，发进了五个人的群里。',
+    '白糸台收下银牌。堇一个人留在白板前复盘，回头时，四个人又拉开了椅子。',
+    '白糸台获得季军。照把铜牌摆在白板下面，等五个人都到齐了，才拆开点心盒。',
+    '决赛第四。诚子伸手去拿板擦，大家却一致决定，今晚先把那五颗星留着。'
+  ]);
+  school('千里山女子高校','下一巡，换我陪你看','千里山远望者','青岚远山',[
+    '会场门口的长椅刚好能坐五个人。怜拍了拍身边的位置。',
+    '半决赛的钟声还没响。夕一屁股坐下，长椅上五个人都弹了一下。',
+    '广播开始叫决赛队名了。龙华伸出手，把长椅上的怜轻轻拉起来。'
+  ],[
+    '千里山晋级。浩子坐在长椅中间翻开笔记，两边各伸过来两个脑袋。',
+    '预选止步。泉在长椅上坐了很久，直到身边的四个人陪她等来了末班车。'
+  ],[
+    '千里山拿到决赛门票。怜说还想在长椅上眯一会儿，这次连夕也放轻了脚步。',
+    '半决赛结束。龙华把借来的外套一件件还回去，五个人在长椅边坐到了天黑。'
+  ],[
+    '千里山夺冠。捧杯照拍完，五个人又跑去门口那张长椅上，肩并肩拍了一张。',
+    '千里山摘银。怜把头靠在龙华肩上，小声商量起明年要早点来占这张长椅。',
+    '千里山获得季军。夕把奖牌高高举起，长椅上的影子连成了一排。',
+    '决赛第四。泉低头系了三次鞋带。等她抬头时，长椅上还坐着四个人。'
+  ]);
+  school('鹤贺学园','来时五个人，回去也一起','鹤贺领航员','晴蓝车窗',[
+    '智美在地图上画了条通往决赛的路线。佳织认真地问「几站呀？」',
+    '半决赛开场前，桃子偷偷在地图的转弯处贴了五只纸鹤。',
+    '会场就在走廊尽头。由美还是把那张手绘地图仔细揣进了口袋。'
+  ],[
+    '鹤贺晋级。睦月刚在地图上圈出下一站，智美已经开始打听附近有什么好吃的。',
+    '预选止步。佳织在地图背面写下今天学会的役，写满一面，还借了张纸。'
+  ],[
+    '鹤贺闯进决赛。由美指了指最小的那只纸鹤。「桃子，你贴歪了哦。」',
+    '没能进决赛。桃子低头摸了摸地图上的纸鹤，每一只背后都有队友写的留言。'
+  ],[
+    '鹤贺夺冠。智美在地图终点画了座奖杯，佳织拿过笔，又画了一条回家的路。',
+    '鹤贺获得亚军。银牌压在地图一角，五个人围着它，把这一程从头讲了一遍。',
+    '鹤贺拿到季军。智美举起地图当导游旗，四个人笑着排成一队跟她走。',
+    '决赛第四。由美在地图背面写下「全员到齐」，桃子在最后画了个小小的勾。'
+  ]);
+  school('永水女子高校','一人一结，一心同愿','永水祈愿者','水镜铃音',[
+    '临出发时，霞拿出一段蓝绳。五个人一人打了个结，系在包上。',
+    '初美说蓝绳有点松了。春放下黑糖，把五个绳结挨个捏紧。',
+    '决赛就要开始。小莳睁开眼，发现那段蓝绳已经放在了她的掌心。'
+  ],[
+    '永水晋级。巴提起包，才发现初美不知什么时候在绳结上挂了一枚小铃。',
+    '永水止步预选。霞解下包上的蓝绳，把大家的愿望一起带回了山里。'
+  ],[
+    '永水进入决赛。小铃在走廊里响了五声，初美悄悄收回了拨铃的手。',
+    '永水止步半决赛。春拿出最后五块黑糖，一人一块，裹糖的纸叠成了小船。'
+  ],[
+    '永水夺冠。霞把蓝绳绕在奖杯的把手上，五个人一点点把绳结排齐了。',
+    '永水摘银。小莳把奖牌和铃铛碰了碰，清亮的声音一直传到走廊尽头。',
+    '永水获得季军。初美提议下次换根更长的绳，好把今天遇见的人也算进去。',
+    '决赛第四。巴把小铃收进盒子，盒底垫着那段蓝绳，五个结一个都没松。'
+  ]);
+  school('姬松高校','台上打牌，台下一起笑','浪速名手','松间晚照',[
+    '洋榎把麦克风当成立直棒比划了两下。恭子默默把它推了回去。',
+    '等候区的记者又来了。这回姬松约好，半决赛打完再说笑话。',
+    '决赛前最后一次试麦。绢惠数到五，身后齐刷刷应了一声到。'
+  ],[
+    '姬松晋级。记者问赛前说了什么，绢惠想起姐姐那张脸，笑得没能答完。',
+    '姬松止步预选。洋榎把准备好的笑话留到回程才讲，连恭子也没忍住。'
+  ],[
+    '姬松挺进决赛。记者递来麦克风，洋榎张了张嘴，竟然真的忘了包袱。',
+    '半决赛止步。漫把脸埋进毛巾里，听见爱宕姐妹为了谁先安慰她争了起来。'
+  ],[
+    '姬松夺冠。面对一排麦克风，洋榎头一回只说了一句。「最厉害的是我们五个！」',
+    '姬松拿到银牌。由子把麦克风递给绢惠，大家这才听见她藏了一路的获奖感言。',
+    '姬松收获季军。漫站在台上说完了第一句，底下四个人的掌声比音箱还响。',
+    '决赛第四。恭子拿着麦克风，一口气讲完了队友今天打得最漂亮的四手牌。'
+  ]);
+  school('宫守女子高校','画里一个人也不能少','宫守绘梦人','林间手绘',[
+    '丰音指着爱丝琳画的合影，小声问「上面这块空白留给谁呀？」',
+    '半决赛的座位还没排好，爱丝琳的画上已经多了三所学校的校徽。',
+    '决赛的桌灯亮了。白望从口袋里摸出一支金色的笔，递给爱丝琳。'
+  ],[
+    '宫守晋级。胡桃找来一块硬纸板，把那张快被丰音攥皱的画稳稳夹好。',
+    '预选止步。丰音抱着画跑遍了会场，回来时，上面已经签满了新朋友的名字。'
+  ],[
+    '宫守拿到决赛席位。塞把画翻过来，背面还有五个挤在一起看分数的小人。',
+    '止步半决赛。胡桃催着大家收拾东西，自己却对着那张画悄悄拍了好几张。'
+  ],[
+    '宫守夺冠。画上方的空白终于填满了，金色奖杯的两边，各画了一只高高举起的手。',
+    '宫守摘银。爱丝琳把银牌描在画的正中央，丰音在旁边补了一个大大的笑脸。',
+    '宫守获得季军。合影里的每个人都挂上了奖牌，连背面的小人也有一份。',
+    '决赛第四。白望看了看画上方的空白，难得主动拿起笔，写下了「明年再来」。'
+  ]);
+
+  // Incoming player: protecting first, chasing, or a deficit of at
+  // least 8,000 points. Only use the publicly displayed standings.
+  const voices=new Map(Object.entries({
+    saki:['这份领先，我会好好接住。','再开一次杠，会不会刚好呢？','还差好多呀……让我试试岭上吧。'],
+    nodoka:['我会把安全牌也算进去。','听口再宽一张，机会就大一些。','先算清楚，直击哪一家最合适。'],
+    yuuki:['第一名也要往前冲！','头几巡，先让我冲！','卷饼吃完了！该我把点数抢回来啦！'],
+    hisa:['让她们猜猜，我会守还是攻？','等一张她们意想不到的牌吧。','这分差，正好试试我的坏点子。'],
+    mako:['要守分，得从第一张牌记起。','我先瞧瞧她们怎么舍牌。','这种逆风局，店里可没少打。'],
+    koromo:['嘻，衣要把头名藏到水底。','陪衣多玩几巡，就要追上啦。','海底还没见月亮呢，别急着认输。'],
+    touka:['领跑的位置，最适合上镜了！','请把镜头稍稍往我这边移！','要是现在反超，收视率会有多高呢？'],
+    jun:['风向不错，我掌着舵。','我先碰一手，换换节奏。','都坐稳了，我要把这阵风扳过来！'],
+    hajime:['头名在我手心里呢。','看好哦，点棒要换位置啦。','手心空空，正好变个大戏法。'],
+    tomoki:['首位。优先排除危险牌。','更新点差。比较进张数。','需要高打点。重算候选牌形。'],
+    mihoko:['谢谢你们。我会仔细看着的。','嗯，还看得清追上去的路。','不要低头呀，我还在桌上呢。'],
+    miharu:['第一位。把安全牌记在这栏。','先记下领头那家的舍牌。','这一页留大一点，写我们怎么追。'],
+    seika:['这一级，我要站稳了。','再往上走一级就好。','这么多级啊……那就两级一起跨！'],
+    sumiyo:['先留一张能退的字牌。','字牌成对，就有得打。','再等一张，凑个刻子吧。'],
+    kana:['谁也别想从华菜手里抢走第一！','嘿，前面的尾巴露出来了喵！','轮到华菜翻盘了，都看着喵！'],
+    shizuno:['我在前面带路，大家跟上！','拐过前面那道弯就能看见她们！','坡越陡，跑起来才越有劲嘛！'],
+    ako:['快点和了，别给她们机会。','能碰就碰，我赶着追人呢！','还得加番啊，好，我边跑边想！'],
+    kuro:['宝牌们，我们一起守好这里。','再来一张宝牌，就更安心了。','宝牌们，今天可要全员到齐呀！'],
+    yuu:['手里这点暖意，我会护好的。','慢慢来，等手心再暖一点。','大家靠近些吧。人多就不冷了。'],
+    arata:['球道很直。照这样打。','偏了半步，我来校准。','得打个全中才痛快。交给我。'],
+    teru:['嗯，轮到我守住了。','她们的节奏，我看清了。','差多少我知道。先让我摸牌。'],
+    takami:['先喝口茶，别跟着她们急。','茶刚泡开，再等等就好。','这一手，我想留到味道够浓。'],
+    sumire:['盯紧第二位。别给她直击。','上面那家，进射程了。','先瞄准能追回最多点的那一家。'],
+    seiko:['收紧线，别让头名溜走。','浮漂一动我就提竿！','小鱼先放回去，这回得钓条大的。'],
+    awai:['头名的位置真亮堂！','等我先立直，吓她们一跳！','这么远？那就像流星一样追过去！'],
+    toki:['坐前面挺舒服，再待一阵吧。','让我看看下一巡，别急呀。','就算看不远，眼前这巡还能选。'],
+    izumi:['我会跑在她们前面的！','先抢半步！中张留给我。','我得加把劲，别让她们跑远了！'],
+    sera:['守着第一也能打得痛快！','看我把打点再抬高些！','落后这么多？正好放开手脚打！'],
+    hiroko:['我记着呢，谁爱追立。','瞧瞧领头那家的手切。','先翻翻笔记，找找她们的破绽。'],
+    ryuuka:['大家放心，退路我会留好。','先看一巡，再决定怎么追。','还有我呢。别一个人扛着。'],
+    mutsuki:['先走宽一点的路吧。','两头都能等，就有机会。','得等够番数的那一头了。'],
+    kaori:['咦，第一？那我轻点摸。','听说留着对子也能和……','那个，役满的话……够不够呀？'],
+    satomi:['头车就位，慢慢开喽。','哈哈，前面那辆打转向灯了！','安全带系好，我要踩油门了！'],
+    momoko:['嘘，别提醒她们我们在前面。','她们还没发现我追上来了吧？','偷偷和个满贯，会被发现吗？'],
+    yumi:['我会盯着她们的宣言牌。','等她们先动，我找直击的机会。','有多难追，我清楚。让我来。'],
+    komaki:['唔，第一呀……这次不睡了。','我梦见过这手牌。让我想想。','咦？要做大牌吗？那我醒了。'],
+    tomoe:['她们一开门，我就会留意。','水静下来，就能看清牌河。','先看清哪家在做大牌，再出手。'],
+    haru:['糖还有。点数也要留住。','两张一组，慢慢攒。','黑糖吃两块吧。这手得做大点。'],
+    hatsumi:['今天的顺风，我接住啦！','再来一张风牌就热闹了。','四面的风呀，一块儿吹过来吧！'],
+    kasumi:['这点优势，容我慢慢守好。','颜色渐渐齐了，再等一等。','若能染成一色，就有机会了。'],
+    suzu:['我先压压火，不能急。','等牌热起来，我就往前冲！','这次我可要把火烧旺一点！'],
+    yuuko:['先碰个役牌，早早和了吧。','只要能碰，离听牌就近了呀。','役牌碰起来，宝牌也得留下呀。'],
+    hiroe:['头名坐腻了？我可没坐腻！','想好啦，我就等她自己送来！','直击头名，追分才快！'],
+    kinue:['空着的地方，我来补上。','我先把这手牌接起来。','别介意上一局。我来找机会。'],
+    kyouko:['第一位，先留两家的现物。','算过了，这里还不用急。','缩小点差和反超，得分开算。'],
+    shiromi:['守住就好啊……那我坐了。','让我再想想，哪边更快。','唉，好远。看来得认真选了。'],
+    aislinn:['第一名，画一颗星！','还差一点。把线连起来！','画一手大牌，大家一起笑！'],
+    kurumi:['第一名也不许松懈！','别催！我还得防着下家吃牌。','要追也不能给下家喂牌，懂吗？'],
+    sae:['先看谁想抢我们的位置。','前面那家动了，我来盯。','我会盯住她们。你们别担心。'],
+    toyone:['站在最前面，有点紧张呢。','她们要立直吗？我也想跟上！','好远呀！这回我要追到最前面！']
+  }));
+  const ids=new Set(ROSTER.map(c=>c.id));
+  const validRank=n=>Number.isInteger(n)&&n>=1&&n<=4;
+  function info(name){return routes.get(name)?.info||null}
+  function intro(name,stage=0){
+    return Number.isInteger(stage)?routes.get(name)?.opening[stage]||'':'';
+  }
+  function relay(id,rank,gap=0){
+    if(!ids.has(id)||!validRank(rank)||!Number.isFinite(gap)||gap<0)return '';
+    return voices.get(id)?.[rank===1?0:gap>=8000?2:1]||'';
+  }
+  function ending(name,stage,rank){
+    const route=routes.get(name);
+    if(!route||!validRank(rank))return '';
+    if(stage===0)return route.preliminary[rank<=3?0:1];
+    if(stage===1)return route.semifinal[rank<=2?0:1];
+    return stage===2?route.final[rank-1]:'';
+  }
+  return Object.freeze({info,intro,relay,ending});
+})();
+
+// Championship finishes use the same school colours and badges as the lobby.
+const NationalFelt=(()=>{
+  const schools=new Set(ROSTER.map(c=>c.school));
+  const marks=new Map();
+  function finish(school){
+    if(!schools.has(school))return null;
+    if(!marks.has(school)){
+      const {color,dark,crest}=SchoolArt({school});
+      // Only internal, one-colour SVGs enter the table's decorative layer.
+      const icon=crest.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ')
+        .replace('currentColor','#ffe4a4');
+      marks.set(school,{'--nf-tone':color,'--nf-cloth':dark,
+        '--nf-mark':"url('data:image/svg+xml,"+encodeURIComponent(icon)+"')"});
+    }
+    return marks.get(school);
+  }
+  function apply(root,school){
+    const previous=root.dataset.nationalFelt;
+    if(previous===school)return;
+    const theme=finish(school);
+    if(theme){
+      for(const [key,value] of Object.entries(theme))root.style.setProperty(key,value);
+      root.dataset.nationalFelt=school;
+    }else if(previous){
+      for(const key of ['--nf-mark','--nf-tone','--nf-cloth'])root.style.removeProperty(key);
+      delete root.dataset.nationalFelt;
+    }
+  }
+  function preview(school){
+    const theme=finish(school);
+    if(!theme)return '';
+    return '<span class="nf-preview" role="img" aria-label="'+school+'冠军牌桌" style="--nf-tone:'+theme['--nf-tone']+
+      ';--nf-cloth:'+theme['--nf-cloth']+'"><span class="nf-seal">'+SchoolArt({school}).crest+'</span></span>';
+  }
+  return {apply,preview};
+})();
+
+// Tournament screens are bundled with the table. The ordinary lobby only
+// needs a compact entry and a description of the saved round.
+const Cup=(()=>{
+  const get=id=>document.getElementById(id);
+  const byId=new Map(CHARS.map(c=>[c.id,c]));
+  const schoolOf=team=>byId.get(team[0]).school;
+  const schools=Nationals.orders.map(schoolOf);
+  const roles=['先锋','次锋','中坚','副将','大将'];
+  const modes={standard:'标准',classic:'经典',super:'超能力'};
+  const levels=['休闲','进阶','专家'];
+  const goals=['每桌前三晋级','每桌前二晋级','首位夺冠'];
+  const ranks=['第一','第二','第三','第四'];
+  const teamFor=school=>Nationals.orders[schools.indexOf(school)].slice();
+  const pts=n=>n.toLocaleString('zh-CN');
+  const art=school=>SchoolArt({school});
+  const tone=school=>'--team:'+art(school).color+';--shade:'+art(school).dark;
+  const esc=v=>String(v).replace(/[&<>"']/g,t=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[t]));
+  const trophy='<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 4h16v9a8 8 0 0 1-16 0ZM8 7H3q0 8 6 9M24 7h5q0 8-6 9M16 21v5M11 26h10M8 29h16"/><path d="m16 8 1.5 3 3.5.6-2.5 2.4.6 3.4-3.1-1.7-3.1 1.7.6-3.4-2.5-2.4 3.5-.6Z" fill="currentColor" stroke="none"/></svg>';
+  const thumb=id=>window.onlineArt?'<img draggable="false" alt="" src="assets/'+id+'-mini.webp">':characterPortrait(byId.get(id));
+  const badge=school=>'<span class="cup-crest" style="'+tone(school)+'">'+art(school).crest+'</span>';
+  const btn=(action,label,kind='')=>'<button type="button" class="cup-btn '+kind+'" data-cup="'+action+'">'+label+'</button>';
+  const cta=(action,label)=>btn(action,label+' <span aria-hidden="true">›</span>','cup-main');
+  const foot=content=>'<div class="cup-actions">'+content+'</div>';
+  const national=s=>s?.mode==='team'&&Number.isInteger(s.nationalStage);
+  const seed=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,9);
+  const difficulty=c=>modes[c.skillMode]+'规则 · '+levels[c.stage]+'对手';
+  const rules='<details class="cup-rules"><summary>赛制与晋级规则</summary>'+
+    '<p>十所学校参赛。你所在的四校和另一桌四校各取前三，另两校轮空。半决赛重新分成两桌，各取前二。决赛四校争冠。</p>'+
+    '<p>每轮四校各从 100,000 点开始，随机起庄。五名队员依次各打一局，轮庄不连庄。校队点数、供托随交棒保留，负分不提前结束。同点按本轮起庄座次决定名次。</p>'+
+    '<p>对手难度逐轮从休闲升至进阶、专家。另一桌按赛事种子模拟点数。每轮开赛前可调整顺序，开赛后锁定。夺冠可收藏校队纪念卡、称号和专属牌桌。</p></details>';
+  let draft=null,selectedSchool;
+  function screen(body,focus){
+    const sheet=document.querySelector('.app-sheet'),scroll=sheet.scrollTop;
+    const warning=CupSave.ok?'':'<p class="cup-notice" role="alert">赛事存档不可用，新进度可能仅在本次会话保留。请及时导出备份。</p>';
+    app.showSheet('全国大赛',warning+body,'cup',get('nationalCup'));
+    sheet.style.setProperty('--cup-arena','url("'+Rooms.arenaImage()+'")');
+    if(focus){
+      sheet.scrollTop=scroll;
+      get('sheet-body').querySelector(focus)?.focus({preventScroll:true});
+    }
+  }
+  function poster(team,kicker,title,text){
+    const school=schoolOf(team);
+    return '<header class="cup-banner" style="'+tone(school)+'"><div><small>'+kicker+'</small><h3>'+title+'</h3><p>'+text+'</p></div>'+
+      '<div class="cup-banner-art">'+characterPortrait(byId.get(team[4]))+'</div></header>';
+  }
+  function path(c){
+    return '<ol class="cup-path" aria-label="赛事进度">'+Nationals.names.map((name,i)=>{
+      const completed=c?.history[i],active=i===(c?.stage??0);
+      const place=completed?.main.findIndex(row=>row.school===schoolOf(c.team));
+      return '<li class="'+(completed?'done':'')+'"'+(active?' aria-current="step"':'')+'><b>0'+(i+1)+'</b><span>'+name+
+        '<small>'+(completed?ranks[place]+'位':goals[i])+'</small></span></li>';
+    }).join('')+'</ol>';
+  }
+  function lineup(team,edit=false,index=-1){
+    return '<ol class="cup-order'+(edit?' editable':'')+'" aria-label="校队出场顺序">'+team.map((id,i)=>{
+      const c=byId.get(id);
+      const move=dir=>'<button type="button" data-cup-move="'+dir+'" data-slot="'+i+'" aria-label="'+(dir<0?'上移':'下移')+c.name+'"'+
+        (!team[i+dir]?' disabled':'')+'><svg viewBox="0 0 20 20" aria-hidden="true"><path d="'+(dir===1?'m5 8 5 5 5-5':'m5 12 5-5 5 5')+'"/></svg></button>';
+      return '<li style="--accent:'+c.color+'"'+(i===index?' aria-current="step"':'')+'><em>'+roles[i]+'</em>'+
+        '<button type="button" class="cup-member" data-gallery="'+id+'" aria-haspopup="dialog" aria-label="查看'+c.name+'的立绘与技能">'+thumb(id)+
+        '<span><b>'+c.name+'</b>'+(edit?'<small>'+(draft.skillMode==='standard'?PlayerStyles[id].label:c.skill)+'</small>':'')+'</span></button>'+
+        (edit?move(-1)+move(1):'')+'</li>';
+    }).join('')+'</ol>';
+  }
+  function edit(reorder=false){
+    const c=CupSave.data.cup, prefs=app.preferences;
+    draft={team:(c?.team||prefs.teams[0]).slice(),skillMode:c?.skillMode||prefs.skillMode,seed:reorder?c.seed:prefs.seed,reorder};
+    editPage();
+  }
+  function editPage(focus){
+    const d=draft,school=schoolOf(d.team),info=NationalStory.info(school);
+    const selection=schools.map((s,i)=>'<button type="button" style="'+tone(s)+'" data-cup-school="'+i+
+      '" aria-label="'+s+'" aria-pressed="'+(s===school)+'">'+art(s).crest+art(s).shortName+'</button>').join('');
+    const setup='<h4>选择学校 <small>10 校</small></h4><div class="cup-schools" role="group" aria-label="参赛学校">'+selection+'</div>'+
+      '<h4>角色技能</h4><div class="cup-modes" role="group" aria-label="技能规则">'+Object.entries(modes).map(([key,label])=>
+        '<button data-cup-mode="'+key+'" aria-pressed="'+(key===d.skillMode)+'">'+label+'</button>').join('')+'</div>'+
+      '<p class="cup-hint">'+({standard:'全程关闭主动与被动技能',classic:'每名队员可发动一次主动技能',super:'主动技能与被动特性同时生效'})[d.skillMode]+'</p>'+
+      '<label class="cup-seed">赛事种子<input type="text" maxlength="64" value="'+esc(d.seed)+'" id="cupSeed" placeholder="留空随机抽签" spellcheck="false"></label>';
+    const old=CupSave.data;
+    const title=d.reorder?Nationals.names[old.cup.stage]+' · 调整出场顺序':'全国高中麻将大赛 · 报名';
+    const order='<h4>出场顺序 <button data-cup="reset">恢复默认</button></h4>'+lineup(d.team,true);
+    screen(poster(d.team,title,school,info.motto)+
+      (d.reorder?order:'<div class="cup-columns"><div>'+setup+'</div><div>'+order+'</div></div>')+
+      (d.reorder?'<p class="cup-hint">开赛后，本轮出场顺序将锁定。</p>':rules)+
+      foot((old.cup?btn('home','返回赛程'):old.awards.length?btn('prizes','荣誉室'):'<span>普通牌局独立保存</span>')+
+        (d.reorder?cta('reorder','保存顺序'):cta('register','报名抽签'))),focus);
+  }
+  function register(confirmed){
+    const old=CupSave.data.cup;
+    if(!draft.reorder&&old?.status==='ready'&&!confirmed){
+      screen('<section class="cup-confirm"><h3>重新报名？</h3><p>'+schoolOf(old.team)+'仍在'+Nationals.names[old.stage]+'。重新报名会替换本届赛程和正在进行的比赛，保留冠军收藏与普通牌局。</p></section>'+
+        foot(btn('home','保留本届')+cta('replace','确认重新报名')));
+      return;
+    }
+    const c=draft.reorder?{...old,team:draft.team}:Nationals.create({...draft,seed:draft.seed.trim()||seed()});
+    if(!CupSave.register(c))return;
+    draft=null;CupEntry.update();hub();
+  }
+  function tableRows(rows,school,stage,live=false){
+    return '<ol class="cup-list">'+rows.map(({school:name,score},i)=>
+      '<li'+(school===name?' class="is-me"':'')+'><span>'+(i+1)+'</span>'+badge(name)+'<b>'+name+(school===name?' <small>我</small>':'')+'</b>'+
+      '<strong>'+pts(score)+'</strong><em class="'+(i<3-stage?'in':'')+'">'+
+      (stage===2?(i===0?(live?'领先':'冠军'):ranks[i]+'位'):(i<3-stage?(live?'线内':'晋级'):(live?'线外':'止步')))+'</em></li>').join('')+'</ol>';
+  }
+  const currentRows=s=>Game.rankOrder(s).map(i=>({school:Game.school(s,i),score:s.players[i].score}));
+  function history(c){
+    const school=schoolOf(c.team);
+    return c.history.slice().reverse().map(row=>{
+      const i=row.main.findIndex(r=>r.school===school);
+      return '<details class="cup-rules"><summary>'+Nationals.names[row.stage]+'战报　'+ranks[i]+'位 · '+pts(row.main[i].score)+' 点</summary>'+
+        '<p>'+NationalStory.ending(school,row.stage,i+1)+'</p>'+tableRows(row.main,school,row.stage)+
+        (row.other.length?'<h4>另一桌 <small>模拟结果</small></h4>'+tableRows(row.other,school,row.stage):'')+'</details>';
+    }).join('');
+  }
+  function fixture(c,s){
+    const field=Nationals.field(c),teams=Nationals.options(c).teams,school=field.main[0],leg=s?.roundIndex||0;
+    return '<h4>'+(s?'当前排名':'本桌对阵')+'<small>'+goals[c.stage]+'</small></h4>'+
+      (s?tableRows(currentRows(s),school,c.stage,true):
+       '<div class="cup-grid">'+field.main.map((name,i)=>'<div style="'+tone(name)+'">'+badge(name)+'<span><b>'+name+'</b>'+
+          '<small>先锋 · '+byId.get(teams[i][0]).name+'</small></span></div>').join('')+'</div>')+
+      '<details class="cup-rules"><summary>查看各校阵容'+(field.other.length?'与分组':'')+'</summary>'+
+      field.main.map((name,i)=>'<p><b>'+name+'</b>　'+teams[i].map(id=>byId.get(id).name).join(' → ')+'</p>').join('')+
+      (field.other.length?'<p><b>另一桌</b>　'+field.other.join('、')+'（模拟）</p>':'')+
+      (field.byes.length?'<p><b>轮空直入半决赛</b>　'+field.byes.join('、')+'</p>':'')+'</details>'+
+      '<h4>我的校队 '+(!s?'<button data-cup="arrange">调整顺序</button>':'<small>'+RoundInfo.stages[leg]+' · '+(s.phase==='result'?'结算中':'进行中')+'</small>')+'</h4>'+lineup(c.team,false,leg);
+  }
+  const story=(school,stage,rank)=>'<p class="cup-story">'+NationalStory.ending(school,stage,rank)+'</p>';
+  const prizeText=school=>'称号「'+NationalStory.info(school).title+'」 · 专属牌桌「'+NationalStory.info(school).scene+'」';
+  function hub(){
+    draft=null;
+    const {cup:c,game:s,awards}=CupSave.data;
+    if(!c){edit();return}
+    const school=schoolOf(c.team),ready=c.status==='ready',won=c.status==='champion';
+    const result=c.history.at(-1),rank=result?.main.findIndex(row=>row.school===school)+1;
+    const heading=ready?art(school).shortName+' · '+Nationals.names[c.stage]:won?'全国冠军':c.status==='placed'?'全国'+ranks[rank-1]+'名':'止步'+Nationals.names[c.stage];
+    const top=poster(c.team,ready?school+' · '+difficulty(c):school+' · 全国大赛',heading,
+      ready?NationalStory.intro(school,c.stage):NationalStory.ending(school,c.stage,rank));
+    const round=ready?fixture(c,s):
+      (won?'<div class="cup-prize-note">'+trophy+'<span>已解锁冠军纪念卡<br>'+prizeText(school)+'</span></div>':'')+
+      '<h4>'+Nationals.names[c.stage]+'排名 <small>校队持点</small></h4>'+tableRows(result.main,school,c.stage);
+    const action=ready?(s?'继续'+RoundInfo.stageName(s):'开始'+Nationals.names[c.stage]):'再战一届';
+    const past=ready&&result&&!s?'<div class="cup-recap"><b>'+Nationals.names[result.stage]+' · '+ranks[rank-1]+'位晋级</b>'+story(school,result.stage,rank)+'</div>':'';
+    screen(top+path(c)+past+round+history(c)+rules+
+      '<div class="cup-meta"><small>赛事种子　'+esc(c.seed)+'</small>'+(ready?'<button data-cup="new">重新报名</button>':'')+'</div>'+
+      foot(btn('prizes','荣誉室 · '+awards.length+'/10')+cta(ready?'start':'new',action)));
+  }
+  function prizes(school,focus){
+    const {awards,felt}=CupSave.data;
+    const a=awards.find(x=>x.school===school)||awards[0];
+    selectedSchool=a?.school;
+    const index=schools.indexOf(selectedSchool);
+    const card=!a?'<div class="cup-empty">'+trophy+'<h3>等待第一座奖杯</h3><p>带领一所学校夺得全国冠军，即可在这里收藏校队纪念卡、称号和专属牌桌。</p></div>':
+      '<div class="cup-card" style="'+tone(a.school)+'"><div class="cup-photo">'+a.team.map(id=>'<span>'+characterPortrait(byId.get(id))+'</span>').join('')+'</div>'+
+      '<div class="cup-medal">'+badge(a.school)+'<div><small>'+a.school+' · 全国冠军 × '+a.wins+'</small><h3>'+NationalStory.info(a.school).title+'</h3></div>'+
+      '<div><b>'+pts(a.score)+' 点</b><small>'+new Date(a.at).toLocaleDateString('zh-CN')+'</small></div></div></div>'+
+      '<h4>冠军牌桌 · '+NationalStory.info(a.school).scene+'<small>'+(felt===a.school?'使用中':'可启用')+'</small></h4>'+NationalFelt.preview(a.school)+
+      '<p class="cup-hint">启用后所有对局都会使用这张桌布，场景和牌局规则保持不变。</p>';
+    screen('<h4>冠军纪念卡 <small>'+awards.length+' / 10 所学校</small></h4>'+card+
+      '<div class="cup-schools cup-collection">'+schools.map((name,i)=>{
+        const owned=awards.some(x=>x.school===name);
+        return '<button data-cup-award="'+i+'" aria-pressed="'+(index===i)+'" aria-label="'+name+(owned?'':' 尚未解锁')+'" style="'+tone(name)+'"'+(owned?'':' disabled')+'>'+art(name).crest+art(name).shortName+'</button>';
+      }).join('')+'</div>'+foot(btn('home','返回赛程')+(a?cta('equip',felt===a.school?'恢复默认牌桌':'启用冠军牌桌'):'')),focus);
+  }
+  function play(){
+    const {cup:c,game}=CupSave.data;
+    if(c?.status!=='ready')return hub();
+    app.closeSheet();
+    if(game)Table.resume(game);
+    else {
+      Rooms.newMatch();
+      const s=Game.start(Nationals.options(c));
+      s.nationalStage=c.stage;
+      Table.enterCup(s);
+    }
+  }
+  function open(reward=false){
+    if(reward){prizes(CupSave.data.awards[0]?.school);return}
+    hub();
+  }
+  get('sheet-body').addEventListener('input',e=>{if(e.target.id==='cupSeed'&&draft)draft.seed=e.target.value});
+  get('sheet-body').addEventListener('click',e=>{
+    const b=e.target.closest('button');
+    if(!b||b.disabled||!b.closest('.is-cup')||b.hasAttribute('data-gallery'))return;
+    const d=b.dataset;
+    app.sound('tap');
+    if(d.cupSchool!==undefined){
+      draft.team=teamFor(schools[Number(d.cupSchool)]);
+      editPage('[data-cup-school="'+d.cupSchool+'"]');return;
+    }
+    if(d.cupMode){draft.skillMode=d.cupMode;editPage('[data-cup-mode="'+d.cupMode+'"]');return;}
+    if(d.cupMove){
+      const i=Number(d.slot),j=i+Number(d.cupMove);
+      if(!draft.team[j])return;
+      [draft.team[i],draft.team[j]]=[draft.team[j],draft.team[i]];
+      editPage('[data-slot="'+j+'"][data-cup-move="'+(draft.team[j+Number(d.cupMove)]?d.cupMove:-Number(d.cupMove))+'"]');return;
+    }
+    if(d.cupAward!==undefined){prizes(schools[Number(d.cupAward)],'[data-cup-award="'+d.cupAward+'"]');return;}
+    switch(d.cup){
+      case 'home': hub();break;
+      case 'new': edit();break;
+      case 'arrange':edit(true);break;
+      case 'reset':draft.team=teamFor(schoolOf(draft.team));editPage('[data-cup="reset"]');break;
+      case 'register':case 'reorder':register(false);break;
+      case 'replace':register(true);break;
+      case 'start':play();break;
+      case 'prizes':prizes(CupSave.data.felt);break;
+      case 'equip':CupSave.equip(CupSave.felt===selectedSchool?null:selectedSchool);prizes(selectedSchool,'[data-cup="equip"]');break;
+    }
+  });
+
+  // At the table only use the public score order. A player on the cut
+  // measures the margin against the first school currently missing out.
+  function standing(s){
+    const stage=s.nationalStage,order=Game.rankOrder(s);
+    const cut=3-stage,rank=order.indexOf(0)+1,inside=rank<=cut;
+    const rival=order[inside?cut:cut-1];
+    const gap=Math.abs(s.players[0].score-s.players[rival].score);
+    const caption=stage===2?(inside?'暂居首位':'追赶首位'):(inside?'晋级线内':'晋级线外');
+    const diff=gap?(inside?'领先':'落后')+Game.school(s,rival)+' '+pts(gap)+' 点':'与'+Game.school(s,rival)+'同点，按起庄座次排位';
+    return {stage,rank,caption,diff,inside};
+  }
+  function progress(s){
+    if(!national(s)||s.result||s.roundIndex===4)return '';
+    const {rank,stage}=standing(s);
+    return '<button class="race-badge cup-badge" data-ui="bracket" aria-haspopup="dialog" aria-label="本轮排名和晋级条件">'+
+      trophy+'暂列'+ranks[rank-1]+'<span class="race-place"> · '+goals[stage]+'</span><span aria-hidden="true">›</span></button>';
+  }
+  function standings(s){
+    const {stage,rank,caption,diff}=standing(s);
+    return '<h4>本桌排名 <small>'+goals[stage]+'</small></h4>'+tableRows(currentRows(s),Game.school(s,0),stage,true)+
+      '<p class="cup-note">暂列'+ranks[rank-1]+'位，'+caption+'。'+diff+'。</p>'+
+      '<h4>'+Game.school(s,0)+' <small>第 '+(s.roundIndex+1)+' / 5 棒</small></h4>'+
+      '<div class="cup-batons">'+s.teams[0].map((id,i)=>'<span'+(i===s.roundIndex?' aria-current="step"':'')+'>'+thumb(id)+'<small>'+roles[i]+'</small><b>'+byId.get(id).name+'</b></span>').join('')+'</div>';
+  }
+  function relay(s){
+    if(!national(s)||s.result.final)return '';
+    const {rank,caption}=standing(s),idx=s.roundIndex+1,id=s.teams[0][idx];
+    const gap=Math.max(...s.players.map(p=>p.score))-s.players[0].score;
+    return '<div class="cup-relay">'+thumb(id)+'<div><b>'+roles[idx]+' · '+byId.get(id).name+'</b><small>暂列'+ranks[rank-1]+' · '+caption+'</small>'+
+      (app.preferences.banter?'<p>'+NationalStory.relay(id,rank,gap)+'</p>':'')+'</div></div>';
+  }
+  function end(s){
+    const {cup:c}=CupSave.data,school=Game.school(s,0),stage=s.nationalStage;
+    const rank=Game.rankOrder(s).indexOf(0)+1,won=c.status==='champion',advance=c.status==='ready';
+    const title=won?'全国冠军':advance?'晋级'+Nationals.names[c.stage]:stage===2?'全国'+ranks[rank-1]+'名':'止步'+Nationals.names[stage];
+    const next=won?'查看纪念卡':advance?'前往'+Nationals.names[c.stage]:'查看战报';
+    const message='<section class="cup-conclusion">'+story(school,stage,rank)+
+      (won?'<div class="cup-prize-note">'+trophy+'<span>'+prizeText(school)+'</span></div>':'')+
+      (!CupSave.ok?'<p class="cup-notice">进度仅在会话内保留，请导出备份。</p>':'')+'</section>';
+    const button='<button class="m-btn m-play" data-ui="'+(won?'prizes':'cup')+'">'+next+'</button>';
+    return {title,message,button};
+  }
+  return {open,national,progress,standings,relay,end};
+})();
+
 // All projections use public points, the player's own tiles and revealed tiles.
 // Never read an opponent's hand, unknown indicators or a tile in the wall.
 const Targets=(()=>{
@@ -1590,10 +2127,14 @@ const Targets=(()=>{
   const available=s=>!s.result && s.phase!=='over' && s.phase!=='result' &&
     (s.mode==='single'||(s.mode==='east'&&s.roundIndex===3)||(s.mode==='team'&&s.roundIndex===4));
 
-  function summary(s,goal=1){
+  const defaultGoal=s=>s.mode==='team'&&Number.isInteger(s.nationalStage)?([3,2,1][s.nationalStage]||1):1;
+
+  function summary(s,goal=defaultGoal(s)){
     const order=Game.rankOrder(s), rank=order.indexOf(0)+1;
-    goal=Math.min(Math.max(1,rank-1),Number.isInteger(goal)&&goal>0?goal:1);
-    const seat=order[rank===1?1:goal-1];
+    // A qualifying team measures its cushion against the first eliminated
+    // team. A team outside the cut needs to catch the last qualifier.
+    if(goal!==defaultGoal(s))goal=Math.min(Math.max(1,rank-1),Number.isInteger(goal)&&goal>0?goal:1);
+    const seat=order[rank<=goal?goal:goal-1];
     const gap=Math.abs(s.players[seat].score-s.players[0].score);
     const ties=Game.rankOrder(s,[0,0,0,0]);
     return {rank,goal,seat,gap,tieWins:ties.indexOf(0)<ties.indexOf(seat),order};
@@ -1642,7 +2183,7 @@ const Targets=(()=>{
     return {winner,from,hand,share,label,gain:delta[0],rank:order.indexOf(0)+1,delta,final};
   }
 
-  function plan(s,goal=1){
+  function plan(s,goal){
     const status=summary(s,goal);
     function minimum(winner,from){
       const p=s.players[winner],declared=p.doubleRiichi?2:p.riichi?1:0;
@@ -1652,12 +2193,12 @@ const Targets=(()=>{
         // another concealed triplet (two han) or three kans (two han).
         if(score.fu===110&&winner!==s.dealer&&(declared||score.han===1))continue;
         const row=project(s,winner,from,score);
-        if(winner===0?row.rank<=status.goal:row.rank>1)return row;
+        if(winner===0?row.rank<=status.goal:row.rank>status.goal)return row;
       }
       return null;
     }
     return {...status,ron:others.map(seat=>minimum(0,seat)),tsumo:minimum(0,null),
-      risk:status.rank===1?others.map(seat=>minimum(seat,0)):[]};
+      risk:status.rank<=status.goal?others.map(seat=>minimum(seat,0)):[]};
   }
 
   // shape is the same post-discard (or pre-draw) hand as the wait panel.
@@ -1705,7 +2246,7 @@ const Targets=(()=>{
       return {tile,count,ron,tsumo:tsumoScore?project(s,0,null,tsumoScore):null};
     });
   }
-  return {available,summary,plan,waits};
+  return {available,defaultGoal,summary,plan,waits};
 })();
 
 // Short, silent exchanges. These read public events only and never advance play.
@@ -2000,11 +2541,18 @@ function tableSituation({char,esc,icon,name,points,small,signed}) {
     return r?.type==='ron'?card(s,Banter.react(s,'dealIn',r.from,r.winner)):'';
   }
 
+  function raceTitle(s) {
+    if(s.mode==='team'&&Number.isInteger(s.nationalStage))
+      return ['预选赛 · 前三晋级','半决赛 · 前二晋级','决赛 · 争冠'][s.nationalStage]||'终局点数';
+    return '终局点数';
+  }
   function badge(s) {
     if(!Targets.available(s))return '';
-    const {gap,rank}=Targets.summary(s);
-    const status=gap?(rank===1?'领先 ':'距首位 ')+points(gap):rank===1?'同点领先':'同点追分';
-    return '<button class="race-badge" data-ui="targets" aria-haspopup="dialog" aria-label="终局点数，'+rankName(rank)+'，'+status+'">'+
+    const {gap,rank,goal}=Targets.summary(s);
+    const status=goal>1
+      ?(gap?'晋级线 '+(rank<=goal?'+':'−')+points(gap):rank<=goal?'同点线内':'同点线外')
+      :(gap?(rank===1?'领先 ':'距首位 ')+points(gap):rank===1?'同点领先':'同点追分');
+    return '<button class="race-badge" data-ui="targets" aria-haspopup="dialog" aria-label="'+raceTitle(s)+'，'+rankName(rank)+'，'+status+'">'+
       icon('crown',16)+'<span class="race-place">'+rankName(rank)+' · </span>'+status+'<span aria-hidden="true">›</span></button>';
   }
   const link=s=>Targets.available(s)?'<button class="race-link" data-ui="targets" aria-haspopup="dialog">试算顺位 ›</button>':'';
@@ -2016,9 +2564,10 @@ function tableSituation({char,esc,icon,name,points,small,signed}) {
   }
   function route(s,r,i,plan,leading) {
     const title=i===0?'自摸':(leading?'':'直击 ')+esc(who(s,i).name);
+    const unavailable=leading&&plan.goal>1?'常规档位内仍可晋级':'常规档位内无法达成';
     return '<div class="race-route"><span>'+title+'</span>'+
       (r?'<span><b>'+value(r)+'</b><small>'+esc(r.label)+'</small></span>'+
-         '<span>'+signed(r.gain)+'</span>'+place(r,plan.goal):'<small>常规档位内无法达成</small>')+'</div>';
+         '<span>'+signed(r.gain)+'</span>'+place(r,plan.goal):'<small>'+unavailable+'</small>')+'</div>';
   }
   function waits(s,shape,offer,declare,goal) {
     if(!shape.tiles.length)return '<p class="race-note">'+(shape.discard!=null?'打出'+name(shape.discard)+'后还未听牌。':'选中能打入听牌的舍牌后，可以逐张试算顺位。')+'</p>';
@@ -2038,23 +2587,25 @@ function tableSituation({char,esc,icon,name,points,small,signed}) {
       '<p class="race-note">绿色表示达到目标，数值为净得点。“—” 表示该方式暂不可和。试算不改变出牌，不计里宝牌，也不预加偶发役。</p></section>';
   }
   function panel(s,goal,shape,offer,declare) {
-    const plan=Targets.plan(s,goal),leading=plan.rank===1;
-    const rival=esc(who(s,plan.seat).name);
-    const title=leading?'守住首位':'追至'+rankName(plan.goal);
-    const tabs=plan.rank<=2?'':'<div class="race-options" role="group" aria-label="目标顺位">'+plan.order.slice(0,plan.rank-1).map((_,i)=>
-      '<button class="race-option" data-goal="'+(i+1)+'" aria-pressed="'+(i+1===plan.goal)+'">'+rankName(i+1)+'</button>').join('')+'</div>';
+    const plan=Targets.plan(s,goal),leading=plan.rank<=plan.goal;
+    const cut=Targets.defaultGoal(s),qualifying=cut>1&&cut===plan.goal;
+    const rival=(qualifying?rankName(plan.order.indexOf(plan.seat)+1)+' ':'')+esc(who(s,plan.seat).name);
+    const title=qualifying?(leading?'守住晋级席位':'追至晋级线'):leading?'守住首位':'追至'+rankName(plan.goal);
+    const goals=[1,2,3].filter(n=>n===1||n===cut||(n<plan.rank&&(cut===1||n<cut)));
+    const tabs=goals.length<2?'':'<div class="race-options" role="group" aria-label="目标顺位">'+goals.map(n=>
+      '<button class="race-option" data-goal="'+n+'" aria-pressed="'+(n===plan.goal)+'">'+(n===cut&&cut>1?'晋级线':rankName(n))+'</button>').join('')+'</div>';
     const targets=leading?plan.risk:plan.ron;
     const head=['和牌方式','最低点数','净得','顺位'];
-    if(leading)head.splice(0,3,'放铳对象','掉位门槛','净失');
+    if(leading)head.splice(0,3,'放铳对象',qualifying?'出局门槛':'掉位门槛','净失');
     const routeTable='<div class="race-grid"><div class="race-route race-head">'+head.map(h=>'<span>'+h+'</span>').join('')+'</div>'+
       targets.map((r,i)=>route(s,r,i+1,plan,leading)).join('')+(leading?'':route(s,plan.tsumo,0,plan,false))+'</div>';
-    const gap=plan.gap?(leading?'领先 ':'落后 ')+rival+' '+points(plan.gap)+' 点':'与 '+rival+' 同点';
-    return '<div class="m-modalhead"><h2>终局点数</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
+    const gap=plan.gap?(leading?'领先 ':'落后 ')+rival+' '+points(plan.gap)+(qualifying?'&nbsp;':' ')+'点':'与 '+rival+' 同点';
+    return '<div class="m-modalhead"><h2>'+raceTitle(s)+'</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
       '<section class="race-summary"><div class="race-subtitle"><h3>'+icon('crown',18)+title+'</h3>'+tabs+'</div>'+
       '<p>你在'+rankName(plan.rank)+' · '+gap+'</p>'+
       '<small>'+Game.stageName(s)+' · '+s.honba+' 本场 · 供托 '+points(s.sticks*1000)+' 点 · 同点时'+(plan.tieWins?'你优先':'对方优先')+'</small></section>'+
       (shape.tiles.length?waits(s,shape,offer,declare,plan.goal):'')+
-      '<h3 class="race-label">'+(leading?'放铳后失去首位的最低点数':'达到目标所需的最低点数')+'</h3>'+
+      '<h3 class="race-label">'+(leading?(qualifying?'放铳后跌出晋级区的最低点数':'放铳后失去首位的最低点数'):'达到目标所需的最低点数')+'</h3>'+
       routeTable+'<p class="race-note">按常规计分档位估算，不限当前牌形。'+(leading?'按单家荣和计算。':'自摸列出每家支付点数，闲家在前。')+
       '和牌点数不含本场，净变动和顺位已计本场与供托。'+(s.mode==='east'?'星号表示连庄，顺位暂定。':'')+'</p>'+
       (!shape.tiles.length?waits(s,shape,offer,declare,plan.goal):'');
@@ -2404,6 +2955,9 @@ const Table = (() => {
   const face = t => faceCache[t] || (faceCache[t] = tileSVG(t));
   const small = (t,extra='') => '<span class="m-tile m-small '+extra+'" title="'+name(t)+'">'+face(t)+'</span>';
   const roundName = () => Game.stageName(state);
+  const inCup=()=>Cup.national(state);
+  const stageLabel=()=>inCup()?Nationals.names[state.nationalStage]+' · ':'';
+  const savedOK=()=>inCup()?CupSave.ok:app.storageOK;
   const school = i => state.mode==='team'?Game.school(state,i):'';
   const sound = kind => { if (app.sound) app.sound(kind); };
   const situation=tableSituation({char,esc,icon,name,points,small,signed});
@@ -2455,7 +3009,8 @@ const Table = (() => {
   function save(){
     if(!state||state.phase==='over')return;
     saveOrder();
-    app.saveGame(state);
+    if(inCup())CupSave.save(state);
+    else app.saveGame(state);
     if(state.phase==='result')Records.capture(state);
   }
   function setActive(view){
@@ -2467,7 +3022,7 @@ const Table = (() => {
   }
   function enter(s,resuming=false){
     if(typeof WinShow!=='undefined')WinShow.cancel();
-    stopClock(); TableFX.reset(); waitsOpen=false; state=s; situation.begin(s,resuming); modal=''; resetChoice(); setActive(true); save(); render();
+    stopClock(); TableFX.reset(); NationalFelt.apply(root(),CupSave.felt); waitsOpen=false; state=s; situation.begin(s,resuming); modal=''; resetChoice(); setActive(true); save(); render();
     if(s.skills)SkillAudio.prepare(s.players.map(p=>p.character));
     window.scrollTo(0,0);
   }
@@ -2486,7 +3041,9 @@ const Table = (() => {
     if(typeof WinShow!=='undefined')WinShow.cancel();
     if(typeof RoomMusic!=='undefined')RoomMusic.setTable(null);
     delete root().dataset.riichiCue;
-    stopClock(); TableFX.reset(); if(state?.phase==='over') app.clearSave(); else save();
+    stopClock(); TableFX.reset();
+    if(state?.phase!=='over')save();
+    else if(!inCup())app.clearSave();
     document.getElementById('table-announce').textContent='';
     setActive(false); modal=''; app.goLobby();
   }
@@ -2875,10 +3432,13 @@ const Table = (() => {
     if(state.phase==='over'){
       const rank=Game.rankOrder(state).indexOf(0)+1;
       const me=state.players[0];
-      return dialog(resultHeading(icon('crown',16)+' 终场顺位','第'+['一','二','三','四'][rank-1]+'位',
-        (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+situation.result(state)+scores(null,true)+matchRecap()+
+      const cup=inCup()?Cup.end(state):null;
+      const kicker=cup?'全国大赛 · '+Nationals.names[state.nationalStage]:'终场顺位';
+      return dialog(resultHeading(icon('crown',16)+' '+kicker,cup?.title||'第'+['一','二','三','四'][rank-1]+'位',
+        (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+
+        (cup?cup.message:situation.result(state))+scores(null,true)+matchRecap()+
         '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button>'+review+
-        '<button class="m-btn m-play" data-ui="replay">再来一场</button></div>','m-result');
+        (cup?cup.button:'<button class="m-btn m-play" data-ui="replay">再来一场</button>')+'</div>','m-result');
     }
     const r=state.result; if(!r)return '';
     const scored=r.scoring && r.winner!=null?scoredHand(r):'';
@@ -2887,8 +3447,8 @@ const Table = (() => {
     const unlocked=Records.unlocked(state);
     const achievement=unlocked.length?'<p class="m-first-yaku"><b>图鉴首次达成</b>'+esc(unlocked.join(' · '))+'</p>':'';
     const next=r.final?'查看最终顺位':state.mode==='team'?'交棒给'+char(state.teams[0][state.roundIndex+1]).name:'进入下一局';
-    return dialog(resultHeading(icon('flag',15)+' '+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+situation.result(state)+scores(r.delta,false)+
-      '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(app.storageOK===false?'返回大厅':'保存退出')+'</button>'+review+
+    return dialog(resultHeading(icon('flag',15)+' '+stageLabel()+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+situation.result(state)+scores(r.delta,false)+Cup.relay(state)+
+      '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(savedOK()===false?'返回大厅':'保存退出')+'</button>'+review+
       '<button class="m-btn m-play" data-ui="next">'+esc(next)+'</button></div>','m-result m-tier-'+tier);
   }
   function inspectSeat(i){
@@ -2945,18 +3505,20 @@ const Table = (() => {
       const shape=waitShape(player,can('discard')||offer?selected:-1);
       return dialog(situation.panel(state,targetGoal,shape,offer,offer&&estimateRiichi),'m-targets');
     }
+    if(modal.startsWith('bracket')&&inCup())return dialog('<div class="m-modalhead"><h2>'+stageLabel()+roundName()+'</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+Cup.standings(state),'m-cup');
     if(modal==='tuning')return tuningPanel();
     if(modal==='skill-info')return skillInfo();
     if(modal.startsWith('river'))return inspectSeat(Number(modal.slice(5)));
     if(modal==='log') return dialog('<div class="m-modalhead"><h2>对局记录</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
       '<div class="m-kicker">'+roundName()+' · '+state.honba+' 本场</div>'+situation.history(state)+'<ol class="m-history">'+state.log.slice().reverse().map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol>','m-log');
-    if(modal==='pause')return dialog('<div class="m-kicker">'+icon('pause',14)+' 对局暂停</div><h2>'+roundName()+'</h2><div class="m-pause-round">'+state.honba+' 本场<span>·</span>余牌 '+state.wall.length+' 枚</div>'+
-      '<p class="m-detail">'+(app.storageOK===false?'进度仅在本次会话内保留。':'牌局进度已自动保存。')+'</p><div class="m-menubtns">'+
+    if(modal==='pause')return dialog('<div class="m-kicker">'+icon('pause',14)+' 对局暂停</div><h2>'+stageLabel()+roundName()+'</h2><div class="m-pause-round">'+state.honba+' 本场<span>·</span>余牌 '+state.wall.length+' 枚</div>'+
+      '<p class="m-detail">'+(savedOK()===false?'进度仅在本次会话内保留。':'牌局进度已自动保存。')+'</p><div class="m-menubtns">'+
       '<button class="m-btn m-play" data-ui="close">'+icon('play',15)+' 继续对局</button>'+
+      (inCup()?'<button class="m-btn" data-ui="bracket">'+icon('crown',15)+' 校队排名</button>':'')+
       '<button class="m-btn" data-ui="tuning">'+icon('tuning',15)+' 操作设置</button>'+
       '<button class="m-btn" data-ui="feedback">'+icon('feedback',15)+' 牌桌反馈</button>'+
       '<button class="m-btn" data-ui="rules">'+icon('help',15)+' 对局规则</button>'+
-      '<button class="m-btn m-quiet" data-ui="lobby">'+icon('back',15)+(app.storageOK===false?' 返回大厅':' 保存并返回大厅')+'</button></div>','m-pause');
+      '<button class="m-btn m-quiet" data-ui="lobby">'+icon('back',15)+(savedOK()===false?' 返回大厅':' 保存并返回大厅')+'</button></div>','m-pause');
     if(state.phase==='result'||state.phase==='over')return results();
     return '';
   }
@@ -2970,7 +3532,7 @@ const Table = (() => {
     return '';
   }
   function tableHeader(){
-    const mode=state.mode==='team'?'团体战':state.mode==='east'?'东风战':'一局战';
+    const mode=inCup()?Nationals.names[state.nationalStage]:state.mode==='team'?'团体战':state.mode==='east'?'东风战':'一局战';
     const enabled=settings.filter(([key])=>options[key]&&key!=='autoSort').map(([,title])=>title).join('、');
     const compact=(options.autoWin?'<span>自和</span>':'')+(options.noCalls?'<span>不鸣</span>':'');
     const myDecision=actions.length>0 && !autoPass() && !['result','over'].includes(state.phase);
@@ -2980,7 +3542,7 @@ const Table = (() => {
     else if(state.turn===0)status=state.phase==='draw'?'你摸牌':state.players[0].riichi&&actions.every(a=>a.type==='discard')?'自动摸切':'你的回合';
     else status=['','下家','对家','上家'][state.turn]+(state.phase==='draw'?'摸牌':'行动中');
     return '<header class="m-header"><div class="m-heading"><span class="m-logo" aria-hidden="true">'+face(33)+'</span>'+
-      '<div><strong>雀一下</strong>'+situation.badge(state)+'<small>'+mode+' <i></i><span'+(myDecision?' class="m-turn-now"':'')+'>'+status+'</span></small></div></div>'+
+      '<div><strong>雀一下</strong>'+(Cup.progress(state)||situation.badge(state))+'<small>'+mode+' <i></i><span'+(myDecision?' class="m-turn-now"':'')+'>'+status+'</span></small></div></div>'+
       '<div class="m-tools">'+(enabled?'<span class="m-auto-label" aria-hidden="true"><span>'+enabled+'</span><span>'+compact+'</span></span>':'')+'<button class="m-speed" data-ui="speed" title="切换电脑速度" aria-label="电脑速度 '+speed+' 倍，点击切换">'+icon('fast',16)+'<span>'+speed+'×</span></button>'+
       '<button class="m-iconbtn m-quick'+(enabled?' m-quick-on':'')+'" data-ui="tuning" aria-label="操作设置'+(enabled?'，已开启'+enabled:'')+'" title="操作设置">'+icon('tuning')+'</button>'+
       '<button class="m-iconbtn" data-ui="log" aria-label="对局记录" title="对局记录">'+icon('log')+'</button>'+
@@ -3159,7 +3721,7 @@ const Table = (() => {
       else estimateRiichi=b.dataset.estimate==='1';
       sound('tap');render();return;
     }
-    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info','tuning','targets'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
+    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info','tuning','targets','bracket'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
     if(b.hasAttribute('data-inspect')){modal='river'+b.dataset.inspect;sound('tap');render();return;}
     if(b.hasAttribute('data-hand')){
       const j=Number(b.dataset.hand);
@@ -3177,17 +3739,24 @@ const Table = (() => {
       case 'sort':delete state.manualOrder;selected=-1;save();sound('tap');updateChoice();return;
       case 'targets':
         if(!Targets.available(state))return;
-        modal='targets';targetGoal=1;estimateRiichi=declaring;break;
+        modal='targets';targetGoal=Targets.defaultGoal(state);estimateRiichi=declaring;break;
+      case 'bracket':if(!inCup())return;modal=modal==='pause'?'bracket-pause':'bracket';break;
       case 'tuning':modal='tuning';break;
       case 'pause':modal='pause';save();break;
       case 'skill-info':modal='skill-info';break;
       case 'log':modal='log';break;
-      case 'close':modal='';break;
+      case 'close':modal=modal==='bracket-pause'?'pause':'';break;
       case 'speed':speed=speed===1?2:1;break;
       case 'rules':app.showRules();return;
       case 'feedback':app.showFeedback(b);return;
       case 'lobby':leave();return;
-      case 'next':waitsOpen=false;TableFX.reset();Game.next(state);situation.begin(state);resetChoice();save();
+      case 'cup':case 'prizes':
+        if(!inCup()||state.phase!=='over')return;
+        leave();Cup.open(b.dataset.ui==='prizes');return;
+      case 'next':
+        waitsOpen=false;TableFX.reset();Game.next(state);
+        if(inCup()&&state.phase==='over')CupSave.finish(state);
+        situation.begin(state);resetChoice();save();
         if(state.skills&&state.mode==='team'&&state.phase!=='over')SkillAudio.prepare(state.players.map(p=>p.character));break;
       case 'review':Records.open('review',b,state);return;
       case 'replay':{
@@ -3252,7 +3821,7 @@ const Table = (() => {
     if(typeof WinShow!=='undefined' && WinShow.active)return;
     if(!active||e.defaultPrevented||SkillScene.active||document.querySelector('#overlay:not([hidden])'))return;
     if(!modal&&!state.result){shortcut(e);return}
-    if(e.key==='Escape' && modal){e.preventDefault();modal='';render();}
+    if(e.key==='Escape' && modal){e.preventDefault();modal=modal==='bracket-pause'?'pause':'';render();}
     else if((e.key==='Tab'||e.code==='Tab') && (modal||state.phase==='result'||state.phase==='over')){
       const items=[...root().querySelectorAll('.m-dialog button:enabled, .m-dialog summary')].filter(el=>el.getClientRects().length);
       if(!items.length)return;
@@ -3264,7 +3833,8 @@ const Table = (() => {
   });
   document.addEventListener('visibilitychange',()=>{if(!active)return;if(document.hidden){stopClock();TableFX.reset();save();}else render();});
   window.addEventListener('pagehide',()=>{TableFX.reset();if(active && state?.phase!=='over')save();});
-  return {start,resume,pauseToLobby:leave};
+  return {start,resume,pauseToLobby:leave,enterCup:enter,
+    get currentMatch(){return active?state:null}};
 })();
 
 // Spoken at activation, before a delayed draw or counter is resolved.

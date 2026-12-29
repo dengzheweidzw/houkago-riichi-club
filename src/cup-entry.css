@@ -1,0 +1,38 @@
+#nationalCup {
+  display:flex;align-items:center;gap:15px;width:var(--lobby-w,100%);margin:14px auto 0;padding:10px 20px;
+  position:relative;isolation:isolate;overflow:hidden;
+  background:linear-gradient(115deg,#51304e,#312c48 46%,#22334b 83%,#43405a);
+  border:1px solid #ce9e75;border-radius:4px 14px;color:#ffdc9f;text-align:left;
+  box-shadow:0 3px 0 #140d20a6,inset 0 0 0 3px #fff1be08;
+}
+#nationalCup:before {content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse at 4% 130%,#e896842f,transparent 40%),repeating-linear-gradient(115deg,transparent 0 11px,#d9cbf008 11px 12px);
+}
+#nationalCup:hover {border-color:#ffdda1;filter:brightness(1.12)}
+#nationalCup>svg {width:38px;flex:none;filter:drop-shadow(0 2px 3px #401220)}
+.cup-entry-text {display:flex;align-items:center;gap:19px;flex:1}
+.cup-entry-text strong {font-size:22px;font-weight:900;letter-spacing:.12em;color:#fff2cf}
+.cup-entry-text small {font-size:13px;color:#f2dce5;letter-spacing:.04em}
+.cup-entry-steps,.cup-entry-steps i,.cup-entry-go {display:flex;align-items:center}
+.cup-entry-steps {font-size:12px;margin-inline:auto 18px;color:#d7cee6}
+.cup-entry-steps i {font-style:normal;gap:7px}
+.cup-entry-steps i:before {content:'';width:7px;height:7px;transform:rotate(45deg);border:1px solid #a89cbe}
+.cup-entry-steps i:not(:last-child):after {content:'';width:36px;height:1px;background:#a89cbe;margin-right:10px}
+.cup-entry-steps .current {color:#ffda96}
+.cup-entry-steps .current:before,.cup-entry-steps .passed:before {background:#ffda96;border-color:#ffda96;box-shadow:0 0 7px #ffbf68}
+.cup-entry-go {font-size:14px;gap:10px;color:#ffdfae}
+.cup-entry-go i {display:flex}
+.cup-entry-go .ico {width:18px;height:18px}
+#cupSetup {display:flex;width:100%;align-items:center;justify-content:space-between;background:#412e43;
+  color:#ffdea2;border:1px solid #9f765f;border-radius:6px;font-size:14px;padding:10px;margin:6px 0;font-weight:700}
+#cupSetup span {font-size:12px;font-weight:500}
+@media(max-width:900px){.cup-entry-steps {display:none}}
+@media(max-width:600px){
+  #nationalCup {gap:10px;margin-top:10px;padding:8px 12px}
+  #nationalCup>svg {width:31px}
+  .cup-entry-text {display:grid;gap:1px}
+  .cup-entry-text strong {font-size:17px}
+  .cup-entry-text small {font-size:11px}
+  .cup-entry-go {font-size:13px;gap:5px}
+}
+@media(max-width:358px){#nationalCup{gap:7px;padding-inline:8px}.cup-entry-go i{display:none}}

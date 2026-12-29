@@ -1,0 +1,74 @@
+/* Gold-thread school finish. The existing wind lights, danger rim and late
+   hand warning stay on top of the cloth and retain their original colours. */
+.nf-preview, #game[data-national-felt] .m-table {
+  --nf-brocade:
+    radial-gradient(ellipse at 18% 0%,var(--nf-tone),transparent 69%),
+    repeating-linear-gradient(45deg,transparent 0 11px,#ffdd990d 11px 12px),
+    repeating-linear-gradient(-45deg,transparent 0 11px,#ffdd990d 11px 12px);
+  --nf-thread:linear-gradient(95deg,#91643a,#f4cd80 12%,#fff6cc 19%,#a06c3e 37%,#e4b469 54%,#8e613b 76%,#ffe494 94%,#9e7348);
+  --nf-weave:
+    radial-gradient(ellipse at 50% 41%,transparent 8%,#0b102842 65%,#0b0d2288),
+    linear-gradient(145deg,var(--nf-cloth),var(--nf-cloth) 55%,#172138);
+}
+#game[data-national-felt] .m-table {
+  background:
+    var(--wood-grain) top left repeat-x,var(--wood-grain) bottom right repeat-x,
+    var(--side-grain) left center / var(--rail) 100% no-repeat,
+    var(--side-grain) right center / var(--rail) 100% no-repeat,
+    linear-gradient(#ffffff1f,#130d24a1 27% 84%,#130d2477),var(--nf-cloth);
+}
+#game[data-national-felt] .m-table::before{
+  box-shadow:inset 0 0 0 1px #fadb93ab,inset 0 0 0 3px #1009198a,inset 0 0 0 4px #eac78a4a;
+}
+#game[data-national-felt] .m-table .m-felt {
+  --nf-size:clamp(38px,9cqw,79px);
+  --nf-edge:clamp(10px,2.5cqw,24px);
+  background:var(--nf-mark) left var(--nf-edge) bottom var(--nf-edge) / var(--nf-size) var(--nf-size) no-repeat,
+    var(--nf-mark) right var(--nf-edge) bottom var(--nf-edge) / var(--nf-size) var(--nf-size) no-repeat,
+    var(--nf-weave);
+  background-blend-mode:soft-light,soft-light,normal,normal;
+}
+#game[data-national-felt] .m-table .m-felt::after {
+  inset:4px;border:1px solid #ebc17a8a;border-radius:inherit;
+  background:
+    radial-gradient(ellipse 68% 69% at 15% 0%,var(--nf-tone),transparent 86%),
+    repeating-linear-gradient(45deg,transparent 0 14px,#fad98b30 14px 15px),
+    repeating-linear-gradient(-45deg,transparent 0 14px,#fad98b30 14px 15px);
+  opacity:.35;
+}
+#game[data-national-felt] .m-table .m-core::before {
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-120 -120 240 240' fill='none' stroke='%23ffe5aa'%3E%3Cdefs%3E%3Cg id='leaf'%3E%3Cpath d='M-52-85Q-18-90 0-118Q18-90 52-85M-44-88Q-16-96 0-111Q16-96 44-88M0-107L3-102L0-97L-3-102Z'/%3E%3Cpath d='M0-92L20-70L0-50L-20-70Z'/%3E%3C/g%3E%3C/defs%3E%3Ccircle r='96'/%3E%3Ccircle r='90' stroke-dasharray='1 4'/%3E%3Ccircle r='84'/%3E%3Cuse href='%23leaf'/%3E%3Cuse href='%23leaf' transform='rotate(60)'/%3E%3Cuse href='%23leaf' transform='rotate(120)'/%3E%3Cuse href='%23leaf' transform='rotate(180)'/%3E%3Cuse href='%23leaf' transform='rotate(240)'/%3E%3Cuse href='%23leaf' transform='rotate(300)'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity:.33;
+}
+#game[data-national-felt]:not(.m-final-draws) .m-table .m-compass {
+  --dial:radial-gradient(ellipse at 45% -30%,var(--nf-cloth),#182136 62%,#0a1223);
+}
+.nf-preview {
+  box-sizing:border-box;isolation:isolate;position:relative;display:grid;place-items:center;
+  width:100%;height:92px;overflow:hidden;border-radius:11px 3px;border:2px solid transparent;
+  box-shadow:inset 0 0 0 3px #140e21c7,inset 0 0 0 4px #f6d98d66,inset 0 1px 16px #140e21aa;
+}
+.nf-preview::before,.nf-preview::after {
+  content:'';z-index:-1;position:absolute;inset:4px;border-radius:inherit;
+}
+.nf-preview::before {background:var(--nf-brocade);opacity:.55}
+.nf-preview::after {
+  background:linear-gradient(90deg,transparent 6%,#f4db92 42% 58%,transparent 94%) center / 100% 1px no-repeat;
+}
+.nf-preview .nf-seal {
+  display:grid;place-items:center;width:62px;height:62px;border-radius:50%;border:2px solid transparent;
+  color:#ffdf9e;
+  box-shadow:0 0 0 4px #190e1e99,0 0 0 5px #f2cc8088,0 2px 16px #0d0e1dbf,inset 0 0 0 2px #19112099;
+}
+.nf-preview,.nf-preview .nf-seal {
+  background-image:var(--nf-weave),var(--nf-thread);
+  background-clip:padding-box,padding-box,border-box;
+  background-origin:padding-box,padding-box,border-box;
+}
+.nf-preview .nf-seal .school-crest {width:42px;height:42px;color:inherit;filter:drop-shadow(0 2px 1px #190e1e66)}
+.nf-preview .nf-seal::before,.nf-preview .nf-seal::after {
+  content:'';position:absolute;width:7px;height:7px;transform:rotate(45deg);background:#f6cf85;
+  border:3px solid #39243c;outline:1px solid #e0b870;
+}
+.nf-preview .nf-seal::before {right:calc(50% + 47px)}
+.nf-preview .nf-seal::after {left:calc(50% + 47px)}

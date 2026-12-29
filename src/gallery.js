@@ -8,7 +8,7 @@
     const opener = e.target.closest('button[data-gallery]');
     if (!opener || document.getElementById('portraitGallery')) return;
     const selected = roster.get(opener.dataset.gallery);
-    const team = opener.closest('#teamLineup');
+    const team = opener.closest('#teamLineup,.cup-order');
     const list = team ? team.querySelectorAll('[data-gallery]') : document.querySelectorAll('#draftPool [data-pick]');
     const roles = opener.id==='heroProfile'
       ? Array.from(document.querySelectorAll('#cards [data-portrait]'), img=>roster.get(img.dataset.portrait))

@@ -31,7 +31,7 @@ const TablePack = (() => {
   }
   let ready = false;
   function load() {
-    return Promise.all([request('web/table.css?v=4c8bd52e71659ddf', false), request('web/table.js?v=a30b11bd39077210', true)]).then(() => {
+    return Promise.all([request('web/table.css?v=4cde8295463d4aeb', false), request('web/table.js?v=968a11eab92e6c11', true)]).then(() => {
       if (typeof Table === 'undefined' || typeof SkillScene === 'undefined') throw new Error('Incomplete bundle');
       ready = true;
     });
@@ -128,6 +128,172 @@ const RoundInfo=(()=>{
   const stageName=s=>s.mode==='team'?stages[s.roundIndex]:'东'+['一','二','三','四'][s.roundIndex]+'局';
   const school=(s,i)=>schools[s.players[i].character];
   return {schools,stages,stageName,school};
+})();
+
+// An event stores just its draw, roster and the completed standings. The live
+// table is a regular five-hand team game, kept separately by the caller.
+const Nationals=(()=>{
+  const names=Object.freeze(['预选赛','半决赛','决赛']);
+  const levels=['casual','advanced','expert'];
+  const orders=Object.freeze([
+    ['yuuki','mako','hisa','nodoka','saki'],['jun','tomoki','hajime','touka','koromo'],
+    ['mihoko','miharu','seika','sumiyo','kana'],['kuro','yuu','ako','arata','shizuno'],
+    ['teru','takami','sumire','seiko','awai'],['toki','izumi','sera','hiroko','ryuuka'],
+    ['mutsuki','kaori','satomi','momoko','yumi'],['komaki','tomoe','haru','hatsumi','kasumi'],
+    ['suzu','yuuko','hiroe','kinue','kyouko'],['shiromi','aislinn','kurumi','sae','toyone']
+  ].map(Object.freeze));
+  const schools=new Map(ROSTER.map(c=>[c.id,c.school]));
+  const home=c=>schools.get(c.team[0]);
+  const rosters=new Map(orders.map(ids=>[schools.get(ids[0]),ids]));
+  const size=(array,n)=>Array.isArray(array)&&array.length===n;
+  const points=n=>Number.isInteger(n)&&Math.abs(n)<=2000000&&n%100===0;
+
+  // Private streams keep drawing lots and projecting the other court separate
+  // from the live wall. The first draw of a game seed also yields the starting
+  // dealer, so the lobby can verify ties before the table bundle has loaded.
+  function hash(text){
+    let h=2166136261;
+    for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),16777619);
+    return h>>>0;
+  }
+  function stream(text){
+    let h=hash(text);
+    return limit=>{
+      h=(h+0x6d2b79f5)>>>0;
+      let n=Math.imul(h^(h>>>15),h|1);
+      n^=n+Math.imul(n^(n>>>7),n|61);
+      return Math.floor(((n^(n>>>14))>>>0)*limit/4294967296);
+    };
+  }
+  const gameSeed=c=>'cup-'+(c.stage+1)+'-'+hash(c.seed).toString(36);
+  function create({team,seed,skillMode}){
+    const c={team:team?.slice(),seed,skillMode,stage:0,status:'ready',history:[]};
+    if(!valid(c))throw Error('请检查校队阵容、牌山种子和技能模式。');
+    return c;
+  }
+  function field(c){
+    const school=home(c);
+    if(c.stage===0){
+      const rest=[...rosters.keys()].filter(s=>s!==school);
+      const draw=stream('draw|'+c.seed);
+      for(let i=rest.length-1;i>0;i--){
+        const j=draw(i+1);
+        [rest[i],rest[j]]=[rest[j],rest[i]];
+      }
+      return {main:[school,...rest.slice(0,3)],other:rest.slice(3,7),byes:rest.slice(7)};
+    }
+    const last=c.history[c.stage-1];
+    const a=last.main.map(r=>r.school),b=last.other.map(r=>r.school);
+    let main,other;
+    if(c.stage===1){
+      // Split the two winners and the two byes, crossing over second places.
+      const [x,y]=field({...c,stage:0}).byes;
+      main=[a[0],b[1],a[2],x];
+      other=[b[0],a[1],b[2],y];
+      if(!main.includes(school))[main,other]=[other,main];
+    }else{
+      main=[a[0],b[1],b[0],a[1]];
+      other=[];
+    }
+    const i=main.indexOf(school);
+    return {main:main.slice(i).concat(main.slice(0,i)),other,byes:[]};
+  }
+  function options(c){
+    if(c.status!=='ready')throw Error('本届全国大赛已结束。');
+    return {mode:'team',randomStart:true,skillMode:c.skillMode,difficulty:levels[c.stage],seed:gameSeed(c),
+      teams:field(c).main.map((school,i)=>(i===0?c.team:rosters.get(school)).slice())};
+  }
+
+  // Off-screen standings only. Each leg transfers a standard payment between
+  // two schools or splits it across the table. No hidden live cards are used.
+  function simulate(c,other){
+    if(!other.length)return [];
+    const pick=stream('other|'+c.stage+'|'+c.seed),first=pick(4);
+    const scores=other.map(()=>100000);
+    for(let leg=0;leg<5;leg++){
+      if(pick(6)===0)continue;
+      const dealer=(first+leg)%4,winner=pick(4);
+      const base=[240,480,800,960,1280,1920,2000,2000,3000,4000][pick(10)];
+      const tsumo=pick(3)===0,from=(winner+1+pick(3))%4;
+      for(let i=0;i<4;i++){
+        if(i===winner||!tsumo&&i!==from)continue;
+        const factor=tsumo?(winner===dealer||i===dealer?2:1):(winner===dealer?6:4);
+        const payment=Math.ceil(base*factor/100)*100;
+        scores[i]-=payment;
+        scores[winner]+=payment;
+      }
+    }
+    return [0,1,2,3].map(i=>(i+first)%4).sort((a,b)=>scores[b]-scores[a])
+      .map(i=>({school:other[i],score:scores[i]}));
+  }
+  function outcome(c,main){
+    const place=main.findIndex(r=>r.school===home(c))+1;
+    if(c.stage===2)return place===1?'champion':'placed';
+    return place<=3-c.stage?'ready':'eliminated';
+  }
+  function valid(c){
+    if(!size(c?.team,5)||!rosters.get(home(c))?.every(id=>c.team.includes(id))||
+       typeof c.seed!=='string'||!c.seed.trim()||c.seed.length>64||
+       !['standard','classic','super'].includes(c.skillMode)||![0,1,2].includes(c.stage)||
+       !size(c.history,c.stage+Number(c.status!=='ready')))return false;
+    // Reconstruct each draw using only previously verified tables. An
+    // eliminated school cannot reappear and simulated scores cannot change.
+    let status='ready';
+    for(let stage=0;stage<c.history.length;stage++){
+      const result=c.history[stage],cup={...c,stage};
+      if(status!=='ready'||result?.stage!==stage||!size(result.main,4))return false;
+      const {main,other}=field(cup);
+      const first=stream(gameSeed(cup))(4);
+      let total=0,last=Infinity,priority=-1;
+      for(const row of result.main){
+        if(!rosters.has(row?.school))return false;
+        const seat=main.indexOf(row.school);
+        const tie=(seat-first+4)%4;
+        if(seat<0||!points(row.score)||row.score>last||row.score===last&&tie<=priority)return false;
+        main[seat]=null;
+        total+=row.score;
+        last=row.score;priority=tie;
+      }
+      const projected=simulate(cup,other);
+      if(total!==400000||!size(result.other,other.length)||projected.some((row,i)=>
+        row.school!==result.other[i]?.school||row.score!==result.other[i]?.score))return false;
+      status=outcome(cup,result.main);
+    }
+    return c.status===status;
+  }
+  function matches(c,s){
+    if(!valid(c)||c.status!=='ready'||s?.mode!=='team'||!size(s.teams,4)||!size(s.players,4)||
+       (s.nationalStage!==undefined&&s.nationalStage!==c.stage)||
+       !['draw','discard','react','result','over'].includes(s.phase)||
+       ![0,1,2,3,4].includes(s.roundIndex)||!Number.isInteger(s.sticks)||s.sticks<0||s.sticks>20||
+       s.randomStart!==true||s.initialDealer!==stream(gameSeed(c))(4)||
+       s.dealer!==(s.initialDealer+s.roundIndex)%4||s.honba!==0||
+       s.skillMode!==c.skillMode||s.skills!==(c.skillMode!=='standard')||
+       s.difficulty!==levels[c.stage]||s.seed!==gameSeed(c))return false;
+    if(s.phase==='over'&&s.roundIndex!==4)return false;
+    if(s.phase==='result'||s.phase==='over'){
+      if(s.result?.final!==(s.roundIndex===4)||s.result.final&&s.sticks!==0)return false;
+    }else if(s.result!=null)return false;
+    const teams=options(c).teams;
+    let total=s.sticks*1000;
+    for(let i=0;i<4;i++){
+      const p=s.players[i];
+      if(!size(s.teams[i],5)||teams[i].some((id,j)=>s.teams[i][j]!==id)||
+         p?.character!==teams[i][s.roundIndex]||!points(p.score))return false;
+      total+=p.score;
+    }
+    return total===400000;
+  }
+  function finish(c,s){
+    if(s?.phase!=='over'||!matches(c,s))throw Error('这场比赛尚未结束或不属于本届赛程。');
+    const {main,other}=field(c);
+    const ranked=Game.rankOrder(s).map(i=>({school:main[i],score:s.players[i].score}));
+    const status=outcome(c,ranked);
+    const history=c.history.map(row=>({stage:row.stage,main:row.main.map(r=>({...r})),other:row.other.map(r=>({...r}))}));
+    history.push({stage:c.stage,main:ranked,other:simulate(c,other)});
+    return {...c,team:c.team.slice(),history,status,stage:c.stage+Number(status==='ready')};
+  }
+  return {names,orders,create,field,options,finish,valid,matches};
 })();
 
 // Public tendencies, shared by the roster and the CPU. No private tiles, saves
@@ -650,7 +816,8 @@ const Records = (() => {
     records: 'saki.after.school.records.v2',
     game: 'saki.after.school.match.v1',
     preferences: 'saki.after.school.preferences.v1',
-    table: 'saki.after.school.table.v2'
+    table: 'saki.after.school.table.v2',
+    nationals: 'saki.after.school.nationals.v1'
   };
   const tabs = {stats:'个人战绩', yaku:'役种图鉴', review:'牌谱复盘', backup:'存档管理'};
   const modes = {single:'一局战', east:'东风战', team:'团体战'};
@@ -775,7 +942,8 @@ const Records = (() => {
     const net=s.handStartScores ? me.score-s.handStartScores[0] : r.delta[0]-(me.riichi?1000:0);
     const row={
       id, at, net, characters, title:r.title, detail:r.detail, unlocked:lastUnlocks,
-      stage:Game.stageName(s)+' · '+s.honba+' 本场', mode:s.mode,
+      stage:(s.nationalStage===undefined?'':'全国大赛 · '+Nationals.names[s.nationalStage]+' · ')+
+        Game.stageName(s)+' · '+s.honba+' 本场', mode:s.mode,
       frames:s.reviewFrames || [], log:s.log.slice(), options:s.seed ? Game.optionsFor(s) : null,
       scores:s.players.map(player=>player.score), yaku:r.scoring?.yaku.map(([name])=>name) || []
     };
@@ -789,9 +957,15 @@ const Records = (() => {
   function statsPage(data) {
     const mean=data.ranks.reduce((sum,n,i)=>sum+n*(i+1),0);
     const roles=Object.entries(data.roles).sort((a,b)=>b[1].hands-a[1].hands || b[1].wins-a[1].wins);
+    const awards=CupSave.data.awards;
+    const titles=awards.reduce((sum,a)=>sum+a.wins,0);
+    const champions=awards.length?'<h3>全国大赛 · '+points(titles)+' 次夺冠</h3>'+
+      '<table><thead><tr><th>学校</th><th>冠军</th><th>最近夺冠积分</th></tr></thead><tbody>'+
+      awards.map(a=>'<tr><th scope="row">'+escape(a.school)+'</th><td>'+points(a.wins)+'</td><td>'+
+        points(a.score)+'</td></tr>').join('')+'</tbody></table>':'';
     const achievements=[
       ['初次和牌',data.wins>0],['单局八千点',data.best>=8000],['三连冠',data.longest>=3],
-      ['役满达成',data.topYakuman>=1],['复合或双倍',data.topYakuman>=2],['校际冠军',data.teamFirst>0]
+      ['役满达成',data.topYakuman>=1],['复合或双倍',data.topYakuman>=2],['校际冠军',data.teamFirst>0],['全国冠军',titles>0]
     ];
     const headline='<dl class="rec-metrics rec-head">'+metric('完赛场次',points(data.matches))+
       metric('平均顺位',data.matches?(mean/data.matches).toFixed(2):'—')+
@@ -808,7 +982,8 @@ const Records = (() => {
       '</td><td>'+r.applied+' / '+r.activated+'</td></tr>').join('');
     const history=rows ? '<h3>我的雀士</h3><table><thead><tr><th>雀士</th><th>小局</th><th>和牌率</th><th>生效 / 发动</th></tr></thead><tbody>'+rows+'</tbody></table>' : '';
     return headline+distribution+'<div class="rec-ranks">'+ranks+'</div>'+basics+
-      note('每小局结算后计入战绩，完赛时记录顺位。和牌点按牌型得点计算，本场与供托另计。')+
+      note('每小局结算后计入战绩，完赛时记录顺位。全国大赛按实际参加的场次统计，另一桌的模拟赛果不计入战绩。和牌点不含本场和供托。')+
+      champions+
       '<h3>成就</h3><div class="rec-achievements">'+achievements.map(([title,earned])=>
         '<span class="'+(earned?'is-earned':'')+'">'+(earned?'✓ ':'')+title+'</span>').join('')+'</div>'+history;
   }
@@ -888,7 +1063,8 @@ const Records = (() => {
     const scoreRows=row.characters.map((id,j)=>'<span>'+roleName(id)+' <b>'+points(row.scores[j])+'</b></span>').join('');
     const history='<details class="rec-log"><summary>本局记录</summary><ol>'+row.log.map(line=>'<li>'+escape(line)+'</li>').join('')+'</ol></details>';
     const play=options?'<div class="rec-flex"><span>牌山种子　'+escape(options.seed)+'</span><button type="button" data-restart>同种子重赛</button></div>'+
-      note('沿用本场的阵容、技能与难度，从第一局重新发牌。出牌与鸣牌会影响后续摸牌。'):'';
+      note(row.stage.startsWith('全国大赛 · ')?'按原阵容、技能和难度重开普通团体战。重赛不改变全国大赛的赛程与冠军记录。':
+        '沿用本场的阵容、技能与难度，从第一局重新发牌。出牌与鸣牌会影响后续摸牌。'):'';
     const choices=frames.map((frame,j)=>'<button type="button" aria-pressed="'+(j===frameIndex)+'" data-frame="'+j+'">第 '+frame.turn+' 巡 · '+
       (frame.kind==='dealIn'?'放铳':frame.kind==='riichi'?'立直':'舍牌')+'</button>').join('');
     const review=frames.length ? '<div class="rec-frames">'+choices+'</div><div id="rec-decision">'+decision(frames[frameIndex],frames[frameIndex].index)+'</div>' :
@@ -955,8 +1131,8 @@ const Records = (() => {
     return !b || (natural(b.deposit) && seat(b.recipient) &&
       array(b.payments,p=>object(p)&&seat(p.from)&&seat(p.to)&&natural(p.hand)&&natural(p.honba),16));
   }
-  function validGame(s) {
-    if(!object(s) || !app.validSave(s) || !validOptions(s) || !seat(s.turn) || !seat(s.dealer) ||
+  function validGame(s,nationalStage) {
+    if(!object(s) || s.nationalStage!==nationalStage || !app.validSave(s) || !validOptions(s) || !seat(s.turn) || !seat(s.dealer) ||
        !natural(s.roundIndex) || s.roundIndex>(s.mode==='team'?4:3) || !natural(s.sticks) || !natural(s.honba) ||
        !array(s.log,line=>typeof line==='string',500) || !array(s.kans,seat,4) ||
        ![s.wall,s.rinshan,s.ind,s.ura,s.deadUsed,s.dora].every(tiles))return false;
@@ -974,7 +1150,9 @@ const Records = (() => {
       if(s.phase==='result' ? ![13,14].includes(held) : held!==(hasDraw?14:13))return false;
       stock.push(...p.hand,...p.calls.flatMap(m=>m.tiles),...p.river.filter(d=>!d.called).map(d=>d.tile));
     }
-    if(stock.length!==136 || !Array.from({length:34},(_,i)=>stock.filter(t=>t===i).length).every(n=>n===4))return false;
+    const counts=Array(34).fill(0);
+    for(const t of stock)counts[t]++;
+    if(stock.length!==136||counts.some(n=>n!==4))return false;
     if(s.players.reduce((sum,p)=>sum+p.score,1000*s.sticks)!==(s.mode==='team'?400000:100000))return false;
     if(s.reviewFrames && !array(s.reviewFrames,validFrame,4))return false;
     if(s.roundHistory && !array(s.roundHistory,h=>object(h) && four(h.scores,int) && (!h.delta || four(h.delta,int)) &&
@@ -998,12 +1176,12 @@ const Records = (() => {
       textList(r.yaku) && textList(r.unlocked) && array(r.frames,validFrame,4) &&
       typeof r.title==='string' && typeof r.detail==='string' && typeof r.stage==='string' &&
       (r.options==null || validOptions(r.options) && lineup(r.options.characters) &&
-        r.options.mode===r.mode && !!r.options.seed), recentLimit);
+        r.options.mode===r.mode && r.options.nationalStage===undefined && !!r.options.seed), recentLimit);
   }
   function backup() {
     return {
       format:'que-yixia',version:1,at:Date.now(),game:app.savedGame || null,
-      preferences:app.preferences, table:read('table'), records:load()
+      preferences:app.preferences, table:read('table'), records:load(), nationals:CupSave.data
     };
   }
   function parseBackup(raw) {
@@ -1016,7 +1194,14 @@ const Records = (() => {
     if(!object(data) || data.format!=='que-yixia' || data.version!==1 || !validOptions(data.preferences) ||
        (data.table!=null&&(!object(data.table)||!Object.values(data.table).every(value=>typeof value==='boolean'))) ||
        (data.game!==null && !validGame(data.game)) || !validRecords(data.records))throw Error('Invalid backup');
-    return {game:data.game, preferences:data.preferences, table:data.table, records:data.records};
+    const restored={game:data.game, preferences:data.preferences, table:data.table, records:data.records};
+    // An older backup has no tournament slot. Preserve the current tournament
+    // and all school awards, even when the normal match slot is empty.
+    if(Object.hasOwn(data,'nationals')){
+      if(!CupSave.valid(data.nationals))throw Error('Invalid tournament');
+      restored.nationals=data.nationals;
+    }
+    return restored;
   }
   function applyBackup(data) {
     const names=Object.keys(data);
@@ -1036,15 +1221,25 @@ const Records = (() => {
       for(const item of changes.slice().reverse())write(item.key,original.find(([key])=>key===item.key)[1]);
       throw error;
     }
+    if(data.nationals)CupSave.reload();
     temporary=null;
     lastId=null;
+  }
+  function cupSummary({cup,game,awards}) {
+    const trophies=awards.reduce((n,a)=>n+a.wins,0);
+    if(!cup)return '没有全国大赛进度，累计夺冠 '+trophies+' 次。';
+    const school=role(cup.team[0]).school;
+    const state=game?RoundInfo.stageName(game):{ready:'待开赛',eliminated:'已淘汰',placed:'已完赛',champion:'已夺冠'}[cup.status];
+    return '全国大赛 · '+escape(school)+' · '+Nationals.names[cup.stage]+' · '+state+'。累计夺冠 '+trophies+' 次。';
   }
   function backupPage(data) {
     const save=app.savedGame;
     return '<h3>本机存档</h3>'+note('已记录 '+data.matches+' 场比赛、'+data.hands+' 小局和 '+Object.keys(data.collection).length+' 种役。'+
-      (save?'当前有一份'+modes[save.mode]+'进度。':'当前没有进行中的对局。')+
+      (save?'当前有一份'+modes[save.mode]+'进度。':'没有普通对局进度。')+
       '牌谱保留最近 '+recentLimit+' 小局。清除浏览器数据前，请先导出备份。')+
-      '<div class="rec-box"><h4>导出备份</h4>'+note('生成一份 JSON 文件，包含战绩、图鉴、近期牌谱、对局设置和当前牌局。可用于网页版与离线版之间的迁移。')+
+      note(cupSummary(CupSave.data))+
+      (CupSave.ok?'':note('全国大赛未能正常读写本机存档。离开前请先导出本次会话中的数据。'))+
+      '<div class="rec-box"><h4>导出备份</h4>'+note('备份包含战绩、图鉴、近期牌谱、设置、普通牌局、全国大赛进度和冠军奖励。网页版与离线版都能恢复。')+
       '<button type="button" data-export>保存备份文件</button></div>'+
       '<div class="rec-box"><h4>从文件恢复</h4>'+note('先选择备份查看内容，确认后才会覆盖本机数据并重新载入。')+
       '<button type="button" data-select-file>选择备份文件</button><input hidden id="rec-file" type="file" accept=".json,application/json">'+
@@ -1075,9 +1270,11 @@ const Records = (() => {
         if(file.size>8*1024*1024)throw Error('Too large');
         const data=parseBackup(await file.text());
         if(current!==revision || !status.isConnected)return;
-        const scope=data.records?'全部战绩、图鉴、设置与对局进度':'当前牌局进度';
+        const scope=data.nationals?'战绩、图鉴、设置、普通牌局、全国大赛进度和冠军奖励':
+          data.records?'战绩、图鉴、设置与普通牌局':'当前牌局进度';
         const info=data.records?data.records.matches+' 场完赛 · '+data.records.hands+' 小局 · '+Object.keys(data.records.collection).length+' 种役　':'';
-        status.innerHTML=note(info+(data.game?'包含'+modes[data.game.mode]+'进度':'备份中没有对局进度'))+
+        status.innerHTML=note(info+(data.game?'包含'+modes[data.game.mode]+'进度':'备份中没有普通牌局进度'))+
+          note(data.nationals?cupSummary(data.nationals):'旧备份不包含全国大赛。本机的赛事进度和冠军奖励将保留。')+
           '<strong>确认覆盖本机的'+scope+'？</strong><div class="rec-frames"><button type="button" data-cancel>取消</button>'+
           '<button type="button" data-apply>确认恢复并重载</button></div>';
         status.querySelector('[data-cancel]').onclick=()=>{status.textContent='已取消恢复。';};
@@ -1138,7 +1335,7 @@ const Records = (() => {
     };
     show(section);
   }
-  return {capture,open,unlocked};
+  return {capture,open,unlocked,validGame};
 })();
 
 // Original, one-colour club emblems. They follow the same 40-unit medallion grid.
@@ -1327,7 +1524,7 @@ const Rooms=(()=>{
   window.addEventListener('pageshow',apply);
   apply();
  }
- return {valid,initial,byHour,newMatch,refreshLabels,row,start};
+ return {valid,initial,byHour,newMatch,refreshLabels,row,start,arenaImage:()=>new URL(asset('arena',true),document.baseURI).href};
 })();
 
 // The existing art stays intact. Units are 400 per side, except for the wide lobby scene.
@@ -1590,6 +1787,107 @@ const PORTRAIT_RIGS = {
   },
 };
 
+// Keep tournament progress, the current table and its trophies in one slot.
+// A completed final and its award are written together, including on retry.
+const CupSave=(()=>{
+  const key='saki.after.school.nationals.v1';
+  const schools=new Map(ROSTER.map(r=>[r.id,r.school]));
+  let current,ok=true;
+  function validTable(cup,s){
+    if(!cup||s?.nationalStage!==cup.stage||s.phase==='over'||!Nationals.matches(cup,s)||
+       !Records.validGame(s,cup.stage)||!s.handStartScores||!s.matchId||typeof s.matchId!=='string'||
+       !Number.isInteger(s.rng)||s.rng<0||s.rng>0xffffffff||
+       s.roundHistory?.length!==s.roundIndex+Number(s.phase==='result'))return false;
+    // A team leg starts on the preceding four balances. Riichi deposits are
+    // already deducted, while the settlement delta only includes payments.
+    let scores=[100000,100000,100000,100000];
+    for(let leg=0;leg<s.roundHistory.length;leg++){
+      const r=s.roundHistory[leg];
+      if(r.roundIndex!==leg||r.honba!==0||r.dealer!==(s.initialDealer+leg)%4||
+         !r.delta||!r.characters||!Number.isInteger(r.sticks)||r.sticks<0||r.sticks>4*(leg+1)||
+         r.scores.reduce((sum,n)=>sum+n,1000*r.sticks)!==400000||
+         s.teams.some((t,i)=>r.characters[i]!==t[leg]||r.scores[i]%100||r.scores[i]!==scores[i]+r.delta[i]))return false;
+      if(leg<s.roundIndex)scores=r.scores;
+    }
+    const last=s.roundHistory.at(-1);
+    if(s.result&&(last.sticks!==s.sticks||s.players.some((p,i)=>p.score!==last.scores[i])))return false;
+    return s.players.every((p,i)=>s.handStartScores[i]===scores[i]&&
+      p.score===scores[i]-(p.riichi?1000:0)+(s.result?.delta[i]||0));
+  }
+  function valid(data){
+    if(!data||typeof data!=='object'||Array.isArray(data))return false;
+    const {cup,game,awards,felt}=data;
+    if(game===null?cup!==null&&!Nationals.valid(cup):!validTable(cup,game))return false;
+    if(!Array.isArray(awards)||awards.length>Nationals.orders.length)return false;
+    const won=new Set();
+    for(const a of awards){
+      if(!a||typeof a.school!=='string'||won.has(a.school)||!Array.isArray(a.team)||a.team.length!==5||
+         new Set(a.team).size!==5||!a.team.every(id=>schools.get(id)===a.school)||
+         !Number.isInteger(a.score)||a.score<100000||a.score>2000000||a.score%100!==0||
+         !Number.isSafeInteger(a.wins)||a.wins<1||!Number.isSafeInteger(a.at)||a.at<=0||a.at>8.64e15)return false;
+      won.add(a.school);
+    }
+    if(felt!==null&&!won.has(felt))return false;
+    if(cup?.status==='champion'){
+      const champion=cup.history[2].main[0];
+      const award=awards.find(a=>a.school===champion.school);
+      if(!award||award.score!==champion.score||award.team.some((id,i)=>id!==cup.team[i]))return false;
+    }
+    return true;
+  }
+  function read(){
+    if(current)return current;
+    current={cup:null,game:null,awards:[],felt:null};
+    try{
+      const raw=localStorage.getItem(key);
+      if(raw!==null){
+        const data=JSON.parse(raw);
+        if(valid(data))current=data;
+        else ok=false;
+      }
+    }catch{ok=false}
+    return current;
+  }
+  function store(data){
+    if(!valid(data))return false;
+    const json=JSON.stringify(data);
+    // Do not let a subsequent Game.next mutate a pending result via aliasing.
+    current=JSON.parse(json);
+    try{localStorage.setItem(key,json);ok=true}
+    catch{ok=false}
+    return true;
+  }
+  function register(cup){
+    return cup?.status==='ready'&&store({...read(),cup,game:null});
+  }
+  function save(game){
+    const slot=read();
+    if(!slot.cup||!game||slot.game&&slot.game.matchId!==game.matchId)return false;
+    return store({...slot,game});
+  }
+  function finish(game){
+    const slot=read();
+    if(!slot.cup||game?.phase!=='over'||slot.game&&slot.game.matchId!==game.matchId||
+       !validTable(slot.cup,{...game,phase:'result'})||!game.result.final)return false;
+    const cup=Nationals.finish(slot.cup,game);
+    let awards=slot.awards;
+    if(cup.status==='champion'){
+      const {school,score}=cup.history[2].main[0];
+      const wins=1+(awards.find(a=>a.school===school)?.wins||0);
+      awards=[{school,team:cup.team,score,wins,at:Date.now()},...awards.filter(a=>a.school!==school)];
+    }
+    return store({...slot,cup,game:null,awards});
+  }
+  function equip(felt){return store({...read(),felt})}
+  // Called only after all keys in a confirmed backup restore were written.
+  function reload(){current=undefined;ok=true}
+  return {register,save,finish,equip,valid,reload,
+    get data(){return JSON.parse(JSON.stringify(read()))},
+    get felt(){return read().felt},
+    get ok(){read();return ok}
+  };
+})();
+
 const CHARS=ROSTER.map(c=>({...c}));
 const embeddedArt=window.gameArt;
 function portraitURL(encoded){
@@ -1650,13 +1948,7 @@ const app=(()=>{
  const difficulties={casual:'休闲',advanced:'进阶',expert:'专家'};
  const roles=['先锋','次锋','中坚','副将','大将'];
  // School membership comes from the roster. The initial order is independent of card release order.
- const startingOrders=[
-  ['yuuki','mako','hisa','nodoka','saki'],['jun','tomoki','hajime','touka','koromo'],
-  ['mihoko','miharu','seika','sumiyo','kana'],['kuro','yuu','ako','arata','shizuno'],
-  ['teru','takami','sumire','seiko','awai'],['toki','izumi','sera','hiroko','ryuuka'],
-  ['mutsuki','kaori','satomi','momoko','yumi'],['komaki','tomoe','haru','hatsumi','kasumi'],
-  ['suzu','yuuko','hiroe','kinue','kyouko'],['shiromi','aislinn','kurumi','sae','toyone']
- ];
+ const startingOrders=Nationals.orders;
  function schoolOf(team){return lookup(team?.[0])?.school}
  function validTeam(team,school){
   return !!school&&Array.isArray(team)&&team.length===roles.length&&new Set(team).size===roles.length&&
@@ -1729,7 +2021,7 @@ const app=(()=>{
    s.players.every((p,i)=>Array.isArray(p?.hand)&&Array.isArray(p.calls)&&Array.isArray(p.river)&&Number.isFinite(p.score)&&
     lookup(p.character)&&(s.mode!=='team'||s.teams[i][s.roundIndex]===p.character));
  }
- if(!valid(saved))saved=null;
+ if(!valid(saved)||saved.nationalStage!==undefined)saved=null;
  function remember(){try{localStorage.setItem(prefKey,JSON.stringify(cfg))}catch{}}
  function saveGame(s){if(s.phase==='over'){clearSave();return}saved=s;try{localStorage.setItem(saveKey,JSON.stringify(s));storageOK=true}catch{storageOK=false}}
  function clearSave(){saved=null;try{localStorage.removeItem(saveKey)}catch{}}
@@ -1838,17 +2130,18 @@ const app=(()=>{
   paintSeed();paintSound();paintCards();
  }
  function goLobby(){
-  $('lobby').hidden=false;$('lobby').classList.remove('hidden');$('game').hidden=true;$('game').classList.add('hidden');summary();window.scrollTo(0,0);
+  $('lobby').hidden=false;$('lobby').classList.remove('hidden');$('game').hidden=true;$('game').classList.add('hidden');summary();CupEntry.update();window.scrollTo(0,0);
  }
  function fitSheetViewport(){
   const view=window.visualViewport, overlay=$('overlay');
-  const keyboard=(sheetType==='draft'||sheetType==='settings')&&view&&(view.width<=600||view.height<=480)&&
+  const keyboard=(sheetType==='draft'||sheetType==='settings'||sheetType==='cup')&&view&&(view.width<=600||view.height<=480)&&
    Math.abs(view.scale-1)<0.05&&window.innerHeight-view.height>100;
   overlay.classList.toggle('draft-keyboard',!!keyboard);
   if(keyboard){
    overlay.style.setProperty('--draft-height',view.height+'px');
    overlay.style.setProperty('--draft-top',view.offsetTop+'px');
-   if(sheetType==='settings'&&document.activeElement?.id==='seed'){
+   if((sheetType==='settings'&&document.activeElement?.id==='seed')||
+      (sheetType==='cup'&&document.activeElement?.id==='cupSeed')){
     document.activeElement.scrollIntoView({block:'nearest'});
    }
   }
@@ -1861,7 +2154,7 @@ const app=(()=>{
   if($('overlay').hidden)focusReturn=opener||document.activeElement;
   const sheet=document.querySelector('.app-sheet');
   sheetType=type;
-  for(const kind of ['draft','team','records','settings','install','rules','feedback'])sheet.classList.toggle('is-'+kind,type===kind);
+  for(const kind of ['draft','team','records','settings','install','rules','feedback','cup'])sheet.classList.toggle('is-'+kind,type===kind);
   $('sheet-title').textContent=title;$('sheet-body').innerHTML=body;
   $('lobby').inert=true;
   if(!$('game').hidden&&!$('game').classList.contains('hidden'))$('game').inert=true;
@@ -2119,7 +2412,10 @@ const app=(()=>{
   }
   sound();
  }
- const voiceSeats=()=>sheetType==='feedback'&&saved?saved.players.map(p=>p.character):activeLineup();
+ const voiceSeats=()=>{
+  const game=sheetType==='feedback'?(Table.currentMatch||saved):null;
+  return game?game.players.map(p=>p.character):activeLineup();
+ };
  function sampleStatus(status='idle'){
   const button=$('voiceSample');
   if(!button)return;
@@ -2246,7 +2542,7 @@ const app=(()=>{
  }
  function showSettings(opener){
   const rules=
-   choicesRow(choiceGroups[0])+'<div id="dealerOption">'+settingRow('randomStart')+'</div>'+
+   choicesRow(choiceGroups[0])+'<button type="button" id="cupSetup">全国大赛<span>独立赛程 · 进入赛场 ›</span></button><div id="dealerOption">'+settingRow('randomStart')+'</div>'+
    choiceGroups.slice(1).map(choicesRow).join('')+
    '<div class="seed-row"><label for="seed">牌山种子</label><input id="seed" type="text" maxlength="64" autocomplete="off" spellcheck="false" aria-describedby="seed-tip" placeholder="留空随机"><button type="button" id="clearSeed">清空</button></div>'+
    '<p class="sheet-note" id="seed-tip">同规则、同种子可重现起始牌山。后续摸牌受出牌和鸣牌等选择影响。</p>';
@@ -2261,6 +2557,7 @@ const app=(()=>{
   $('clearSeed').onclick=()=>{seedInput.value='';seedInput.oninput();seedInput.focus()};
   refreshSettings();
   $('applySetup').onclick=()=>{sound();openDraft(0)};
+  $('cupSetup').onclick=()=>CupEntry.open();
  }
  const entry=(heading,paragraph)=>'<div class="guide-entry"><strong>'+heading+'</strong><p>'+paragraph+'</p></div>';
  const group=(tiles)=>'<span class="guide-set">'+tiles.map(t=>'<span class="guide-tile">'+tileSVG(t)+'</span>').join('')+'</span>';
@@ -2273,6 +2570,7 @@ const app=(()=>{
    +entry('怎样和牌？','基本牌形是四组面子加一对雀头。面子可以是同花色的三张连号，也可以是三张相同牌。和牌至少需要一役。')+'<div class="wait-row"><div class="guide-hand">'+[[0,1,2],[11,12,13],[24,25,26],[33,33,33],[31,31]].map(group).join('')+'</div></div><div class="rule-example">例：三组顺子、红中刻子、白板作雀头，以「役牌·中」和牌。</div>'
    +entry('先从立直入手','门前清听牌时，点「立直」再选宣言牌，可预览打出后听哪些牌。「未见」是扣除自己手牌和桌面公開牌后的枚数。确认宣言后支付 1,000 点供托，立直和牌时可翻里宝牌。')
    +entry('查看自己的听口','听牌后可展开手牌下方的「我的听口」，查看待牌、未见张数和振听原因。选中一张能打入听牌的牌，也能先预览再决定是否打出。')
+   +entry('怎样参加全国大赛？','点大厅的「全国大赛」选择一所学校，排好五名队员。每轮四校各从十万点出发，打五局。预选赛前三、半决赛前二晋级，决赛争夺冠军。赛程与普通牌局分别保存。')
    +entry('终局怎样追分？','一局战、东四局和大将战，点左上角的点差，可查直击各家与自摸需要的点数。选中能打入听牌的舍牌后，还可逐张查看和牌后的顺位。')
    +entry('自摸与荣和','自己摸到和牌张选「自摸」。他人打出和牌张可选「荣和」，由放铳者付款。')
    +entry('操作设置','在牌桌或暂停菜单里可开启「自动和牌」或「不鸣牌」。不鸣牌时仍可荣和。关闭「自动理牌」后，出牌时可手动交换手牌位置。')
@@ -2289,7 +2587,7 @@ const app=(()=>{
    +entry('团体战','选择四所不同的学校，每校 100,000 点。你依次操作本校的先锋、次锋、中坚、副将和大将，各打一局。每局轮庄，继承本校点数与桌上供托，无连庄或击飞，大将战结束后按学校排名。')
    +entry('本桌约定','四人 136 张，无赤五。多人荣和采用头跳，距舍牌者摸牌顺序最近者优先。支持流局满贯和四类途中流局。未采用包牌或切上满贯。');
   }else{
-   const currentId=!$('game').hidden&&!$('game').classList.contains('hidden')&&saved?saved.players[0].character:activeLineup()[0];
+   const currentId=(!$('game').hidden&&typeof Table!=='undefined'&&Table.currentMatch?.players[0].character)||activeLineup()[0];
    body=entry('三种技能规则','标准模式关闭全部技能。经典模式中，每人每局可主动发动一次。超能力模式再加入被动效果，满足条件时自动触发，不消耗主动技能次数。')
     +entry('如何发动主动技能？','通常在自己摸牌后、立直前，点手牌区的技能按钮发动。部分技能也可在吃碰后、舍牌前使用。下方按学校列出主动技能和仅在超能力模式生效的被动效果。')
     +schools.map(school=>'<details class="guide-school" '+(school===lookup(currentId).school?'open':'')+'><summary>'+school+'</summary>'+CHARS.filter(c=>c.school===school).map(c=>entry(c.name+' · '+c.skill,c.desc+passiveDescription(c))).join('')+'</details>').join('');
@@ -2433,10 +2731,38 @@ const app=(()=>{
  $('toggleSound').onclick=()=>toggleSound();
  Rooms.start(cfg,remember);
  summary();
- return {goLobby,saveGame,clearSave,refreshMixer,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
+ return {goLobby,enterTable,saveGame,clearSave,refreshMixer,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
   startSeeded:options=>requestStart(options,true),validSave:valid,
   get savedGame(){return saved},get preferences(){return cfg},
   get motionEnabled(){return motionEnabled()},get storageOK(){return storageOK}};
+})();
+
+// Keep the draw, live match and ordinary save independent. The event poster,
+// stories, championship finishes and tournament UI load with the table.
+const CupEntry=(()=>{
+  const entry=document.getElementById('nationalCup');
+  function update(){
+    const {cup,game,awards}=CupSave.data;
+    const playing=cup?.status==='ready',won=cup?.status==='champion';
+    const school=cup?RoundInfo.schools[cup.team[0]]:'';
+    const progress=game?' · '+RoundInfo.stageName(game):'';
+    const status=playing?Nationals.names[cup.stage]+progress:won?'全国冠军':cup?'赛程结束':'';
+    document.getElementById('cupDescription').textContent=cup?SchoolArt({school}).shortName+' · '+status:'十校角逐 · 五人接力';
+    document.getElementById('cupAction').textContent=playing?(game?'继续比赛':'前往赛场'):cup?'查看战报':'选择校队';
+    entry.dataset.status=cup?.status||'new';
+    entry.querySelectorAll('.cup-entry-steps i').forEach((node,i)=>{
+      node.classList.toggle('current',cup?.stage===i);
+      node.classList.toggle('passed',!!cup&&i<cup.history.length&&(i<cup.stage||won));
+    });
+    entry.title=awards.length?'已获得 '+awards.length+' 所学校的冠军纪念卡':'预选赛、半决赛、决赛';
+  }
+  function open(){
+    app.sound('tap');
+    app.enterTable(()=>Cup.open());
+  }
+  entry.onclick=open;
+  update();
+  return {update,open};
 })();
 
 // Browse the current search result or team without changing the pending lineup.
@@ -2449,7 +2775,7 @@ const app=(()=>{
     const opener = e.target.closest('button[data-gallery]');
     if (!opener || document.getElementById('portraitGallery')) return;
     const selected = roster.get(opener.dataset.gallery);
-    const team = opener.closest('#teamLineup');
+    const team = opener.closest('#teamLineup,.cup-order');
     const list = team ? team.querySelectorAll('[data-gallery]') : document.querySelectorAll('#draftPool [data-pick]');
     const roles = opener.id==='heroProfile'
       ? Array.from(document.querySelectorAll('#cards [data-portrait]'), img=>roster.get(img.dataset.portrait))

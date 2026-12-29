@@ -86,6 +86,43 @@ assert.equal(Targets.plan(dealer,3).ron[3-1].final,false);
 assert.equal(Targets.plan(dealer).ron[0].final,true);
 assert.equal(Targets.plan(dealer).tsumo.label,'跳满');
 
+// First, second and third can all fall below the qualifying line. The
+// dangerous discard may pay a team already ahead of another challenger.
+const nationals=board([106000,103000,99000,92000],{mode:'team'});
+assert.equal(Targets.defaultGoal(nationals),1);
+assert.equal(Targets.defaultGoal({...nationals,nationalStage:'0'}),1);
+assert.equal(Targets.defaultGoal({...chase,nationalStage:0}),1);
+nationals.nationalStage=0;
+assert(!Targets.available({...nationals,roundIndex:3}));
+assert(Targets.available(nationals));
+assert.equal(Targets.defaultGoal(nationals),3);
+const prelim=Targets.plan(nationals);
+assert.equal(prelim.seat,3);
+assert.equal(prelim.gap,14000);
+assert.deepEqual(plain(prelim.risk.map(r=>[r.rank,r.hand])),[[4,16000],[4,16000],[4,7700]]);
+assert.equal(Targets.plan(nationals,1).risk[0].hand,1600);
+const semi=Targets.plan({...nationals,nationalStage:1});
+assert.equal(semi.goal,2);
+assert.equal(semi.seat,2);
+assert.deepEqual(plain(semi.risk.map(r=>[r.rank,r.hand])),[[3,7100],[3,3900],[4,7700]]);
+assert.deepEqual(plain(Targets.plan({...nationals,nationalStage:2})),plain(Targets.plan(nationals,1)));
+nationals.players.forEach((p,i)=>p.score=[103000,106000,99000,92000][i]);
+assert.equal(Targets.plan(nationals).risk[2].hand,5800);
+assert.equal(Targets.plan({...nationals,nationalStage:1}).risk[1].hand,2300);
+nationals.players.forEach((p,i)=>p.score=[99000,106000,103000,92000][i]);
+assert.equal(Targets.plan(nationals).risk[0].rank,4);
+assert.equal(Targets.plan(nationals,2).ron[1].hand,2000);
+const below=Targets.plan({...nationals,nationalStage:1});
+assert.equal(below.risk.length,0);
+assert.equal(below.ron[1].hand,2000);
+assert.equal(below.ron[1].rank,2);
+assert.equal(below.tsumo.hand,3200);
+assert.equal(Targets.plan({...nationals,nationalStage:1,initialDealer:1}).ron[1].hand,2300);
+nationals.players.forEach((p,i)=>p.score=[92000,106000,103000,99000][i]);
+assert.equal(Targets.plan(nationals).ron[2].hand,3900);
+assert.equal(Targets.plan(nationals,2).ron[2].hand,12000);
+assert.equal(Targets.plan(nationals,1).ron[2].hand,16000);
+
 // Mirror the wait panel's candidate-discard input.
 function shape(s,cut=true){
   const p=s.players[0],hand=p.hand.slice(),discard=cut?hand.pop():null;

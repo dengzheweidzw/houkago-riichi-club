@@ -4,7 +4,8 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {Game, Rules, ROSTER, position} = require('./positions.cjs');
 
-const source=fs.readFileSync(path.join(__dirname, '..', 'src', 'rooms.js'), 'utf8')+'\n'+fs.readFileSync(path.join(__dirname, '..', 'src', 'records.js'), 'utf8');
+const source=['cast','rooms','records','nationals','cup-save'].map(file=>
+  fs.readFileSync(path.join(__dirname,'..','src',file+'.js'),'utf8')).join('\n');
 const slots = new Map();
 const key = name => 'saki.after.school.'+name;
 const records = () => JSON.parse(slots.get(key('records.v2')));
@@ -122,9 +123,13 @@ async function run(){
   assert.deepEqual(JSON.parse(slots.get(key('table.v2'))),backup.table);
   assert.deepEqual(JSON.parse(slots.get(key('preferences.v1'))),backup.preferences);
 
+  assert.deepEqual(backup.nationals,{cup:null,game:null,awards:[],felt:null});
   const snapshot=new Map(slots);
   for(const mutate of [
     b=>b.game.players[1].score++,
+    b=>b.game.nationalStage=0,
+    b=>b.nationals.felt='清澄高校',
+    b=>b.nationals=null,
     b=>b.game.wall.push(0),
     b=>b.game.roundHistory[0].honba='<script>',
     b=>b.records.recent[0].frames[0].hand[0]=34,
@@ -183,6 +188,75 @@ async function run(){
   assert.equal(records().recent.length,30);
   assert.equal(records().collection[name].count,33);
   assert.deepEqual(records().collection[name].first,first.collection[name].first);
-  console.log('Local records, collection, review and backup checks passed.');
+  // A full backup carries the current tournament alongside the normal save.
+  // Older exports must never erase an in-progress cup or earned finish.
+  const ns=vm.runInNewContext(source+';({CupSave,Nationals})',{Game,localStorage,app});
+  const nc=ns.Nationals.create({team:ns.Nationals.orders[0],seed:'备份测试',skillMode:'standard'});
+  const ng=Game.start(ns.Nationals.options(nc));ng.nationalStage=0;
+  assert.ok(ns.CupSave.register(nc));
+  while(ng.phase!=='result')assert.ok(Game.step(ng,true));
+  assert.ok(ns.CupSave.save(ng));
+  const nationalKey=key('nationals.v1');
+  const current=JSON.parse(slots.get(nationalKey));
+  current.awards.push({school:'清澄高校',wins:2,score:112000,at:Date.now(),team:current.cup.team.slice()});
+  current.felt='清澄高校';
+  slots.set(nationalKey,JSON.stringify(current));
+  const modern=instantiate();
+  modern.open('stats');
+  assert.match(page(),/全国大赛 · 2 次夺冠/);
+  modern.open('review',null,ng);
+  assert.match(page(),/全国大赛 · 预选赛 · 先锋战/);
+  assert.match(page(),/重开普通团体战/);
+  click({restart:''});
+  assert.equal(replay.mode,'team');
+  assert.equal(replay.nationalStage,undefined);
+  assert.equal(replay.seed,ng.seed);
+  modern.open('backup');
+  assert.match(page(),/全国大赛 · 清澄高校 · 预选赛 · 先锋战/);
+  node('[data-export]').onclick();
+  const modernBackup=JSON.parse(await exported.text());
+  assert.deepEqual(modernBackup.nationals,current);
+  assert.equal(modernBackup.game.matchId,round.matchId);
+  const older=structuredClone(backup);
+  delete older.nationals;
+  await select(older);
+  assert.match(confirmation(),/冠军奖励将保留/);
+  node('[data-apply]').onclick();
+  assert.deepEqual(JSON.parse(slots.get(nationalKey)),current);
+  await select(legacy);
+  node('[data-apply]').onclick();
+  assert.deepEqual(JSON.parse(slots.get(nationalKey)),current);
+  await select(ng);
+  assert.match(confirmation(),/无法恢复/);
+  const beforeRestore=new Map(slots);
+  for(const change of [
+    b=>b.game=b.nationals.game,
+    b=>delete b.nationals.game.nationalStage,
+    b=>b.nationals.game.wall.pop(),
+    b=>b.nationals.game.players[0].hand.push(1),
+    b=>b.nationals.cup.status='champion',
+    b=>b.nationals.felt='白糸台高校',
+    b=>b.nationals.awards[0].school='unknown',
+    b=>b.nationals.game.teams[1].reverse(),
+    b=>b.records.recent[0].options.nationalStage=0
+  ]){
+    const bad=structuredClone(modernBackup);
+    change(bad);await select(bad);
+    assert.match(confirmation(),/无法恢复/);
+    assert.deepEqual(slots,beforeRestore);
+  }
+  await select(modernBackup);
+  assert.match(confirmation(),/全国大赛 · 清澄高校 · 预选赛 · 先锋战/);
+  blocked=nationalKey;
+  node('[data-apply]').onclick();
+  assert.match(confirmation(),/恢复失败/);
+  assert.deepEqual(slots,beforeRestore);
+  slots.clear();
+  await select(modernBackup);
+  node('[data-apply]').onclick();
+  assert.equal(game().matchId,round.matchId);
+  assert.deepEqual(JSON.parse(slots.get(nationalKey)),current);
+  assert.deepEqual(records(),modernBackup.records);
+  console.log('Local records, collection, review, two save slots and backup migration checks passed.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

@@ -5,10 +5,14 @@ const Targets=(()=>{
   const available=s=>!s.result && s.phase!=='over' && s.phase!=='result' &&
     (s.mode==='single'||(s.mode==='east'&&s.roundIndex===3)||(s.mode==='team'&&s.roundIndex===4));
 
-  function summary(s,goal=1){
+  const defaultGoal=s=>s.mode==='team'&&Number.isInteger(s.nationalStage)?([3,2,1][s.nationalStage]||1):1;
+
+  function summary(s,goal=defaultGoal(s)){
     const order=Game.rankOrder(s), rank=order.indexOf(0)+1;
-    goal=Math.min(Math.max(1,rank-1),Number.isInteger(goal)&&goal>0?goal:1);
-    const seat=order[rank===1?1:goal-1];
+    // A qualifying team measures its cushion against the first eliminated
+    // team. A team outside the cut needs to catch the last qualifier.
+    if(goal!==defaultGoal(s))goal=Math.min(Math.max(1,rank-1),Number.isInteger(goal)&&goal>0?goal:1);
+    const seat=order[rank<=goal?goal:goal-1];
     const gap=Math.abs(s.players[seat].score-s.players[0].score);
     const ties=Game.rankOrder(s,[0,0,0,0]);
     return {rank,goal,seat,gap,tieWins:ties.indexOf(0)<ties.indexOf(seat),order};
@@ -57,7 +61,7 @@ const Targets=(()=>{
     return {winner,from,hand,share,label,gain:delta[0],rank:order.indexOf(0)+1,delta,final};
   }
 
-  function plan(s,goal=1){
+  function plan(s,goal){
     const status=summary(s,goal);
     function minimum(winner,from){
       const p=s.players[winner],declared=p.doubleRiichi?2:p.riichi?1:0;
@@ -67,12 +71,12 @@ const Targets=(()=>{
         // another concealed triplet (two han) or three kans (two han).
         if(score.fu===110&&winner!==s.dealer&&(declared||score.han===1))continue;
         const row=project(s,winner,from,score);
-        if(winner===0?row.rank<=status.goal:row.rank>1)return row;
+        if(winner===0?row.rank<=status.goal:row.rank>status.goal)return row;
       }
       return null;
     }
     return {...status,ron:others.map(seat=>minimum(0,seat)),tsumo:minimum(0,null),
-      risk:status.rank===1?others.map(seat=>minimum(seat,0)):[]};
+      risk:status.rank<=status.goal?others.map(seat=>minimum(seat,0)):[]};
   }
 
   // shape is the same post-discard (or pre-draw) hand as the wait panel.
@@ -120,5 +124,5 @@ const Targets=(()=>{
       return {tile,count,ron,tsumo:tsumoScore?project(s,0,null,tsumoScore):null};
     });
   }
-  return {available,summary,plan,waits};
+  return {available,defaultGoal,summary,plan,waits};
 })();

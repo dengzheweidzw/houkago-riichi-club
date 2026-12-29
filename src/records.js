@@ -4,7 +4,8 @@ const Records = (() => {
     records: 'saki.after.school.records.v2',
     game: 'saki.after.school.match.v1',
     preferences: 'saki.after.school.preferences.v1',
-    table: 'saki.after.school.table.v2'
+    table: 'saki.after.school.table.v2',
+    nationals: 'saki.after.school.nationals.v1'
   };
   const tabs = {stats:'个人战绩', yaku:'役种图鉴', review:'牌谱复盘', backup:'存档管理'};
   const modes = {single:'一局战', east:'东风战', team:'团体战'};
@@ -129,7 +130,8 @@ const Records = (() => {
     const net=s.handStartScores ? me.score-s.handStartScores[0] : r.delta[0]-(me.riichi?1000:0);
     const row={
       id, at, net, characters, title:r.title, detail:r.detail, unlocked:lastUnlocks,
-      stage:Game.stageName(s)+' · '+s.honba+' 本场', mode:s.mode,
+      stage:(s.nationalStage===undefined?'':'全国大赛 · '+Nationals.names[s.nationalStage]+' · ')+
+        Game.stageName(s)+' · '+s.honba+' 本场', mode:s.mode,
       frames:s.reviewFrames || [], log:s.log.slice(), options:s.seed ? Game.optionsFor(s) : null,
       scores:s.players.map(player=>player.score), yaku:r.scoring?.yaku.map(([name])=>name) || []
     };
@@ -143,9 +145,15 @@ const Records = (() => {
   function statsPage(data) {
     const mean=data.ranks.reduce((sum,n,i)=>sum+n*(i+1),0);
     const roles=Object.entries(data.roles).sort((a,b)=>b[1].hands-a[1].hands || b[1].wins-a[1].wins);
+    const awards=CupSave.data.awards;
+    const titles=awards.reduce((sum,a)=>sum+a.wins,0);
+    const champions=awards.length?'<h3>全国大赛 · '+points(titles)+' 次夺冠</h3>'+
+      '<table><thead><tr><th>学校</th><th>冠军</th><th>最近夺冠积分</th></tr></thead><tbody>'+
+      awards.map(a=>'<tr><th scope="row">'+escape(a.school)+'</th><td>'+points(a.wins)+'</td><td>'+
+        points(a.score)+'</td></tr>').join('')+'</tbody></table>':'';
     const achievements=[
       ['初次和牌',data.wins>0],['单局八千点',data.best>=8000],['三连冠',data.longest>=3],
-      ['役满达成',data.topYakuman>=1],['复合或双倍',data.topYakuman>=2],['校际冠军',data.teamFirst>0]
+      ['役满达成',data.topYakuman>=1],['复合或双倍',data.topYakuman>=2],['校际冠军',data.teamFirst>0],['全国冠军',titles>0]
     ];
     const headline='<dl class="rec-metrics rec-head">'+metric('完赛场次',points(data.matches))+
       metric('平均顺位',data.matches?(mean/data.matches).toFixed(2):'—')+
@@ -162,7 +170,8 @@ const Records = (() => {
       '</td><td>'+r.applied+' / '+r.activated+'</td></tr>').join('');
     const history=rows ? '<h3>我的雀士</h3><table><thead><tr><th>雀士</th><th>小局</th><th>和牌率</th><th>生效 / 发动</th></tr></thead><tbody>'+rows+'</tbody></table>' : '';
     return headline+distribution+'<div class="rec-ranks">'+ranks+'</div>'+basics+
-      note('每小局结算后计入战绩，完赛时记录顺位。和牌点按牌型得点计算，本场与供托另计。')+
+      note('每小局结算后计入战绩，完赛时记录顺位。全国大赛按实际参加的场次统计，另一桌的模拟赛果不计入战绩。和牌点不含本场和供托。')+
+      champions+
       '<h3>成就</h3><div class="rec-achievements">'+achievements.map(([title,earned])=>
         '<span class="'+(earned?'is-earned':'')+'">'+(earned?'✓ ':'')+title+'</span>').join('')+'</div>'+history;
   }
@@ -242,7 +251,8 @@ const Records = (() => {
     const scoreRows=row.characters.map((id,j)=>'<span>'+roleName(id)+' <b>'+points(row.scores[j])+'</b></span>').join('');
     const history='<details class="rec-log"><summary>本局记录</summary><ol>'+row.log.map(line=>'<li>'+escape(line)+'</li>').join('')+'</ol></details>';
     const play=options?'<div class="rec-flex"><span>牌山种子　'+escape(options.seed)+'</span><button type="button" data-restart>同种子重赛</button></div>'+
-      note('沿用本场的阵容、技能与难度，从第一局重新发牌。出牌与鸣牌会影响后续摸牌。'):'';
+      note(row.stage.startsWith('全国大赛 · ')?'按原阵容、技能和难度重开普通团体战。重赛不改变全国大赛的赛程与冠军记录。':
+        '沿用本场的阵容、技能与难度，从第一局重新发牌。出牌与鸣牌会影响后续摸牌。'):'';
     const choices=frames.map((frame,j)=>'<button type="button" aria-pressed="'+(j===frameIndex)+'" data-frame="'+j+'">第 '+frame.turn+' 巡 · '+
       (frame.kind==='dealIn'?'放铳':frame.kind==='riichi'?'立直':'舍牌')+'</button>').join('');
     const review=frames.length ? '<div class="rec-frames">'+choices+'</div><div id="rec-decision">'+decision(frames[frameIndex],frames[frameIndex].index)+'</div>' :
@@ -309,8 +319,8 @@ const Records = (() => {
     return !b || (natural(b.deposit) && seat(b.recipient) &&
       array(b.payments,p=>object(p)&&seat(p.from)&&seat(p.to)&&natural(p.hand)&&natural(p.honba),16));
   }
-  function validGame(s) {
-    if(!object(s) || !app.validSave(s) || !validOptions(s) || !seat(s.turn) || !seat(s.dealer) ||
+  function validGame(s,nationalStage) {
+    if(!object(s) || s.nationalStage!==nationalStage || !app.validSave(s) || !validOptions(s) || !seat(s.turn) || !seat(s.dealer) ||
        !natural(s.roundIndex) || s.roundIndex>(s.mode==='team'?4:3) || !natural(s.sticks) || !natural(s.honba) ||
        !array(s.log,line=>typeof line==='string',500) || !array(s.kans,seat,4) ||
        ![s.wall,s.rinshan,s.ind,s.ura,s.deadUsed,s.dora].every(tiles))return false;
@@ -328,7 +338,9 @@ const Records = (() => {
       if(s.phase==='result' ? ![13,14].includes(held) : held!==(hasDraw?14:13))return false;
       stock.push(...p.hand,...p.calls.flatMap(m=>m.tiles),...p.river.filter(d=>!d.called).map(d=>d.tile));
     }
-    if(stock.length!==136 || !Array.from({length:34},(_,i)=>stock.filter(t=>t===i).length).every(n=>n===4))return false;
+    const counts=Array(34).fill(0);
+    for(const t of stock)counts[t]++;
+    if(stock.length!==136||counts.some(n=>n!==4))return false;
     if(s.players.reduce((sum,p)=>sum+p.score,1000*s.sticks)!==(s.mode==='team'?400000:100000))return false;
     if(s.reviewFrames && !array(s.reviewFrames,validFrame,4))return false;
     if(s.roundHistory && !array(s.roundHistory,h=>object(h) && four(h.scores,int) && (!h.delta || four(h.delta,int)) &&
@@ -352,12 +364,12 @@ const Records = (() => {
       textList(r.yaku) && textList(r.unlocked) && array(r.frames,validFrame,4) &&
       typeof r.title==='string' && typeof r.detail==='string' && typeof r.stage==='string' &&
       (r.options==null || validOptions(r.options) && lineup(r.options.characters) &&
-        r.options.mode===r.mode && !!r.options.seed), recentLimit);
+        r.options.mode===r.mode && r.options.nationalStage===undefined && !!r.options.seed), recentLimit);
   }
   function backup() {
     return {
       format:'que-yixia',version:1,at:Date.now(),game:app.savedGame || null,
-      preferences:app.preferences, table:read('table'), records:load()
+      preferences:app.preferences, table:read('table'), records:load(), nationals:CupSave.data
     };
   }
   function parseBackup(raw) {
@@ -370,7 +382,14 @@ const Records = (() => {
     if(!object(data) || data.format!=='que-yixia' || data.version!==1 || !validOptions(data.preferences) ||
        (data.table!=null&&(!object(data.table)||!Object.values(data.table).every(value=>typeof value==='boolean'))) ||
        (data.game!==null && !validGame(data.game)) || !validRecords(data.records))throw Error('Invalid backup');
-    return {game:data.game, preferences:data.preferences, table:data.table, records:data.records};
+    const restored={game:data.game, preferences:data.preferences, table:data.table, records:data.records};
+    // An older backup has no tournament slot. Preserve the current tournament
+    // and all school awards, even when the normal match slot is empty.
+    if(Object.hasOwn(data,'nationals')){
+      if(!CupSave.valid(data.nationals))throw Error('Invalid tournament');
+      restored.nationals=data.nationals;
+    }
+    return restored;
   }
   function applyBackup(data) {
     const names=Object.keys(data);
@@ -390,15 +409,25 @@ const Records = (() => {
       for(const item of changes.slice().reverse())write(item.key,original.find(([key])=>key===item.key)[1]);
       throw error;
     }
+    if(data.nationals)CupSave.reload();
     temporary=null;
     lastId=null;
+  }
+  function cupSummary({cup,game,awards}) {
+    const trophies=awards.reduce((n,a)=>n+a.wins,0);
+    if(!cup)return '没有全国大赛进度，累计夺冠 '+trophies+' 次。';
+    const school=role(cup.team[0]).school;
+    const state=game?RoundInfo.stageName(game):{ready:'待开赛',eliminated:'已淘汰',placed:'已完赛',champion:'已夺冠'}[cup.status];
+    return '全国大赛 · '+escape(school)+' · '+Nationals.names[cup.stage]+' · '+state+'。累计夺冠 '+trophies+' 次。';
   }
   function backupPage(data) {
     const save=app.savedGame;
     return '<h3>本机存档</h3>'+note('已记录 '+data.matches+' 场比赛、'+data.hands+' 小局和 '+Object.keys(data.collection).length+' 种役。'+
-      (save?'当前有一份'+modes[save.mode]+'进度。':'当前没有进行中的对局。')+
+      (save?'当前有一份'+modes[save.mode]+'进度。':'没有普通对局进度。')+
       '牌谱保留最近 '+recentLimit+' 小局。清除浏览器数据前，请先导出备份。')+
-      '<div class="rec-box"><h4>导出备份</h4>'+note('生成一份 JSON 文件，包含战绩、图鉴、近期牌谱、对局设置和当前牌局。可用于网页版与离线版之间的迁移。')+
+      note(cupSummary(CupSave.data))+
+      (CupSave.ok?'':note('全国大赛未能正常读写本机存档。离开前请先导出本次会话中的数据。'))+
+      '<div class="rec-box"><h4>导出备份</h4>'+note('备份包含战绩、图鉴、近期牌谱、设置、普通牌局、全国大赛进度和冠军奖励。网页版与离线版都能恢复。')+
       '<button type="button" data-export>保存备份文件</button></div>'+
       '<div class="rec-box"><h4>从文件恢复</h4>'+note('先选择备份查看内容，确认后才会覆盖本机数据并重新载入。')+
       '<button type="button" data-select-file>选择备份文件</button><input hidden id="rec-file" type="file" accept=".json,application/json">'+
@@ -429,9 +458,11 @@ const Records = (() => {
         if(file.size>8*1024*1024)throw Error('Too large');
         const data=parseBackup(await file.text());
         if(current!==revision || !status.isConnected)return;
-        const scope=data.records?'全部战绩、图鉴、设置与对局进度':'当前牌局进度';
+        const scope=data.nationals?'战绩、图鉴、设置、普通牌局、全国大赛进度和冠军奖励':
+          data.records?'战绩、图鉴、设置与普通牌局':'当前牌局进度';
         const info=data.records?data.records.matches+' 场完赛 · '+data.records.hands+' 小局 · '+Object.keys(data.records.collection).length+' 种役　':'';
-        status.innerHTML=note(info+(data.game?'包含'+modes[data.game.mode]+'进度':'备份中没有对局进度'))+
+        status.innerHTML=note(info+(data.game?'包含'+modes[data.game.mode]+'进度':'备份中没有普通牌局进度'))+
+          note(data.nationals?cupSummary(data.nationals):'旧备份不包含全国大赛。本机的赛事进度和冠军奖励将保留。')+
           '<strong>确认覆盖本机的'+scope+'？</strong><div class="rec-frames"><button type="button" data-cancel>取消</button>'+
           '<button type="button" data-apply>确认恢复并重载</button></div>';
         status.querySelector('[data-cancel]').onclick=()=>{status.textContent='已取消恢复。';};
@@ -492,5 +523,5 @@ const Records = (() => {
     };
     show(section);
   }
-  return {capture,open,unlocked};
+  return {capture,open,unlocked,validGame};
 })();

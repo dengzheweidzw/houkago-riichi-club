@@ -22,6 +22,9 @@ const Table = (() => {
   const face = t => faceCache[t] || (faceCache[t] = tileSVG(t));
   const small = (t,extra='') => '<span class="m-tile m-small '+extra+'" title="'+name(t)+'">'+face(t)+'</span>';
   const roundName = () => Game.stageName(state);
+  const inCup=()=>Cup.national(state);
+  const stageLabel=()=>inCup()?Nationals.names[state.nationalStage]+' · ':'';
+  const savedOK=()=>inCup()?CupSave.ok:app.storageOK;
   const school = i => state.mode==='team'?Game.school(state,i):'';
   const sound = kind => { if (app.sound) app.sound(kind); };
   const situation=tableSituation({char,esc,icon,name,points,small,signed});
@@ -73,7 +76,8 @@ const Table = (() => {
   function save(){
     if(!state||state.phase==='over')return;
     saveOrder();
-    app.saveGame(state);
+    if(inCup())CupSave.save(state);
+    else app.saveGame(state);
     if(state.phase==='result')Records.capture(state);
   }
   function setActive(view){
@@ -85,7 +89,7 @@ const Table = (() => {
   }
   function enter(s,resuming=false){
     if(typeof WinShow!=='undefined')WinShow.cancel();
-    stopClock(); TableFX.reset(); waitsOpen=false; state=s; situation.begin(s,resuming); modal=''; resetChoice(); setActive(true); save(); render();
+    stopClock(); TableFX.reset(); NationalFelt.apply(root(),CupSave.felt); waitsOpen=false; state=s; situation.begin(s,resuming); modal=''; resetChoice(); setActive(true); save(); render();
     if(s.skills)SkillAudio.prepare(s.players.map(p=>p.character));
     window.scrollTo(0,0);
   }
@@ -104,7 +108,9 @@ const Table = (() => {
     if(typeof WinShow!=='undefined')WinShow.cancel();
     if(typeof RoomMusic!=='undefined')RoomMusic.setTable(null);
     delete root().dataset.riichiCue;
-    stopClock(); TableFX.reset(); if(state?.phase==='over') app.clearSave(); else save();
+    stopClock(); TableFX.reset();
+    if(state?.phase!=='over')save();
+    else if(!inCup())app.clearSave();
     document.getElementById('table-announce').textContent='';
     setActive(false); modal=''; app.goLobby();
   }
@@ -493,10 +499,13 @@ const Table = (() => {
     if(state.phase==='over'){
       const rank=Game.rankOrder(state).indexOf(0)+1;
       const me=state.players[0];
-      return dialog(resultHeading(icon('crown',16)+' 终场顺位','第'+['一','二','三','四'][rank-1]+'位',
-        (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+situation.result(state)+scores(null,true)+matchRecap()+
+      const cup=inCup()?Cup.end(state):null;
+      const kicker=cup?'全国大赛 · '+Nationals.names[state.nationalStage]:'终场顺位';
+      return dialog(resultHeading(icon('crown',16)+' '+kicker,cup?.title||'第'+['一','二','三','四'][rank-1]+'位',
+        (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+
+        (cup?cup.message:situation.result(state))+scores(null,true)+matchRecap()+
         '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button>'+review+
-        '<button class="m-btn m-play" data-ui="replay">再来一场</button></div>','m-result');
+        (cup?cup.button:'<button class="m-btn m-play" data-ui="replay">再来一场</button>')+'</div>','m-result');
     }
     const r=state.result; if(!r)return '';
     const scored=r.scoring && r.winner!=null?scoredHand(r):'';
@@ -505,8 +514,8 @@ const Table = (() => {
     const unlocked=Records.unlocked(state);
     const achievement=unlocked.length?'<p class="m-first-yaku"><b>图鉴首次达成</b>'+esc(unlocked.join(' · '))+'</p>':'';
     const next=r.final?'查看最终顺位':state.mode==='team'?'交棒给'+char(state.teams[0][state.roundIndex+1]).name:'进入下一局';
-    return dialog(resultHeading(icon('flag',15)+' '+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+situation.result(state)+scores(r.delta,false)+
-      '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(app.storageOK===false?'返回大厅':'保存退出')+'</button>'+review+
+    return dialog(resultHeading(icon('flag',15)+' '+stageLabel()+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+situation.result(state)+scores(r.delta,false)+Cup.relay(state)+
+      '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(savedOK()===false?'返回大厅':'保存退出')+'</button>'+review+
       '<button class="m-btn m-play" data-ui="next">'+esc(next)+'</button></div>','m-result m-tier-'+tier);
   }
   function inspectSeat(i){
@@ -563,18 +572,20 @@ const Table = (() => {
       const shape=waitShape(player,can('discard')||offer?selected:-1);
       return dialog(situation.panel(state,targetGoal,shape,offer,offer&&estimateRiichi),'m-targets');
     }
+    if(modal.startsWith('bracket')&&inCup())return dialog('<div class="m-modalhead"><h2>'+stageLabel()+roundName()+'</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+Cup.standings(state),'m-cup');
     if(modal==='tuning')return tuningPanel();
     if(modal==='skill-info')return skillInfo();
     if(modal.startsWith('river'))return inspectSeat(Number(modal.slice(5)));
     if(modal==='log') return dialog('<div class="m-modalhead"><h2>对局记录</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
       '<div class="m-kicker">'+roundName()+' · '+state.honba+' 本场</div>'+situation.history(state)+'<ol class="m-history">'+state.log.slice().reverse().map(line=>'<li>'+esc(line)+'</li>').join('')+'</ol>','m-log');
-    if(modal==='pause')return dialog('<div class="m-kicker">'+icon('pause',14)+' 对局暂停</div><h2>'+roundName()+'</h2><div class="m-pause-round">'+state.honba+' 本场<span>·</span>余牌 '+state.wall.length+' 枚</div>'+
-      '<p class="m-detail">'+(app.storageOK===false?'进度仅在本次会话内保留。':'牌局进度已自动保存。')+'</p><div class="m-menubtns">'+
+    if(modal==='pause')return dialog('<div class="m-kicker">'+icon('pause',14)+' 对局暂停</div><h2>'+stageLabel()+roundName()+'</h2><div class="m-pause-round">'+state.honba+' 本场<span>·</span>余牌 '+state.wall.length+' 枚</div>'+
+      '<p class="m-detail">'+(savedOK()===false?'进度仅在本次会话内保留。':'牌局进度已自动保存。')+'</p><div class="m-menubtns">'+
       '<button class="m-btn m-play" data-ui="close">'+icon('play',15)+' 继续对局</button>'+
+      (inCup()?'<button class="m-btn" data-ui="bracket">'+icon('crown',15)+' 校队排名</button>':'')+
       '<button class="m-btn" data-ui="tuning">'+icon('tuning',15)+' 操作设置</button>'+
       '<button class="m-btn" data-ui="feedback">'+icon('feedback',15)+' 牌桌反馈</button>'+
       '<button class="m-btn" data-ui="rules">'+icon('help',15)+' 对局规则</button>'+
-      '<button class="m-btn m-quiet" data-ui="lobby">'+icon('back',15)+(app.storageOK===false?' 返回大厅':' 保存并返回大厅')+'</button></div>','m-pause');
+      '<button class="m-btn m-quiet" data-ui="lobby">'+icon('back',15)+(savedOK()===false?' 返回大厅':' 保存并返回大厅')+'</button></div>','m-pause');
     if(state.phase==='result'||state.phase==='over')return results();
     return '';
   }
@@ -588,7 +599,7 @@ const Table = (() => {
     return '';
   }
   function tableHeader(){
-    const mode=state.mode==='team'?'团体战':state.mode==='east'?'东风战':'一局战';
+    const mode=inCup()?Nationals.names[state.nationalStage]:state.mode==='team'?'团体战':state.mode==='east'?'东风战':'一局战';
     const enabled=settings.filter(([key])=>options[key]&&key!=='autoSort').map(([,title])=>title).join('、');
     const compact=(options.autoWin?'<span>自和</span>':'')+(options.noCalls?'<span>不鸣</span>':'');
     const myDecision=actions.length>0 && !autoPass() && !['result','over'].includes(state.phase);
@@ -598,7 +609,7 @@ const Table = (() => {
     else if(state.turn===0)status=state.phase==='draw'?'你摸牌':state.players[0].riichi&&actions.every(a=>a.type==='discard')?'自动摸切':'你的回合';
     else status=['','下家','对家','上家'][state.turn]+(state.phase==='draw'?'摸牌':'行动中');
     return '<header class="m-header"><div class="m-heading"><span class="m-logo" aria-hidden="true">'+face(33)+'</span>'+
-      '<div><strong>雀一下</strong>'+situation.badge(state)+'<small>'+mode+' <i></i><span'+(myDecision?' class="m-turn-now"':'')+'>'+status+'</span></small></div></div>'+
+      '<div><strong>雀一下</strong>'+(Cup.progress(state)||situation.badge(state))+'<small>'+mode+' <i></i><span'+(myDecision?' class="m-turn-now"':'')+'>'+status+'</span></small></div></div>'+
       '<div class="m-tools">'+(enabled?'<span class="m-auto-label" aria-hidden="true"><span>'+enabled+'</span><span>'+compact+'</span></span>':'')+'<button class="m-speed" data-ui="speed" title="切换电脑速度" aria-label="电脑速度 '+speed+' 倍，点击切换">'+icon('fast',16)+'<span>'+speed+'×</span></button>'+
       '<button class="m-iconbtn m-quick'+(enabled?' m-quick-on':'')+'" data-ui="tuning" aria-label="操作设置'+(enabled?'，已开启'+enabled:'')+'" title="操作设置">'+icon('tuning')+'</button>'+
       '<button class="m-iconbtn" data-ui="log" aria-label="对局记录" title="对局记录">'+icon('log')+'</button>'+
@@ -777,7 +788,7 @@ const Table = (() => {
       else estimateRiichi=b.dataset.estimate==='1';
       sound('tap');render();return;
     }
-    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info','tuning','targets'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
+    if(!modal && (b.hasAttribute('data-inspect')||['log','pause','skill-info','tuning','targets','bracket'].includes(b.dataset.ui)))dialogOpener=focusSelector(b);
     if(b.hasAttribute('data-inspect')){modal='river'+b.dataset.inspect;sound('tap');render();return;}
     if(b.hasAttribute('data-hand')){
       const j=Number(b.dataset.hand);
@@ -795,17 +806,24 @@ const Table = (() => {
       case 'sort':delete state.manualOrder;selected=-1;save();sound('tap');updateChoice();return;
       case 'targets':
         if(!Targets.available(state))return;
-        modal='targets';targetGoal=1;estimateRiichi=declaring;break;
+        modal='targets';targetGoal=Targets.defaultGoal(state);estimateRiichi=declaring;break;
+      case 'bracket':if(!inCup())return;modal=modal==='pause'?'bracket-pause':'bracket';break;
       case 'tuning':modal='tuning';break;
       case 'pause':modal='pause';save();break;
       case 'skill-info':modal='skill-info';break;
       case 'log':modal='log';break;
-      case 'close':modal='';break;
+      case 'close':modal=modal==='bracket-pause'?'pause':'';break;
       case 'speed':speed=speed===1?2:1;break;
       case 'rules':app.showRules();return;
       case 'feedback':app.showFeedback(b);return;
       case 'lobby':leave();return;
-      case 'next':waitsOpen=false;TableFX.reset();Game.next(state);situation.begin(state);resetChoice();save();
+      case 'cup':case 'prizes':
+        if(!inCup()||state.phase!=='over')return;
+        leave();Cup.open(b.dataset.ui==='prizes');return;
+      case 'next':
+        waitsOpen=false;TableFX.reset();Game.next(state);
+        if(inCup()&&state.phase==='over')CupSave.finish(state);
+        situation.begin(state);resetChoice();save();
         if(state.skills&&state.mode==='team'&&state.phase!=='over')SkillAudio.prepare(state.players.map(p=>p.character));break;
       case 'review':Records.open('review',b,state);return;
       case 'replay':{
@@ -870,7 +888,7 @@ const Table = (() => {
     if(typeof WinShow!=='undefined' && WinShow.active)return;
     if(!active||e.defaultPrevented||SkillScene.active||document.querySelector('#overlay:not([hidden])'))return;
     if(!modal&&!state.result){shortcut(e);return}
-    if(e.key==='Escape' && modal){e.preventDefault();modal='';render();}
+    if(e.key==='Escape' && modal){e.preventDefault();modal=modal==='bracket-pause'?'pause':'';render();}
     else if((e.key==='Tab'||e.code==='Tab') && (modal||state.phase==='result'||state.phase==='over')){
       const items=[...root().querySelectorAll('.m-dialog button:enabled, .m-dialog summary')].filter(el=>el.getClientRects().length);
       if(!items.length)return;
@@ -882,5 +900,6 @@ const Table = (() => {
   });
   document.addEventListener('visibilitychange',()=>{if(!active)return;if(document.hidden){stopClock();TableFX.reset();save();}else render();});
   window.addEventListener('pagehide',()=>{TableFX.reset();if(active && state?.phase!=='over')save();});
-  return {start,resume,pauseToLobby:leave};
+  return {start,resume,pauseToLobby:leave,enterCup:enter,
+    get currentMatch(){return active?state:null}};
 })();

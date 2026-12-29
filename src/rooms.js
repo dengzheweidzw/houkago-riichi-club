@@ -153,5 +153,5 @@ const Rooms=(()=>{
   window.addEventListener('pageshow',apply);
   apply();
  }
- return {valid,initial,byHour,newMatch,refreshLabels,row,start};
+ return {valid,initial,byHour,newMatch,refreshLabels,row,start,arenaImage:()=>new URL(asset('arena',true),document.baseURI).href};
 })();

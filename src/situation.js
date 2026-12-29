@@ -61,11 +61,18 @@ function tableSituation({char,esc,icon,name,points,small,signed}) {
     return r?.type==='ron'?card(s,Banter.react(s,'dealIn',r.from,r.winner)):'';
   }
 
+  function raceTitle(s) {
+    if(s.mode==='team'&&Number.isInteger(s.nationalStage))
+      return ['预选赛 · 前三晋级','半决赛 · 前二晋级','决赛 · 争冠'][s.nationalStage]||'终局点数';
+    return '终局点数';
+  }
   function badge(s) {
     if(!Targets.available(s))return '';
-    const {gap,rank}=Targets.summary(s);
-    const status=gap?(rank===1?'领先 ':'距首位 ')+points(gap):rank===1?'同点领先':'同点追分';
-    return '<button class="race-badge" data-ui="targets" aria-haspopup="dialog" aria-label="终局点数，'+rankName(rank)+'，'+status+'">'+
+    const {gap,rank,goal}=Targets.summary(s);
+    const status=goal>1
+      ?(gap?'晋级线 '+(rank<=goal?'+':'−')+points(gap):rank<=goal?'同点线内':'同点线外')
+      :(gap?(rank===1?'领先 ':'距首位 ')+points(gap):rank===1?'同点领先':'同点追分');
+    return '<button class="race-badge" data-ui="targets" aria-haspopup="dialog" aria-label="'+raceTitle(s)+'，'+rankName(rank)+'，'+status+'">'+
       icon('crown',16)+'<span class="race-place">'+rankName(rank)+' · </span>'+status+'<span aria-hidden="true">›</span></button>';
   }
   const link=s=>Targets.available(s)?'<button class="race-link" data-ui="targets" aria-haspopup="dialog">试算顺位 ›</button>':'';
@@ -77,9 +84,10 @@ function tableSituation({char,esc,icon,name,points,small,signed}) {
   }
   function route(s,r,i,plan,leading) {
     const title=i===0?'自摸':(leading?'':'直击 ')+esc(who(s,i).name);
+    const unavailable=leading&&plan.goal>1?'常规档位内仍可晋级':'常规档位内无法达成';
     return '<div class="race-route"><span>'+title+'</span>'+
       (r?'<span><b>'+value(r)+'</b><small>'+esc(r.label)+'</small></span>'+
-         '<span>'+signed(r.gain)+'</span>'+place(r,plan.goal):'<small>常规档位内无法达成</small>')+'</div>';
+         '<span>'+signed(r.gain)+'</span>'+place(r,plan.goal):'<small>'+unavailable+'</small>')+'</div>';
   }
   function waits(s,shape,offer,declare,goal) {
     if(!shape.tiles.length)return '<p class="race-note">'+(shape.discard!=null?'打出'+name(shape.discard)+'后还未听牌。':'选中能打入听牌的舍牌后，可以逐张试算顺位。')+'</p>';
@@ -99,23 +107,25 @@ function tableSituation({char,esc,icon,name,points,small,signed}) {
       '<p class="race-note">绿色表示达到目标，数值为净得点。“—” 表示该方式暂不可和。试算不改变出牌，不计里宝牌，也不预加偶发役。</p></section>';
   }
   function panel(s,goal,shape,offer,declare) {
-    const plan=Targets.plan(s,goal),leading=plan.rank===1;
-    const rival=esc(who(s,plan.seat).name);
-    const title=leading?'守住首位':'追至'+rankName(plan.goal);
-    const tabs=plan.rank<=2?'':'<div class="race-options" role="group" aria-label="目标顺位">'+plan.order.slice(0,plan.rank-1).map((_,i)=>
-      '<button class="race-option" data-goal="'+(i+1)+'" aria-pressed="'+(i+1===plan.goal)+'">'+rankName(i+1)+'</button>').join('')+'</div>';
+    const plan=Targets.plan(s,goal),leading=plan.rank<=plan.goal;
+    const cut=Targets.defaultGoal(s),qualifying=cut>1&&cut===plan.goal;
+    const rival=(qualifying?rankName(plan.order.indexOf(plan.seat)+1)+' ':'')+esc(who(s,plan.seat).name);
+    const title=qualifying?(leading?'守住晋级席位':'追至晋级线'):leading?'守住首位':'追至'+rankName(plan.goal);
+    const goals=[1,2,3].filter(n=>n===1||n===cut||(n<plan.rank&&(cut===1||n<cut)));
+    const tabs=goals.length<2?'':'<div class="race-options" role="group" aria-label="目标顺位">'+goals.map(n=>
+      '<button class="race-option" data-goal="'+n+'" aria-pressed="'+(n===plan.goal)+'">'+(n===cut&&cut>1?'晋级线':rankName(n))+'</button>').join('')+'</div>';
     const targets=leading?plan.risk:plan.ron;
     const head=['和牌方式','最低点数','净得','顺位'];
-    if(leading)head.splice(0,3,'放铳对象','掉位门槛','净失');
+    if(leading)head.splice(0,3,'放铳对象',qualifying?'出局门槛':'掉位门槛','净失');
     const routeTable='<div class="race-grid"><div class="race-route race-head">'+head.map(h=>'<span>'+h+'</span>').join('')+'</div>'+
       targets.map((r,i)=>route(s,r,i+1,plan,leading)).join('')+(leading?'':route(s,plan.tsumo,0,plan,false))+'</div>';
-    const gap=plan.gap?(leading?'领先 ':'落后 ')+rival+' '+points(plan.gap)+' 点':'与 '+rival+' 同点';
-    return '<div class="m-modalhead"><h2>终局点数</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
+    const gap=plan.gap?(leading?'领先 ':'落后 ')+rival+' '+points(plan.gap)+(qualifying?'&nbsp;':' ')+'点':'与 '+rival+' 同点';
+    return '<div class="m-modalhead"><h2>'+raceTitle(s)+'</h2><button class="m-iconbtn" data-ui="close" aria-label="关闭">'+icon('close')+'</button></div>'+
       '<section class="race-summary"><div class="race-subtitle"><h3>'+icon('crown',18)+title+'</h3>'+tabs+'</div>'+
       '<p>你在'+rankName(plan.rank)+' · '+gap+'</p>'+
       '<small>'+Game.stageName(s)+' · '+s.honba+' 本场 · 供托 '+points(s.sticks*1000)+' 点 · 同点时'+(plan.tieWins?'你优先':'对方优先')+'</small></section>'+
       (shape.tiles.length?waits(s,shape,offer,declare,plan.goal):'')+
-      '<h3 class="race-label">'+(leading?'放铳后失去首位的最低点数':'达到目标所需的最低点数')+'</h3>'+
+      '<h3 class="race-label">'+(leading?(qualifying?'放铳后跌出晋级区的最低点数':'放铳后失去首位的最低点数'):'达到目标所需的最低点数')+'</h3>'+
       routeTable+'<p class="race-note">按常规计分档位估算，不限当前牌形。'+(leading?'按单家荣和计算。':'自摸列出每家支付点数，闲家在前。')+
       '和牌点数不含本场，净变动和顺位已计本场与供托。'+(s.mode==='east'?'星号表示连庄，顺位暂定。':'')+'</p>'+
       (!shape.tiles.length?waits(s,shape,offer,declare,plan.goal):'');

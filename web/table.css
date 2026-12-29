@@ -2397,3 +2397,276 @@ html[data-motion=reduced] .fx-host *,html[data-motion=reduced] .fx-host :before,
   #game .race-badge svg {display:none}
   .race-route,.race-wait,.race-wait b {font-size:10px;padding-inline:1px}
 }
+
+/* Gold-thread school finish. The existing wind lights, danger rim and late
+   hand warning stay on top of the cloth and retain their original colours. */
+.nf-preview, #game[data-national-felt] .m-table {
+  --nf-brocade:
+    radial-gradient(ellipse at 18% 0%,var(--nf-tone),transparent 69%),
+    repeating-linear-gradient(45deg,transparent 0 11px,#ffdd990d 11px 12px),
+    repeating-linear-gradient(-45deg,transparent 0 11px,#ffdd990d 11px 12px);
+  --nf-thread:linear-gradient(95deg,#91643a,#f4cd80 12%,#fff6cc 19%,#a06c3e 37%,#e4b469 54%,#8e613b 76%,#ffe494 94%,#9e7348);
+  --nf-weave:
+    radial-gradient(ellipse at 50% 41%,transparent 8%,#0b102842 65%,#0b0d2288),
+    linear-gradient(145deg,var(--nf-cloth),var(--nf-cloth) 55%,#172138);
+}
+#game[data-national-felt] .m-table {
+  background:
+    var(--wood-grain) top left repeat-x,var(--wood-grain) bottom right repeat-x,
+    var(--side-grain) left center / var(--rail) 100% no-repeat,
+    var(--side-grain) right center / var(--rail) 100% no-repeat,
+    linear-gradient(#ffffff1f,#130d24a1 27% 84%,#130d2477),var(--nf-cloth);
+}
+#game[data-national-felt] .m-table::before{
+  box-shadow:inset 0 0 0 1px #fadb93ab,inset 0 0 0 3px #1009198a,inset 0 0 0 4px #eac78a4a;
+}
+#game[data-national-felt] .m-table .m-felt {
+  --nf-size:clamp(38px,9cqw,79px);
+  --nf-edge:clamp(10px,2.5cqw,24px);
+  background:var(--nf-mark) left var(--nf-edge) bottom var(--nf-edge) / var(--nf-size) var(--nf-size) no-repeat,
+    var(--nf-mark) right var(--nf-edge) bottom var(--nf-edge) / var(--nf-size) var(--nf-size) no-repeat,
+    var(--nf-weave);
+  background-blend-mode:soft-light,soft-light,normal,normal;
+}
+#game[data-national-felt] .m-table .m-felt::after {
+  inset:4px;border:1px solid #ebc17a8a;border-radius:inherit;
+  background:
+    radial-gradient(ellipse 68% 69% at 15% 0%,var(--nf-tone),transparent 86%),
+    repeating-linear-gradient(45deg,transparent 0 14px,#fad98b30 14px 15px),
+    repeating-linear-gradient(-45deg,transparent 0 14px,#fad98b30 14px 15px);
+  opacity:.35;
+}
+#game[data-national-felt] .m-table .m-core::before {
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-120 -120 240 240' fill='none' stroke='%23ffe5aa'%3E%3Cdefs%3E%3Cg id='leaf'%3E%3Cpath d='M-52-85Q-18-90 0-118Q18-90 52-85M-44-88Q-16-96 0-111Q16-96 44-88M0-107L3-102L0-97L-3-102Z'/%3E%3Cpath d='M0-92L20-70L0-50L-20-70Z'/%3E%3C/g%3E%3C/defs%3E%3Ccircle r='96'/%3E%3Ccircle r='90' stroke-dasharray='1 4'/%3E%3Ccircle r='84'/%3E%3Cuse href='%23leaf'/%3E%3Cuse href='%23leaf' transform='rotate(60)'/%3E%3Cuse href='%23leaf' transform='rotate(120)'/%3E%3Cuse href='%23leaf' transform='rotate(180)'/%3E%3Cuse href='%23leaf' transform='rotate(240)'/%3E%3Cuse href='%23leaf' transform='rotate(300)'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity:.33;
+}
+#game[data-national-felt]:not(.m-final-draws) .m-table .m-compass {
+  --dial:radial-gradient(ellipse at 45% -30%,var(--nf-cloth),#182136 62%,#0a1223);
+}
+.nf-preview {
+  box-sizing:border-box;isolation:isolate;position:relative;display:grid;place-items:center;
+  width:100%;height:92px;overflow:hidden;border-radius:11px 3px;border:2px solid transparent;
+  box-shadow:inset 0 0 0 3px #140e21c7,inset 0 0 0 4px #f6d98d66,inset 0 1px 16px #140e21aa;
+}
+.nf-preview::before,.nf-preview::after {
+  content:'';z-index:-1;position:absolute;inset:4px;border-radius:inherit;
+}
+.nf-preview::before {background:var(--nf-brocade);opacity:.55}
+.nf-preview::after {
+  background:linear-gradient(90deg,transparent 6%,#f4db92 42% 58%,transparent 94%) center / 100% 1px no-repeat;
+}
+.nf-preview .nf-seal {
+  display:grid;place-items:center;width:62px;height:62px;border-radius:50%;border:2px solid transparent;
+  color:#ffdf9e;
+  box-shadow:0 0 0 4px #190e1e99,0 0 0 5px #f2cc8088,0 2px 16px #0d0e1dbf,inset 0 0 0 2px #19112099;
+}
+.nf-preview,.nf-preview .nf-seal {
+  background-image:var(--nf-weave),var(--nf-thread);
+  background-clip:padding-box,padding-box,border-box;
+  background-origin:padding-box,padding-box,border-box;
+}
+.nf-preview .nf-seal .school-crest {width:42px;height:42px;color:inherit;filter:drop-shadow(0 2px 1px #190e1e66)}
+.nf-preview .nf-seal::before,.nf-preview .nf-seal::after {
+  content:'';position:absolute;width:7px;height:7px;transform:rotate(45deg);background:#f6cf85;
+  border:3px solid #39243c;outline:1px solid #e0b870;
+}
+.nf-preview .nf-seal::before {right:calc(50% + 47px)}
+.nf-preview .nf-seal::after {left:calc(50% + 47px)}
+
+/* The championship uses the existing school seals, arena and portrait images. */
+.app-overlay:has(.is-cup) {padding:12px}
+.app-sheet.is-cup {
+  width:min(740px,100%);max-height:calc(100dvh - 24px);padding:0 21px;
+  color:#f8f2f5;border:1px solid #807087;border-top:3px solid #e8bc83;
+  background:linear-gradient(139deg,#34283e,#222339 50%,#1c2539);
+  box-shadow:0 20px 90px #090b1d8c;border-radius:4px 18px;
+  scroll-padding-block:76px 92px;overscroll-behavior:contain;
+}
+.draft-keyboard .app-sheet.is-cup {max-height:100%;scroll-padding-block:12px}
+.draft-keyboard .is-cup :is(.sheet-heading,.cup-actions) {position:static}
+.is-cup .sheet-heading {position:sticky;top:0;z-index:3;padding:14px 0 10px;margin:0;background:#2e283d}
+.is-cup .sheet-heading h2 {letter-spacing:.1em;font-size:22px}
+.is-cup #sheet-body {min-width:0;line-height:1.55}
+.is-cup :is(p,h3,h4,ol),.m-cup :is(p,h4,ol){margin:0;padding:0}
+.is-cup :is(button,input){font:inherit}
+.is-cup :is(button,summary){touch-action:manipulation}
+.is-cup button:disabled{opacity:.38;cursor:default}
+.is-cup button:not(:disabled):hover {filter:brightness(1.15)}
+.is-cup button:focus-visible,.is-cup input:focus-visible {outline:2px solid #a4edda;outline-offset:1px}
+.cup-banner {
+  display:flex;align-items:center;position:relative;isolation:isolate;overflow:hidden;
+  padding:16px 29% 16px 21px;min-height:142px;
+  background:linear-gradient(102deg,#10172ae8,var(--shade) 64%,#1a234a44),var(--cup-arena) center 55%/cover;
+  border:1px solid #dfb2828c;border-radius:3px 14px;
+}
+.cup-banner:before{content:'';position:absolute;inset:0;background:linear-gradient(115deg,#122135b3,transparent 68%,#ffbb7833);z-index:-1}
+.cup-banner-art {position:absolute;z-index:-1;right:0;inset-block:0;width:41%;overflow:hidden;mask-image:linear-gradient(101deg,transparent 12%,#000 48%)}
+.cup-banner-art img {width:100%;height:100%;display:block;object-fit:cover;object-position:50% 28%}
+.cup-banner small {color:#ffe0a8;letter-spacing:.12em;font-weight:700;font-size:12px}
+.cup-banner h3,.cup-card h3 {font-weight:900;letter-spacing:.05em;color:#fff0e4;text-shadow:0 2px 5px #130e26}
+.cup-banner h3 {text-wrap:balance;font-size:clamp(21px,3vw,29px);line-height:1.3;margin:4px 0 7px}
+.cup-banner p {font-size:14px;line-height:1.65;color:#fff0f4;text-shadow:0 1px 3px #22162a}
+.cup-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);gap:22px}
+.is-cup h4,#game .m-cup h4 {display:flex;align-items:center;justify-content:space-between;font-size:15px;line-height:1.5;margin:15px 0 9px;color:#ffdda7}
+.is-cup h4 small,#game .m-cup h4 small {font-size:12px;font-weight:500;color:#dccfdf}
+.is-cup h4 button,.is-cup .cup-meta button {font-size:12px;font-weight:600;color:#afebdd;background:transparent;padding:3px 1px;border:0;border-bottom:1px solid #94d3ca40}
+.cup-schools,.cup-modes {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.is-cup :is(.cup-schools,.cup-modes) button {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 0;
+  border:1px solid #645470;border-radius:3px 8px;background:#28243b;color:#f7edf7;font-size:12px;font-weight:700;letter-spacing:0;
+}
+.cup-schools svg {width:28px;height:28px;color:var(--team)}
+.is-cup .cup-schools button[aria-pressed=true] {background:linear-gradient(152deg,var(--shade),#2a273c);border-color:var(--team);box-shadow:inset 0 0 0 1px var(--team)}
+.cup-modes {grid-template-columns:repeat(3,1fr)}
+.is-cup .cup-modes button {font-size:13px}
+.is-cup .cup-modes button[aria-pressed=true] {background:#a4eadb;color:#1f3343;border-color:#cdf8e7}
+.is-cup .cup-hint {color:#cdc6d6;font-size:12px;line-height:1.55;margin:6px 0 0}
+.cup-seed {display:flex;align-items:center;gap:12px;font-size:13px;font-weight:700;margin-top:15px}
+.cup-seed input{min-width:0;flex:1;border-radius:4px 9px;border:1px solid #675771;padding:9px 11px;background:#191c30;color:#ffeed8}
+.cup-seed input::placeholder{color:#b1a8bb;font-weight:400}
+.cup-order {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;list-style:none}
+.cup-order li {min-width:0;position:relative;border-radius:3px 9px;border:1px solid #615771;background:#1a1e32;overflow:hidden;isolation:isolate}
+.cup-order li[aria-current] {border-color:#ffe4a7;box-shadow:0 0 0 1px #dfb778}
+.cup-order em {position:absolute;top:0;left:0;padding:2px 6px;background:#151526d6;color:#ffdfae;font-weight:700;font-style:normal;border-radius:0 0 6px;font-size:11px;pointer-events:none}
+.is-cup .cup-order button {padding:0;background:none;border:0}
+.is-cup .cup-order button:focus-visible {outline-offset:-2px}
+.cup-order .cup-member {display:block;width:100%;font-size:12px}
+.cup-member img {display:block;width:100%;height:92px;object-fit:cover;object-position:50% 28%}
+.cup-member b,.cup-member small {display:block}
+.cup-member b {font-size:12px;padding:5px 1px;line-height:1.4}
+.cup-order.editable {display:grid;grid-template-columns:1fr;gap:5px}
+.cup-order.editable li {display:flex;align-items:center;padding:4px 6px 4px 8px;gap:5px;min-height:54px;background:#191e32ab}
+.cup-order.editable em {position:static;background:none;padding:0;width:30px;flex:none;font-size:12px}
+.cup-order.editable .cup-member {display:flex;text-align:left;align-items:center;gap:10px;flex:1;min-width:0}
+.editable .cup-member img {width:42px;height:42px;flex:none;border-radius:3px 7px;border:1px solid var(--accent)}
+.editable .cup-member b {padding:0;font-size:13px}
+.editable .cup-member small {color:#cabed6;font-size:11px;margin-top:2px}
+.is-cup .editable [data-cup-move] {display:grid;place-items:center;width:36px;min-height:37px;color:#f6dfbb;border:1px solid #58556e;border-radius:5px;background:#333450}
+.cup-order [data-cup-move] svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cup-rules {background:#171b2e66;border:1px solid #494662;border-radius:3px 9px;margin:12px 0 0;padding:9px 12px;color:#e8deef;font-size:13px}
+.cup-rules summary {color:#dccce1;font-weight:650;cursor:pointer}
+.cup-rules[open] summary,.cup-rules p b {color:#ffdfab}
+.cup-rules p {margin:8px 0 0;line-height:1.65;font-size:12px}
+.cup-meta {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 0}
+.cup-meta small {overflow-wrap:anywhere;font-size:12px;color:#bbb9cd}
+.cup-meta button {flex:none}
+.cup-actions {position:sticky;bottom:0;z-index:2;margin-top:10px;padding:12px 0 15px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#202338;border-top:1px solid #514a60}
+.cup-actions>span {font-size:12px;color:#bab5c8}
+.is-cup .cup-btn {color:#f3e3ee;padding:9px 15px;border-radius:4px 9px;font-weight:700;font-size:14px;border:1px solid #675d7c;background:#30304a;min-height:44px}
+.is-cup .cup-main {color:#3b2430;background:linear-gradient(135deg,#ffeabd,#f6c47f);border-color:#fff2c7;box-shadow:0 3px #a56858;min-width:136px}
+.is-cup .cup-main span {display:inline-block;margin-left:7px;font-size:18px;line-height:1}
+.cup-confirm,.cup-empty {padding:20px 10px;text-align:center}
+.cup-confirm p,.cup-empty p {font-size:14px;color:#d7cbe1;margin-top:8px}
+.cup-path {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;list-style:none}
+.is-cup .cup-path {margin-top:11px}
+.cup-path li {display:flex;align-items:center;gap:12px;border-radius:3px 8px;background:#11172880;color:#b8b7cb;padding:8px 14px;border:1px solid #38374f;font-size:14px;font-weight:700}
+.cup-path li>b {opacity:.7;font:italic 800 22px/1.3 system-ui}
+.cup-path li small {display:block;font-size:11px;font-weight:500;letter-spacing:0}
+.cup-path [aria-current] {color:#ffdfaa;background:#473749;border-color:#a87b66}
+.cup-path .done {color:#a3e6d7;border-color:#59948e;background:#263c47}
+.cup-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.cup-grid>div {display:flex;align-items:center;gap:8px;font-size:13px;padding:10px 8px;border:1px solid #655d79;border-radius:3px 9px;background:linear-gradient(130deg,var(--shade),#1e243a 75%)}
+.cup-grid small {display:block;color:#dacfe1;font-size:11px;margin-top:2px}
+.cup-crest {display:grid;place-items:center;flex:none;background:linear-gradient(133deg,var(--shade),#252337);border:1px solid var(--team);color:var(--team);width:34px;height:34px;border-radius:45% 45% 52% 52%}
+.cup-crest svg {width:80%;height:80%}
+.cup-list {font-variant-numeric:tabular-nums;list-style:none;font-size:13px;line-height:1.45;border:1px solid #454a65;background:#171c31;border-radius:4px 10px;overflow:hidden}
+.cup-list li {display:grid;grid-template-columns:17px 26px minmax(0,1fr) auto 34px;align-items:center;gap:9px;padding:7px 12px}
+.cup-list li+li {border-top:1px solid #3d425e}
+.cup-list li>span:first-child {font-size:15px;font-weight:800;font-style:italic;color:#d4c5d9}
+.cup-list .cup-crest {width:26px;height:26px}
+.cup-list strong {letter-spacing:.04em;color:#ffdfaf}
+.cup-list .is-me {background:linear-gradient(110deg,#523952,#323652);color:#fff1db}
+.cup-list small {font-size:10px;color:#ffcedd}
+.cup-list em {font-size:11px;color:#ada9c3;font-style:normal;text-align:right}
+.cup-list em.in {color:#9fead5}
+.cup-rules .cup-list {margin-top:9px}
+.cup-note,.cup-story,.cup-recap,.cup-notice {font-size:13px;line-height:1.65}
+.is-cup .cup-notice,#game .cup-notice {margin-bottom:11px;color:#ffbdca}
+.is-cup .cup-recap {border-left:3px solid #97e2d5;background:#9fe7de12;padding:7px 10px;margin:12px 0 0;border-radius:0 6px 6px 0}
+.cup-recap b {color:#a6efdc}
+.cup-recap p {color:#ded8eb}
+.cup-card {overflow:hidden;border-radius:5px 12px;border:1px solid #e6c482;background:linear-gradient(135deg,var(--shade),#201d30)}
+.cup-photo {display:flex;gap:3px;height:clamp(112px,25vh,210px);background:#e6c482}
+.cup-photo span {flex:1;overflow:hidden}
+.cup-photo img {width:100%;height:100%;object-fit:cover;object-position:50% 25%;display:block}
+.cup-medal {display:flex;align-items:center;padding:14px;gap:11px}
+.cup-medal .cup-crest {width:44px;height:44px}
+.cup-medal h3 {font-size:23px;color:#ffdfa5}
+.cup-medal small {display:block;color:#f4e6ec;font-size:12px}
+.cup-medal>div:last-child {margin-left:auto;text-align:right}
+.cup-collection {margin-top:13px}
+.cup-empty>svg {width:80px;color:#fbd696}
+.cup-prize-note {display:flex;align-items:center;gap:13px;font-size:13px;line-height:1.65;color:#ffe1a2;border:1px solid #89694f;background:linear-gradient(115deg,#463240,#3c3145);border-radius:4px 8px;padding:10px 12px;margin-top:11px}
+.cup-prize-note svg {width:31px;flex:none}
+#game .cup-badge svg {width:18px}
+#game .m-cup h2 {font-size:23px}
+#game .cup-note {margin-top:10px;color:#e6dded}
+.cup-batons {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.cup-batons span {position:relative;overflow:hidden;text-align:center;background:#141d34;border-radius:3px 7px;border:1px solid #46506a;font-size:11px}
+.cup-batons [aria-current] {border-color:#ffcf94;color:#ffdb9f}
+.cup-batons img {display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.cup-batons b {display:block;padding:4px 0;line-height:1.4}
+.cup-batons small {display:block;color:#b7e6e3;padding-top:4px}
+.cup-relay {display:flex;gap:11px;align-items:center;padding:10px 12px;margin:12px 0 0;background:#24324a;border:1px solid #5b6986;border-radius:4px 10px;font-size:13px}
+.cup-relay img {width:48px;height:48px;object-fit:cover;border:1px solid #dab883;border-radius:4px 8px;flex:none}
+.cup-relay b {color:#a6e9db;margin-right:9px}
+.cup-relay small {color:#d3cce0}
+.cup-relay p,.cup-conclusion p {margin:4px 0 0;color:#ffe9d1;line-height:1.6}
+.cup-conclusion {margin-block:12px}
+@media(max-width:680px) {
+  .app-overlay:has(.is-cup) {padding:6px}
+  .app-sheet.is-cup {max-height:calc(100dvh - 12px);padding-inline:12px}
+  .is-cup .sheet-heading {padding:7px 0}
+  .is-cup .sheet-heading h2 {font-size:19px}
+  .cup-banner {min-height:104px;padding:10px 29% 10px 11px}
+  .cup-banner-art {width:38%}
+  .cup-banner p {font-size:12px}
+  .cup-banner h3 {font-size:20px;letter-spacing:.01em}
+  .cup-banner small {font-size:10px}
+  .cup-columns {grid-template-columns:minmax(0,1fr);gap:0}
+  .is-cup h4,#game .m-cup h4 {margin:10px 0 6px;font-size:14px}
+  .cup-seed {margin-top:9px}
+  .cup-seed input {padding:6px 10px;font-size:16px}
+  .cup-schools {gap:5px}
+  .is-cup .cup-schools button {padding-block:5px;font-size:11px}
+  .cup-schools svg {width:23px;height:23px}
+  .cup-order {gap:4px}
+  .cup-order .cup-member b {font-size:11px}
+  .cup-member img {height:72px}
+  .editable .cup-member img{width:36px;height:36px}
+  .cup-order.editable li {min-height:45px;padding-block:4px}
+  .cup-order.editable .cup-member b {font-size:13px}
+  .cup-path li {padding:6px;gap:5px;font-size:12px;justify-content:center}
+  .cup-path li>b {font-size:14px}
+  .cup-path li small {font-size:10px}
+  .cup-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .cup-grid>div {padding:7px;line-height:1.4}
+  .cup-list li {padding:6px 8px;gap:6px}
+  .cup-rules {margin-top:8px;font-size:12px}
+  .cup-medal {gap:8px;padding:10px 7px}
+  .cup-medal .cup-crest {width:36px;height:36px}
+  .cup-medal h3 {font-size:17px}
+  .cup-medal small {font-size:10px}
+  .cup-medal b {font-size:13px}
+  .cup-photo {height:clamp(100px,31vw,180px)}
+  .cup-actions {padding:8px 0 11px;margin-top:9px}
+  .is-cup .cup-btn {font-size:13px;padding:8px 10px;min-width:0}
+}
+@media(max-width:365px){
+  .cup-crest {width:28px;height:28px}
+  .cup-order:not(.editable) .cup-member b,.cup-batons b {font-size:10px}
+  .cup-path li>b {display:none}
+  .cup-list li {font-size:12px;grid-template-columns:12px 25px 1fr auto 31px;gap:5px;padding-inline:5px}
+  .cup-grid>div {font-size:12px;gap:6px}
+  .cup-actions>span {font-size:10px}
+  .cup-relay {padding:8px;gap:6px}
+  .cup-relay b,.cup-relay small {display:block}
+}
+@media(max-height:510px) and (orientation:landscape){
+  .app-overlay:has(.is-cup) {padding:4px}
+  .app-sheet.is-cup {max-height:calc(100dvh - 8px);padding-inline:14px}
+  .is-cup .sheet-heading {padding:5px 0}
+  .is-cup .sheet-heading h2 {font-size:17px}
+  .cup-actions {padding:5px 0 8px;margin-top:7px}
+  .is-cup .cup-btn {min-height:35px;padding-block:5px}
+}
