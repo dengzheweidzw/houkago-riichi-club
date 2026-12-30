@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {Game, Rules, ROSTER, position} = require('./positions.cjs');
 
-const source=['cast','rooms','records','nationals','cup-save'].map(file=>
+const source=['cast','rooms','career','mastery','records','nationals','cup-save'].map(file=>
   fs.readFileSync(path.join(__dirname,'..','src',file+'.js'),'utf8')).join('\n');
 const slots = new Map();
 const key = name => 'saki.after.school.'+name;
@@ -135,6 +135,9 @@ async function run(){
     b=>b.records.recent[0].frames[0].hand[0]=34,
     b=>b.records.recent[0].options.characters[0]='unknown',
     b=>b.records.collection[name].first.role='unknown',
+    b=>b.records.career.hall[0].tile=35,
+    b=>b.records.career.quick=-1,
+    b=>b.records.career.yakuman=99,
     b=>b.preferences.lineup[1]=b.preferences.lineup[0],
     b=>b.preferences.voiceLanguage='auto',
     b=>b.preferences.winShow='yes',

@@ -204,7 +204,7 @@ html[data-motion=reduced] #lobby *{animation:none!important;transition:none!impo
   padding:4px 3px 9px;background:none;border:0;border-radius:0;
   border-bottom:2px solid transparent;color:#d7bfd5;font-size:14px;
 }
-#rec-root nav button[aria-pressed=true] {border-color:#f99dbb;color:#ffc1d2}
+#rec-root nav button[aria-pressed=true] {background:none;border-color:#f99dbb;color:#ffc1d2}
 #rec-root button:focus-visible {outline-offset:-1px}
 #rec-root button:disabled {cursor:default}
 #rec-scroll {
@@ -327,6 +327,11 @@ html[data-motion=reduced] #lobby *{animation:none!important;transition:none!impo
   .rec-achievements {grid-template-columns:repeat(2,1fr)}
   .rec-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+#rec-root .rec-medal-link {display:block;margin-top:12px;width:100%;text-align:left;color:#ffdc9e}
+@media(max-width:400px) {
+ #rec-root nav {gap:2px}
+ #rec-root nav button {font-size:clamp(11px,3.2vw,12px);white-space:nowrap}
+}
 
 /* Keep the current game and the next lineup visually separate. */
 .save-summary {
@@ -335,7 +340,7 @@ html[data-motion=reduced] #lobby *{animation:none!important;transition:none!impo
  font-size:13px;line-height:1.5;font-weight:650;font-variant-numeric:tabular-nums;
 }
 .club-nav {
- display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;
  margin:14px auto 0;padding:4px;border:1px solid #ffffff16;border-radius:11px;
  background:linear-gradient(102deg,#302433cc,#262431db);
 }

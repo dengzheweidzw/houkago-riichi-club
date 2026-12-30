@@ -14,18 +14,18 @@ ASSETS = ROOT / 'assets'
 TABLE_STYLES = (
     'table.css', 'anime-room.css', 'anime-board.css', 'fx.css', 'meld.css',
     'skills-state.css', 'waits.css', 'table-v2.css', 'skill-scene.css',
-    'board-finish.css', 'tile-finish.css', 'win-show.css', 'situation.css', 'national-felt.css', 'cup.css',
+    'board-finish.css', 'tile-finish.css', 'win-show.css', 'situation.css', 'national-felt.css', 'cup.css', 'career.css',
 )
 LOBBY_STYLES = (
     'lobby.css', 'records.css', 'lobby-v2.css', 'gallery.css', 'portraits.css',
     'draft-studio.css', 'scenery.css', 'feedback.css', 'cup-entry.css',
 )
 LOBBY_SCRIPTS = (
-    'cast.js', 'nationals.js', 'styles-ai.js', 'rules.js', 'tiles.js', 'records.js', 'schools.js', 'rooms.js',
+    'cast.js', 'nationals.js', 'styles-ai.js', 'rules.js', 'tiles.js', 'career.js', 'records.js', 'schools.js', 'rooms.js',
     'portrait-rigs.js', 'cup-save.js', 'lobby.js', 'cup-entry.js', 'gallery.js', 'portraits.js', 'skill-audio.js', 'music.js',
 )
 TABLE_SCRIPTS = (
-    'tactical.js', 'game.js', 'national-story.js', 'national-felt.js', 'cup.js', 'targets.js', 'banter.js', 'situation.js', 'fx.js', 'table.js', 'skill-lines.js',
+    'tactical.js', 'game.js', 'mastery.js', 'career-ui.js', 'national-story.js', 'national-felt.js', 'cup.js', 'targets.js', 'banter.js', 'situation.js', 'fx.js', 'table.js', 'skill-lines.js',
     'skill-nature.js', 'skill-magic.js', 'skill-sound.js', 'skill-scene.js', 'win-show.js',
 )
 VOICE_DIRS = ('voice', 'voice-ja')

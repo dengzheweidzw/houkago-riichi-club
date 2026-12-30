@@ -2670,3 +2670,138 @@ html[data-motion=reduced] .fx-host *,html[data-motion=reduced] .fx-host :before,
   .cup-actions {padding:5px 0 8px;margin-top:7px}
   .is-cup .cup-btn {min-height:35px;padding-block:5px}
 }
+
+/* Career cards use the same school crests and colours as team registration. */
+#career-view {--gold:#ffdf9e;--pale:#d8cadd;--mint:#a3e8da;--rule:#ffffff22;--ink:#1f1d30;min-width:0}
+#career-view :is(i,em){font-style:normal}
+#career-view small {font-size:12px;color:var(--pale)}
+#career-view .life-tabs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin-bottom:13px}
+#career-view .life-tabs button {padding:5px 2px;background:#241f32;border-color:#594860;color:#e7daee}
+#career-view .life-tabs [aria-pressed=true] {background:linear-gradient(135deg,#ffe2a4,#f8bd79);border-color:#ffe4aa;color:#442936}
+#career-view .life-tabs button:enabled:hover,#career-view .life-pages button:enabled:hover {filter:brightness(1.2)}
+.life-tip {margin:5px 0 10px;color:#dbcce0;font-size:12px;line-height:1.65}
+.life-head {display:flex;justify-content:space-between;gap:8px;align-items:center;margin:12px 0 7px;flex-wrap:wrap}
+#career-view .life-head h3 {margin:0;font-size:16px}
+.life-head>span {font-size:12px;color:var(--pale)}
+#career-view .life-head button {color:var(--mint);padding:0 4px;border:none;background:none;min-height:30px;font-size:12px}
+.life-hero {display:flex;align-items:center;position:relative;overflow:hidden;isolation:isolate;
+  background:linear-gradient(113deg,var(--shade),#292138 64%);padding:17px 21px;min-height:164px;
+  border:1px solid var(--accent);border-radius:4px 19px;box-shadow:inset 0 0 0 4px #130e241e}
+.life-hero:before {position:absolute;inset:0;content:'';z-index:-1;background:repeating-linear-gradient(125deg,transparent 0 16px,#fff1db08 16px 17px)}
+#career-view .life-hero button {position:absolute;right:0;top:0;width:49%;height:100%;border:none;border-radius:0;padding:0;background:transparent;
+  mask-image:linear-gradient(105deg,transparent 9%,#000 45%)}
+.life-hero img {width:100%;height:100%;object-fit:cover;object-position:center 28%;display:block}
+.life-hero>div {width:57%;z-index:1;pointer-events:none;text-shadow:0 1px 4px #241526;line-height:1.45}
+.life-hero small {display:flex;align-items:center;gap:6px}
+#career-view .life-hero small {color:#fbe6eb}
+.life-seal {width:24px;display:inline-grid;place-items:center;color:var(--accent)}
+.life-hero strong {display:block;margin:5px 0;font-size:clamp(19px,3vw,27px);line-height:1.28}
+.life-hero em {font-size:15px;color:var(--gold);white-space:nowrap}
+.life-hero b {color:var(--gold)}
+.life-bar {overflow:hidden;display:block;border-radius:5px;height:5px;background:#161621;margin:8px 0}
+.life-bar i {display:block;height:100%;background:linear-gradient(95deg,var(--accent,#fb97b9),#ffdc99);border-radius:5px}
+.life-quick,.life-bests {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}
+#career-view .life-quick button {border-radius:4px 10px;border:1px solid #705369;padding:8px 2px;background:linear-gradient(150deg,#53394f,#352b42)}
+#career-view .life-quick button:hover {border-color:#e5b991}
+.life-quick strong,.life-bests dd {display:block;color:var(--gold);font-size:20px;margin:0 0 2px;font-weight:750;line-height:1.4}
+.life-quick i {font-size:12px;font-weight:500;color:var(--pale)}
+.life-bests {grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+.life-bests>div {background:var(--ink);padding:9px 11px;border:1px solid var(--rule);border-radius:5px 10px;line-height:1.4}
+.life-bests dt {font-size:12px;color:#f0e2ed}
+.life-bests dd {margin:4px 0;color:var(--mint);font-size:18px}
+#career-view .life-bests small {font-size:11px}
+.life-streak {border-bottom:1px solid var(--rule);font-size:12px;text-align:center;color:#e6d6e6;padding:10px 0}
+.life-filters,.life-pages {display:flex;align-items:center;gap:8px;justify-content:space-between;font-size:13px;margin:12px 0}
+.life-filters select {min-width:0;flex:1;max-width:49%;border-radius:6px;color:#fff2f3;background:#262133;border:1px solid #705b73;padding:8px 6px;min-height:38px;font:inherit}
+.life-filters span {color:var(--gold);font-size:12px;flex:1}
+.life-filters span+select {flex:none;max-width:46%}
+.life-pages button:disabled {opacity:.43}
+.life-medals,.life-roster {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.life-medals article,#career-view .life-roster button {border-radius:4px 12px;border:1px solid var(--rule);background:var(--ink);display:flex;align-items:center;gap:11px;padding:11px;text-align:left}
+.life-medals article>div,.life-roster button>span {flex:1;min-width:0}
+.life-medals article.earned {border-color:#ac815d;background:linear-gradient(135deg,#513542,#352a3d)}
+.life-medals article>svg {width:25px;color:#84748f;flex:none}
+.life-medals article.earned :is(svg,b,em) {color:var(--gold)}
+.life-medals article.secret {background:#242134;border-style:dashed;color:#c8bcd8}
+.life-medals b,.life-roster button b {display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:3px;font-size:14px}
+.life-medals em,.life-roster em {font-size:12px;font-weight:550;color:var(--mint)}
+.life-medals small,.life-roster small,.life-event small,.life-hand small {display:block;margin-top:3px;line-height:1.45}
+.life-medals .life-bar,.life-roster .life-bar {height:4px;background:#48394e;margin:7px 0 0}
+#career-view .life-roster button {border-left:2px solid var(--accent);background:linear-gradient(115deg,var(--shade),#272337 42%);padding:9px;gap:9px}
+#career-view .life-roster button:hover {border-color:var(--accent)}
+.life-roster img {width:58px;height:66px;object-fit:cover;object-position:50% 25%;border-radius:3px 9px}
+.life-empty {display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px 15px;
+  border:1px dashed #826679;border-radius:5px 18px;background:radial-gradient(ellipse at top,#56354bb0,#211d30)}
+.life-empty svg {width:43px;color:#d6a875;margin-bottom:12px}
+.life-empty strong {font-size:17px;color:var(--gold)}
+.life-event,.life-hand,.life-teams {background:#231d2e;border:1px solid #60495d;border-radius:4px 12px;padding:11px 13px;margin-top:9px}
+.life-hand {background:linear-gradient(130deg,var(--shade) -75%,#231e31 66%);border-color:#99725d}
+.life-hand header,.life-event>summary {display:flex;align-items:center;gap:10px}
+.life-hand header {margin-bottom:12px}
+.life-hand header img {width:46px;height:46px;border-radius:50%;border:1px solid var(--accent);object-fit:cover;object-position:50% 20%}
+.life-hand header b,.life-event strong {font-size:16px;color:var(--gold)}
+.life-hand header strong,.life-event>summary span:last-child {margin-left:auto;text-align:right}
+.life-hand .rec-tiles {margin-bottom:9px;row-gap:7px}
+.life-hand>b span {display:inline-block}
+#career-view .life-hand .rec-tiles {container-type:inline-size;column-gap:1px}
+#career-view .life-hand .rec-tile {width:clamp(15px,calc((100cqw - 21px)/14),30px)}
+.life-hand .rec-meld {gap:1px}
+.is-cup .cup-meta {flex-wrap:wrap}
+.is-cup .cup-meta button {white-space:nowrap}
+.life-event summary,.life-teams summary {cursor:pointer;min-height:32px;align-content:center;color:var(--mint);font-weight:650}
+.life-event>summary {color:#fff3f6;list-style:none}
+.life-event>summary::after {content:'＋';font-size:18px;color:#efc0d3}
+.life-event[open]>summary::after {content:'−'}
+.life-event small {font-weight:400}
+.life-event section {padding:10px 0;border-top:1px solid var(--rule);margin-top:8px;font-size:13px}
+.life-event section>b {color:var(--gold)}
+.life-event p {margin:5px 0;color:var(--pale);font-size:12px}
+.life-event ol {padding:0;margin:6px 0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:5px;counter-reset:team}
+.life-event li {display:flex;align-items:center;gap:5px;padding:6px 7px;background:#302a3f;border-radius:4px;counter-increment:team}
+.life-event li::before {content:counter(team);color:var(--pale);font-style:italic}
+.life-event li.mine {color:var(--accent);box-shadow:inset 2px 0 var(--accent)}
+.life-event li b {margin-left:auto}
+#game .career-result {display:block;text-align:left;position:relative;width:100%;margin-top:10px;border:1px solid #786080;
+  background:linear-gradient(115deg,#463649,#2b2b44);color:#fee0ae;padding:9px 28px 9px 11px;border-radius:4px 9px;font-size:13px;line-height:1.55}
+.career-result span {display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 7px}
+.career-result b {color:#fff1fa}
+.career-result small {display:block;color:#b3edde;font-size:12px;margin-top:2px}
+.career-result::after {content:'›';font-size:19px;position:absolute;top:50%;right:10px;transform:translateY(-50%)}
+@media(max-width:690px){
+ .life-medals,.life-roster {grid-template-columns:minmax(0,1fr)}
+ .life-bests {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .life-bests>div {padding:7px 9px}
+ .life-bests dd {margin:1px 0}
+ .life-hero {padding:12px;min-height:130px}
+ .life-hero>div {width:63%;font-size:12px}
+ #career-view .life-hero small {font-size:11px}
+ .life-hero .life-seal,.life-hero .school-crest {width:17px;height:18px}
+ .life-hero strong {font-size:19px}
+ .life-hero em {font-size:13px}
+ .life-quick,.life-bests {gap:4px}
+ .life-quick strong {font-size:17px}
+ #career-view .life-quick small {font-size:11px}
+ .life-hand,.life-event,.life-teams {padding:9px}
+ .life-event ol {grid-template-columns:1fr}
+ .life-hand header img {width:38px;height:38px}
+ .life-hand header b,.life-event strong {font-size:14px}
+ .life-hero,.life-head,.life-quick,.life-filters {margin-block:6px}
+ #career-view .life-tabs {gap:3px;margin-bottom:8px}
+ #career-view .life-tabs button {font-size:12px;padding-inline:0}
+ .life-medals article {padding:9px}
+ .life-filters {gap:4px}
+ .life-filters select {font-size:13px}
+}
+@media(max-width:365px){
+ .life-event>summary,.life-hand header {gap:5px}
+ .life-event .life-seal {display:none}
+ #career-view .life-event small,#career-view .life-hand small {font-size:11px}
+ .life-quick strong {font-size:16px}
+ #career-view .life-quick small {font-size:10px}
+ .life-hero>div {width:69%}
+ #career-view .life-hero small {font-size:10px}
+ .life-hero strong {font-size:17px}
+ .life-roster img {width:44px;height:60px}
+ #career-view .life-roster em {font-size:11px}
+ #career-view .life-teams th,#career-view .life-teams td {font-size:11px}
+}

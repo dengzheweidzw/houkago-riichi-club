@@ -685,7 +685,7 @@ const app=(()=>{
    +entry('自摸与荣和','自己摸到和牌张选「自摸」。他人打出和牌张可选「荣和」，由放铳者付款。')
    +entry('操作设置','在牌桌或暂停菜单里可开启「自动和牌」或「不鸣牌」。不鸣牌时仍可荣和。关闭「自动理牌」后，出牌时可手动交换手牌位置。')
    +entry('键盘操作','用 ← → 选牌，Enter 确认，Esc 取消选择或暂停。R 立直，S 技能，W 和牌。P 跳过鸣牌，有荣和机会时此快捷键无效。')
-   +entry('复盘与重赛','在大厅查看「个人战绩」和「役种图鉴」。用「牌谱复盘」回看牌局，或按原规则和种子重新挑战同一副起始牌山。不同选择会改变后续进程。');
+   +entry('复盘与重赛','打开「雀士生涯」查看熟练度、成就、役满纪念馆和历届赛果。大厅另有「个人战绩」和「役种图鉴」。用「牌谱复盘」回看牌局，或按原规则和种子重新挑战同一副起始牌山。不同选择会改变后续进程。');
   }else if(index===1){
    body=entry('吃、碰、杠','吃只可用上家的舍牌凑顺子。碰可用任一家舍牌凑刻子。四张同牌可杠，开杠后翻新宝牌指示牌，并摸一张岭上牌。')
    +entry('役与宝牌','本作支持食断。役牌刻子、断幺九、立直等可提供役。宝牌按指示牌的下一张计算，单靠宝牌无法和牌。')
@@ -836,7 +836,11 @@ const app=(()=>{
  $('play').onclick=()=>{if(saved){sound();enterTable(()=>Table.resume(saved))}else requestStart()};
  $('setup').onclick=e=>{sound();showSettings(e.currentTarget)};$('openGuide').onclick=e=>{sound();showRules(0,e.currentTarget)};
  for(const button of document.querySelectorAll('[data-records]')){
-  button.onclick=()=>{sound();Records.open(button.dataset.records,button)};
+  button.onclick=()=>{
+   sound();
+   const open=()=>Records.open(button.dataset.records,button);
+   if(button.dataset.records==='career')enterTable(open);else open();
+  };
  }
  $('toggleSound').onclick=()=>toggleSound();
  Rooms.start(cfg,remember);

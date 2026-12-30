@@ -494,6 +494,20 @@ const Table = (() => {
     const legacy=state.historyIncomplete?'<p>旧存档中更早的对局未记录。</p>':'';
     return '<section class="m-recap"><h3>逐局回顾</h3><p>展开查看四家得失。本局净变动包含本局投入的立直棒。</p>'+legacy+hands+'</section>';
   }
+  function careerResult(final=false){
+    const p=Records.growth(state);
+    if(!p)return '';
+    const earned=final?p.cupMedals:p.medals;
+    const titles=earned?.length?'解锁「'+earned.slice(0,2).map(esc).join('」「')+'」'+(earned.length>2?'等 '+earned.length+' 项成就':''):'';
+    const lines=final?[titles]:[p.records?.join(' · '),titles];
+    if(!final&&p.storageError)lines.push('战绩仅在本次会话保留，请从大厅导出备份');
+    const detail=lines.filter(Boolean).join(' · ');
+    const label=final?'全国大赛':char(state.players[0].character).name+'　+'+p.xp+' 经验';
+    if(final?!detail:!p.xp)return '';
+    return '<button class="career-result" data-ui="career"><span><b>'+label+'</b>'+
+      (final?'':(p.up?'升至 ':'')+'Lv.'+p.level+' · '+esc(p.title))+'</span>'+
+      (detail?'<small>'+detail+'</small>':'')+'</button>';
+  }
   function results(){
     const review='<button class="m-btn" data-ui="review">牌谱复盘</button>';
     if(state.phase==='over'){
@@ -503,7 +517,7 @@ const Table = (() => {
       const kicker=cup?'全国大赛 · '+Nationals.names[state.nationalStage]:'终场顺位';
       return dialog(resultHeading(icon('crown',16)+' '+kicker,cup?.title||'第'+['一','二','三','四'][rank-1]+'位',
         (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+
-        (cup?cup.message:situation.result(state))+scores(null,true)+matchRecap()+
+        (cup?cup.message+careerResult(true):situation.result(state))+scores(null,true)+matchRecap()+
         '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button>'+review+
         (cup?cup.button:'<button class="m-btn m-play" data-ui="replay">再来一场</button>')+'</div>','m-result');
     }
@@ -514,7 +528,7 @@ const Table = (() => {
     const unlocked=Records.unlocked(state);
     const achievement=unlocked.length?'<p class="m-first-yaku"><b>图鉴首次达成</b>'+esc(unlocked.join(' · '))+'</p>':'';
     const next=r.final?'查看最终顺位':state.mode==='team'?'交棒给'+char(state.teams[0][state.roundIndex+1]).name:'进入下一局';
-    return dialog(resultHeading(icon('flag',15)+' '+stageLabel()+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+situation.result(state)+scores(r.delta,false)+Cup.relay(state)+
+    return dialog(resultHeading(icon('flag',15)+' '+stageLabel()+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+situation.result(state)+scores(r.delta,false)+Cup.relay(state)+careerResult()+
       '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(savedOK()===false?'返回大厅':'保存退出')+'</button>'+review+
       '<button class="m-btn m-play" data-ui="next">'+esc(next)+'</button></div>','m-result m-tier-'+tier);
   }
@@ -822,9 +836,21 @@ const Table = (() => {
         leave();Cup.open(b.dataset.ui==='prizes');return;
       case 'next':
         waitsOpen=false;TableFX.reset();Game.next(state);
-        if(inCup()&&state.phase==='over')CupSave.finish(state);
+        if(inCup()&&state.phase==='over'&&!Records.finishCup(state)){
+          state.phase='result';
+          save();
+          render();
+          root().querySelector('.m-dialogbuttons')?.insertAdjacentHTML('beforebegin','<p role="alert">赛程与结算数据不一致，请保存退出并从全国大赛继续。</p>');
+          return;
+        }
         situation.begin(state);resetChoice();save();
         if(state.skills&&state.mode==='team'&&state.phase!=='over')SkillAudio.prepare(state.players.map(p=>p.character));break;
+      case 'career':{
+        const p=Records.growth(state);
+        const section=p?.records?.includes('役满入馆')&&state.phase!=='over'?'hall':
+          p?.medals?.length||p?.cupMedals?.length?'medals':'home';
+        Records.open('career',b,state,section);return;
+      }
       case 'review':Records.open('review',b,state);return;
       case 'replay':{
         const settings=Game.optionsFor(state);

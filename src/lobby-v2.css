@@ -5,7 +5,7 @@
  font-size:13px;line-height:1.5;font-weight:650;font-variant-numeric:tabular-nums;
 }
 .club-nav {
- display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;
  margin:14px auto 0;padding:4px;border:1px solid #ffffff16;border-radius:11px;
  background:linear-gradient(102deg,#302433cc,#262431db);
 }

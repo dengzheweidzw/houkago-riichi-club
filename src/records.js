@@ -7,7 +7,7 @@ const Records = (() => {
     table: 'saki.after.school.table.v2',
     nationals: 'saki.after.school.nationals.v1'
   };
-  const tabs = {stats:'个人战绩', yaku:'役种图鉴', review:'牌谱复盘', backup:'存档管理'};
+  const tabs = {career:'雀士生涯',stats:'个人战绩', yaku:'役种图鉴', review:'牌谱复盘', backup:'存档管理'};
   const modes = {single:'一局战', east:'东风战', team:'团体战'};
   const seatNames = ['自己','下家','对家','上家'];
   const recentLimit = 30;
@@ -37,7 +37,7 @@ const Records = (() => {
     };
   }
 
-  let temporary, storageError = false, lastId, lastUnlocks=[];
+  let temporary, storageError = false, lastId, lastUnlocks=[], progress, cupMedals=[];
   function read(key) {
     try { return JSON.parse(localStorage.getItem(keys[key])); }
     catch { return null; }
@@ -45,7 +45,9 @@ const Records = (() => {
   function load() {
     if(temporary)return temporary;
     const data=read('records');
-    return validRecords(data) ? data : blank();
+    const saved=validRecords(data)?data:blank();
+    Career.ensure(saved);
+    return saved;
   }
   function persist(data) {
     try {
@@ -69,8 +71,7 @@ const Records = (() => {
       yaku:result.scoring.yaku.map(([name])=>name), limit:result.scoring.limit
     };
   }
-  function addWin(data,s,at) {
-    const win=trophy(s,at);
+  function addWin(data,s,win) {
     data.wins++;
     data.points+=win.points;
     data.best=Math.max(data.best,win.points);
@@ -95,14 +96,30 @@ const Records = (() => {
   function unlocked(s) {
     return s?.result && resultId(s)===lastId ? lastUnlocks.filter(name=>allYaku.includes(name)) : [];
   }
+  const medals=data=>Mastery.achievements(data,CupSave.awards,CupSave.archive(false));
+  function earned(data) {
+    return medals(data).filter(m=>m.earned).map(m=>m.title);
+  }
+  function finishCup(s) {
+    const data=load(),before=new Set(earned(data));
+    if(!CupSave.finish(s))return false;
+    cupMedals=earned(data).filter(title=>!before.has(title));
+    return true;
+  }
+  function growth(s){
+    return s?.result&&lastId===resultId(s)?{...progress,cupMedals,storageError}:null;
+  }
   function capture(s) {
     if(!s?.result || !['result','over'].includes(s.phase))return;
     const me=s.players[0], r=s.result, id=resultId(s);
     if(id===lastId)return;
     lastId=id;
     const data=load();
+    progress=null;cupMedals=[];lastUnlocks=[];
     const previous=data.recent.find(row=>row.id===id);
-    if(previous){lastUnlocks=previous.unlocked;return;}
+    const career=data.career;
+    if(previous||career[Career.slot(s)]===id){lastUnlocks=previous?.unlocked||[];return;}
+    const before=new Set(earned(data)),level=Mastery.level(data.roles[me.character]);
 
     const at=Date.now(), won=(r.winners || [r.winner]).includes(0);
     const stats=data.roles[me.character] ||= {hands:0,wins:0,activated:0,applied:0};
@@ -117,7 +134,8 @@ const Records = (() => {
       stats.activated++;
       if(me.skillStatus==='applied'){data.applied++;stats.applied++;}
     }
-    lastUnlocks=won ? addWin(data,s,at) : [];
+    const win=won?trophy(s,at):null;
+    lastUnlocks=won?addWin(data,s,win):[];
     if(r.final){
       const place=Game.rankOrder(s).indexOf(0);
       data.matches++;
@@ -135,6 +153,10 @@ const Records = (() => {
       frames:s.reviewFrames || [], log:s.log.slice(), options:s.seed ? Game.optionsFor(s) : null,
       scores:s.players.map(player=>player.score), yaku:r.scoring?.yaku.map(([name])=>name) || []
     };
+    const records=Career.capture(career,s,row,win);
+    const after=Mastery.level(stats);
+    progress={xp:after.xp-level.xp,level:after.level,up:after.level>level.level,title:after.title,
+      medals:earned(data).filter(title=>!before.has(title)),records};
     data.recent.unshift(JSON.parse(JSON.stringify(row)));
     data.recent.length=Math.min(data.recent.length,recentLimit);
     persist(data);
@@ -145,16 +167,12 @@ const Records = (() => {
   function statsPage(data) {
     const mean=data.ranks.reduce((sum,n,i)=>sum+n*(i+1),0);
     const roles=Object.entries(data.roles).sort((a,b)=>b[1].hands-a[1].hands || b[1].wins-a[1].wins);
-    const awards=CupSave.data.awards;
+    const awards=CupSave.awards;
     const titles=awards.reduce((sum,a)=>sum+a.wins,0);
     const champions=awards.length?'<h3>全国大赛 · '+points(titles)+' 次夺冠</h3>'+
       '<table><thead><tr><th>学校</th><th>冠军</th><th>最近夺冠积分</th></tr></thead><tbody>'+
       awards.map(a=>'<tr><th scope="row">'+escape(a.school)+'</th><td>'+points(a.wins)+'</td><td>'+
         points(a.score)+'</td></tr>').join('')+'</tbody></table>':'';
-    const achievements=[
-      ['初次和牌',data.wins>0],['单局八千点',data.best>=8000],['三连冠',data.longest>=3],
-      ['役满达成',data.topYakuman>=1],['复合或双倍',data.topYakuman>=2],['校际冠军',data.teamFirst>0],['全国冠军',titles>0]
-    ];
     const headline='<dl class="rec-metrics rec-head">'+metric('完赛场次',points(data.matches))+
       metric('平均顺位',data.matches?(mean/data.matches).toFixed(2):'—')+
       metric('一位率',rate(data.ranks[0],data.matches))+metric('最长连冠',points(data.longest))+'</dl>';
@@ -172,8 +190,7 @@ const Records = (() => {
     return headline+distribution+'<div class="rec-ranks">'+ranks+'</div>'+basics+
       note('每小局结算后计入战绩，完赛时记录顺位。全国大赛按实际参加的场次统计，另一桌的模拟赛果不计入战绩。和牌点不含本场和供托。')+
       champions+
-      '<h3>成就</h3><div class="rec-achievements">'+achievements.map(([title,earned])=>
-        '<span class="'+(earned?'is-earned':'')+'">'+(earned?'✓ ':'')+title+'</span>').join('')+'</div>'+history;
+      '<button class="rec-medal-link" data-career-link="medals">查看全部生涯成就　›</button>'+history;
   }
 
   function firstWin(name,entry) {
@@ -359,6 +376,8 @@ const Records = (() => {
       if(!allYaku.includes(name)||!natural(entry.count)||!object(w)||!role(w.role)||!natural(w.at)||
         !int(w.points)||!tiles(w.hand)||!array(w.melds,tiles,4)||!textList(w.yaku)||(w.tile!=null&&!validTile(w.tile)))return false;
     }
+    if(d.career!==undefined&&(!Career.valid(d.career)||d.career.legacyHands>d.hands||
+      d.career.tsumo+d.career.ron>d.wins||d.career.yakuman+d.career.counted>d.wins))return false;
     return array(d.recent,r=>object(r) && typeof r.id==='string' && natural(r.at) && int(r.net) &&
       lineup(r.characters) && four(r.scores,int) && Object.hasOwn(modes,r.mode) && textList(r.log) &&
       textList(r.yaku) && textList(r.unlocked) && array(r.frames,validFrame,4) &&
@@ -411,7 +430,7 @@ const Records = (() => {
     }
     if(data.nationals)CupSave.reload();
     temporary=null;
-    lastId=null;
+    lastId=null;progress=null;cupMedals=[];
   }
   function cupSummary({cup,game,awards}) {
     const trophies=awards.reduce((n,a)=>n+a.wins,0);
@@ -425,9 +444,10 @@ const Records = (() => {
     return '<h3>本机存档</h3>'+note('已记录 '+data.matches+' 场比赛、'+data.hands+' 小局和 '+Object.keys(data.collection).length+' 种役。'+
       (save?'当前有一份'+modes[save.mode]+'进度。':'没有普通对局进度。')+
       '牌谱保留最近 '+recentLimit+' 小局。清除浏览器数据前，请先导出备份。')+
+      note('已收藏 '+data.career.hall.length+' 手役满牌型，保留 '+(CupSave.data.archive?.entries.length||0)+' 届全国大赛详细战报。')+
       note(cupSummary(CupSave.data))+
       (CupSave.ok?'':note('全国大赛未能正常读写本机存档。离开前请先导出本次会话中的数据。'))+
-      '<div class="rec-box"><h4>导出备份</h4>'+note('备份包含战绩、图鉴、近期牌谱、设置、普通牌局、全国大赛进度和冠军奖励。网页版与离线版都能恢复。')+
+      '<div class="rec-box"><h4>导出备份</h4>'+note('备份包含战绩、生涯纪录、役满纪念馆、图鉴、近期牌谱、设置、普通牌局、全国大赛进度、历届战报和冠军奖励。网页版与离线版都能恢复。')+
       '<button type="button" data-export>保存备份文件</button></div>'+
       '<div class="rec-box"><h4>从文件恢复</h4>'+note('先选择备份查看内容，确认后才会覆盖本机数据并重新载入。')+
       '<button type="button" data-select-file>选择备份文件</button><input hidden id="rec-file" type="file" accept=".json,application/json">'+
@@ -458,10 +478,14 @@ const Records = (() => {
         if(file.size>8*1024*1024)throw Error('Too large');
         const data=parseBackup(await file.text());
         if(current!==revision || !status.isConnected)return;
-        const scope=data.nationals?'战绩、图鉴、设置、普通牌局、全国大赛进度和冠军奖励':
-          data.records?'战绩、图鉴、设置与普通牌局':'当前牌局进度';
+        const scope=data.nationals?'战绩与生涯、图鉴、设置、普通牌局、全国大赛进度、历届战报和冠军奖励':
+          data.records?'战绩与生涯、图鉴、设置与普通牌局':'当前牌局进度';
+        const history=data.records?.career?.hall.length;
+        const savedEvents=data.nationals?.archive?.entries.length;
         const info=data.records?data.records.matches+' 场完赛 · '+data.records.hands+' 小局 · '+Object.keys(data.records.collection).length+' 种役　':'';
         status.innerHTML=note(info+(data.game?'包含'+modes[data.game.mode]+'进度':'备份中没有普通牌局进度'))+
+          (history!==undefined?note('备份中有 '+history+' 手役满牌型'+(data.nationals?'、'+(savedEvents||0)+' 届已归档的详细战报':'')+'。'):'')+
+          (data.records&&!data.records.career?note('这份旧备份没有生涯明细。恢复后会按旧战绩重算熟练度与成就，并从图鉴找回可确认的役满。'):'' )+
           note(data.nationals?cupSummary(data.nationals):'旧备份不包含全国大赛。本机的赛事进度和冠军奖励将保留。')+
           '<strong>确认覆盖本机的'+scope+'？</strong><div class="rec-frames"><button type="button" data-cancel>取消</button>'+
           '<button type="button" data-apply>确认恢复并重载</button></div>';
@@ -474,17 +498,24 @@ const Records = (() => {
     };
   }
 
-  function open(section='stats',opener,currentState) {
+  function open(section='stats',opener,currentState,part) {
     if(currentState)capture(currentState);
     const data=load();
-    const allowed=currentState?['review','stats','yaku']:Object.keys(tabs);
+    const allowed=currentState?['career','stats','yaku','review']:Object.keys(tabs);
     const nav=allowed.map(key=>'<button type="button" data-record-tab="'+key+'" aria-pressed="'+(section===key)+'">'+tabs[key]+'</button>').join('');
     app.showSheet('雀士档案','<div id="rec-root"><nav aria-label="雀士档案">'+nav+'</nav><div id="rec-scroll"></div></div>','records',opener);
     const root=$('rec-root'), body=$('rec-scroll');
     const pages={stats:statsPage,yaku:yakuPage,review:reviewPage,backup:backupPage};
     let row, frame;
-    function show(key) {
-      body.innerHTML=(storageError?note('浏览器未能保存战绩，请在离开前导出备份。'):'')+pages[key](data);
+    function show(key,part){
+      const warning=storageError?note('浏览器未能保存战绩，请在离开前导出备份。'):'';
+      if(key==='career'){
+        body.innerHTML=warning+'<div id="career-view"></div>';
+        CareerUI.mount($('career-view'),body,data,{escape,tile,points,dateLabel,medals:medals(data),
+          recent:currentState?[...(progress?.medals||[]),...cupMedals]:[]},part);
+        return;
+      }
+      body.innerHTML=warning+pages[key](data);
       body.scrollTop=0;
       if(key==='backup')setupBackup(body);
       if(key==='review' && data.recent.length){
@@ -500,9 +531,15 @@ const Records = (() => {
     root.onclick=e=>{
       const button=e.target.closest('button');
       if(!button || button.disabled)return;
-      if(button.dataset.recordTab){
-        for(const item of root.querySelectorAll('[data-record-tab]'))item.setAttribute('aria-pressed',String(button===item));
-        show(button.dataset.recordTab);
+      if(button.dataset.recordTab||button.dataset.careerLink){
+        const key=button.dataset.recordTab||'career';
+        const switchPage=()=>{
+          if($('rec-root')!==root)return;
+          for(const item of root.querySelectorAll('[data-record-tab]'))item.setAttribute('aria-pressed',String(item.dataset.recordTab===key));
+          show(key,button.dataset.careerLink);
+        };
+        if(key==='career'&&typeof CareerUI==='undefined')app.enterTable(switchPage);
+        else switchPage();
       }else if(button.dataset.yaku){
         const name=button.dataset.yaku;
         for(const item of root.querySelectorAll('[data-yaku]:enabled'))item.setAttribute('aria-pressed',String(button===item));
@@ -521,7 +558,7 @@ const Records = (() => {
         $('rec-decision').querySelector('[data-recut="'+index+'"]').focus({preventScroll:true});
       }
     };
-    show(section);
+    show(section,part);
   }
-  return {capture,open,unlocked,validGame};
+  return {capture,open,unlocked,validGame,growth,finishCup};
 })();

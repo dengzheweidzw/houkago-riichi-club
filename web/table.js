@@ -1583,6 +1583,333 @@ const Game = (() => {
     stageName,school,optionsFor};
 })();
 
+// Recompute from lifetime counters only. No recent-game window, current streak,
+// active squad or "latest victory" score may revoke a medal on the next deal.
+const Mastery = (() => {
+  const thresholds=[0,10,50,120,240,400,650,1000,1500,2200,3200];
+  const titles=['未出场','初次同桌','社团新人','常驻队员','默契搭档','校队主力','王牌选手','赛场名将','全国强手','巅峰雀士','终身挚友'];
+  function level(stats={}){
+    const {hands=0,wins=0,applied=0}=stats;
+    const xp=10*hands+15*wins+5*applied;
+    let n=0;
+    while(xp>=thresholds[n+1])n++;
+    return {level:n,xp,floor:thresholds[n],next:thresholds[n+1]??null,title:titles[n]};
+  }
+
+  // A school challenge asks the player to win a hand with every member.
+  // Store only the school and the title here so squad membership follows the roster.
+  const schools=[
+    ['清澄高校','社团日志'],['龙门渕高校','月下聚光灯'],['风越女子高校','迎风五人'],
+    ['阿知贺女子学院','山顶重聚'],['白糸台高校','白糸台列阵'],['千里山女子高校','远望千里'],
+    ['鹤贺学园','五人同车'],['永水女子高校','五色结绳'],['姬松高校','浪速合拍'],['宫守女子高校','画里有你']
+  ];
+  function achievements(data={},awards=[],archive={}){
+    const {roles={},ranks=[0,0,0,0],career={},collection={}}=data;
+    const roster=ROSTER.map(c=>({...roles[c.id],id:c.id,school:c.school,name:c.name,playstyle:c.playstyle,level:level(roles[c.id]).level}));
+    const count=filter=>roster.filter(filter).length;
+    const breadth=(field,filter)=>new Set(roster.filter(filter).map(c=>c[field])).size;
+    const yaku=name=>collection[name]?.count||0;
+    const medals=[];
+    let group;
+    const add=(id,title,desc,value=0,target=1,hidden=false)=>{
+      medals.push({id,group,title,desc,value,target,earned:value>=target,hidden});
+    };
+    const set=(id,title,names,hidden=false)=>{
+      const list=names.split('、');
+      add(id,title,'分别达成'+names,list.filter(name=>yaku(name)>0).length,list.length,hidden);
+    };
+    group='牌桌足迹';
+    add('sit','入部申请','完成第 1 小局',data.hands);
+    add('practice','放学后的约定','累计完成 100 小局',data.hands,100);
+    add('thousand','千局手记','累计完成 1,000 小局',data.hands,1000);
+    add('finish','有始有终','完整打完 1 场比赛',data.matches);
+    add('season','常驻牌桌','完整打完 50 场比赛',data.matches,50);
+    add('first','登上首位','以第一名完赛',ranks[0]);
+    add('podium','前二常客','累计 20 场名列前二',ranks[0]+ranks[1],20);
+    add('gold','金牌常客','累计 30 场获得第一',ranks[0],30);
+    add('triple','三连冠','连续 3 场获得第一',data.longest,3);
+    add('streak','势不可挡','连续 5 场获得第一',data.longest,5,true);
+
+    group='和牌纪录';
+    add('win','初次和牌','第一次和牌',data.wins);
+    add('century','百次和牌','累计和牌 100 次',data.wins,100);
+    add('tsumo','手到牌来','累计自摸 10 次',career.tsumo,10);
+    add('ron','正中听口','累计荣和 10 次',career.ron,10);
+    add('eight','单局八千点','单次和牌达到 8,000 点',data.best,8000);
+    add('sixteen','打点翻倍','单次和牌达到 16,000 点',data.best,16000);
+    add('thirtytwo','一锤定音','单次和牌达到 32,000 点',data.best,32000);
+    add('million','百万点纪念','累计和牌点数达到 1,000,000 点',data.points,1000000);
+    add('comeback','终局翻盘','末局逆转至少 4,000 点差夺冠',career.comeback,4000);
+    add('upset','奇迹逆转','末局逆转至少 12,000 点差夺冠',career.comeback,12000,true);
+
+    group='役种研习';
+    add('book','图鉴初成','点亮 10 种役',Object.keys(collection).length,10);
+    add('library','博闻强记','点亮 30 种役',Object.keys(collection).length,30);
+    set('basic','门前的功课','立直、平和、断幺九、门前清自摸和');
+    set('dragons','三元齐聚','役牌·白、役牌·发、役牌·中');
+    set('winds','八面来风','自风牌、场风牌');
+    set('pairs','对子收藏家','七对子、对对和');
+    set('straight','顺子练习曲','三色同顺、一气通贯、一杯口');
+    set('flush','一色到底','混一色、清一色');
+    set('terminals','两端相逢','混全带幺九、纯全带幺九、混老头');
+    set('cups','举杯再会','一杯口、二杯口',true);
+
+    group='和牌时机';
+    add('declaration','千点宣言','累计宣言立直 10 次',data.riichi,10);
+    add('open','鸣牌节奏','累计 10 小局有副露',data.called,10);
+    add('fast','速攻开场','在自己的前 5 摸内自摸',Number(career.fastest>0&&career.fastest<=5));
+    add('double-riichi','开局亮剑','达成两立直',yaku('两立直'));
+    add('ippatsu','一击即中','达成一发',yaku('一发'));
+    add('rinshan','杠后的花','达成岭上开花',yaku('岭上开花'));
+    add('chankan','抢先一步','达成抢杠',yaku('抢杠'));
+    add('last','最后一张','达成海底摸月或河底捞鱼',yaku('海底摸月')+yaku('河底捞鱼'));
+    set('last-pair','水月相映','海底摸月、河底捞鱼',true);
+    add('nagashi','独行牌河','达成流局满贯',yaku('流局满贯'),1,true);
+
+    group='役满挑战';
+    add('yakuman','役满达成','达成一次役满（不含累计役满）',Number(data.topYakuman>=1));
+    add('double','复合或双倍','单次和牌达到 2 倍役满',data.topYakuman,2);
+    add('counted','积少成多','达成累计役满',yaku('累计役满'));
+    add('hat-trick','役满常客','累计达成 3 次役满（不含累计役满）',career.yakuman,3);
+    add('kokushi','十三幺九','达成国士无双或国士无双十三面',yaku('国士无双')+yaku('国士无双十三面'));
+    add('ankou','深藏不露','达成四暗刻或四暗刻单骑',yaku('四暗刻')+yaku('四暗刻单骑'));
+    add('daisangen','三龙聚首','达成大三元',yaku('大三元'));
+    add('honors','风云际会','达成小四喜、大四喜或字一色',yaku('小四喜')+yaku('大四喜')+yaku('字一色'));
+    add('opening','天地之间','达成天和或地和',yaku('天和')+yaku('地和'),1,true);
+    add('stack','三倍奇迹','单次和牌达到 3 倍役满',data.topYakuman,3,true);
+
+    group='雀士默契';
+    const played=c=>c.hands>0, won=c=>c.wins>0;
+    const highest=Math.max(...roster.map(c=>c.level));
+    add('rotation','换人上场','让 5 位不同雀士各打完至少一小局',count(played),5);
+    add('campus','十校交流','每所学校至少有 1 人出场',breadth('school',played),10);
+    add('complete','全员签到','50 位雀士全部出场',count(played),50);
+    add('style','各有所长','四种打法各有至少 1 人和牌',breadth('playstyle',won),4);
+    add('ensemble','十校开花','每所学校至少有 1 人和牌',breadth('school',won),10);
+    add('partner','默契初成','任一雀士熟练度达到 4 级',highest,4);
+    add('ace','信赖王牌','任一雀士熟练度达到 6 级',highest,6);
+    add('bond','终身挚友','任一雀士熟练度达到 10 级',highest,10);
+    add('quintet','五人主力','有 5 位雀士熟练度达到 5 级',count(c=>c.level>=5),5);
+    add('all-won','五十人合影','50 位雀士都至少和牌 1 次',count(won),50,true);
+
+    group='技能研习';
+    const active=c=>c.applied>0;
+    add('skill','第一次发动','首次发动主动技能',data.activated);
+    add('applied','心想事成','主动技能生效 10 次',data.applied,10);
+    add('skills','百炼成钢','主动技能生效 100 次',data.applied,100);
+    add('specialist','拿手绝技','同一位雀士的主动技能生效 20 次',Math.max(...roster.map(c=>c.applied||0)),20);
+    add('variety','四种解法','四种打法各有至少 1 人的主动技能生效',breadth('playstyle',active),4);
+    add('clubs','校际切磋','十校各有至少 1 人的主动技能生效',breadth('school',active),10);
+    const pair=(id,title,a,b,hidden=false)=>{
+      const duo=roster.filter(c=>c.id===a||c.id===b);
+      add(id,title,duo.map(c=>c.name).join('、')+'的主动技能各生效至少 1 次',duo.filter(active).length,2,hidden);
+    };
+    pair('sisters','姐妹同行','saki','teru');
+    pair('warmth','温暖的宝库','kuro','yuu');
+    pair('foresight','看见下一巡','toki','ryuuka');
+    pair('seal','双重封印','shizuno','sae',true);
+
+    group='校队集结';
+    schools.forEach(([school,title],i)=>{
+      const team=roster.filter(c=>c.school===school);
+      add('school-'+i,title,school+'的 5 位雀士各和牌至少 1 次',team.filter(won).length,5);
+    });
+
+    group='校际赛事';
+    const entries=archive.schools||[];
+    // Older saves may preserve a trophy without the corresponding event.
+    // A trophy proves a completed final, but may also be in the archive.
+    const knownSchools=new Set([...entries.filter(s=>s.played>0),...awards].map(s=>s.school)).size;
+    const championships=awards.reduce((sum,a)=>sum+a.wins,0);
+    add('team','校际冠军','在团体战中获得第一',data.teamFirst);
+    add('finish-cup','全国初行','完成一届全国大赛',Number(knownSchools>0));
+    add('semis','突破预选','打进半决赛并完成本届比赛',Number(championships>0||entries.some(s=>s.best>0&&s.best<=5)));
+    add('final','决赛舞台','完成全国大赛决赛',Number(championships>0||entries.some(s=>s.finals>0)));
+    add('champion','全国冠军','在全国大赛中夺冠',championships);
+    add('travel','十校征程','带领 10 所学校各打完至少一届全国大赛',knownSchools,10);
+    add('repeat','重返巅峰','同一所学校累计 2 次全国夺冠',Math.max(0,...awards.map(a=>a.wins)),2);
+    add('five-cups','五冠荣光','累计获得 5 次全国冠军',championships,5);
+    add('diverse','群星闪耀','带领 3 所不同学校夺得全国冠军',awards.length,3);
+    add('all-cups','十校制霸','带领全部 10 所学校夺得全国冠军',awards.length,10,true);
+    return medals;
+  }
+  return {level,achievements};
+})();
+
+// Loaded with the table pack so the lobby can still start without any
+// portraits, galleries or tournament archives being opened.
+const CareerUI=(()=>{
+  const destinations={home:'总览',players:'熟练度',medals:'成就',hall:'役满馆',events:'全国赛'};
+  const modes={standard:'标准',classic:'经典',super:'超能力'};
+  const places=['—','冠军','亚军','季军','第四名','半决赛止步','预选赛止步'];
+  const players=new Map(CHARS.map(c=>[c.id,c]));
+  const bySchool=Nationals.orders.map(t=>players.get(t[0]).school);
+  const byName=id=>players.get(id).name;
+  const style=c=>'--accent:'+SchoolArt(c).color+';--shade:'+SchoolArt(c).dark;
+  const tip=text=>'<p class="life-tip">'+text+'</p>';
+  const crest=c=>'<i class="life-seal">'+SchoolArt(c).crest+'</i>';
+  const img=c=>window.onlineArt?'<img alt="" loading="lazy" src="assets/'+c.id+'-mini.webp">':characterPortrait(c);
+  const link=(key,label)=>'<button type="button" data-life="'+key+'">'+label+'</button>';
+  const bar=(v,total)=>'<span class="life-bar"><i style="width:'+(v>=total?100:Math.max(0,Math.min(99,Math.floor(100*v/total))))+'%"></i></span>';
+  const xpBar=t=>bar(t.xp-t.floor,t.next?t.next-t.floor:0);
+  const xpText=t=>t.next?'再得 '+(t.next-t.xp)+' 经验升级':'熟练度已满';
+  const head=(title,count='')=>'<div class="life-head"><h3>'+title+'</h3><span>'+count+'</span></div>';
+  const badge='<svg viewBox="0 0 32 36" fill="none" aria-hidden="true"><path d="m9 22-2 12 9-5 9 5-2-12" stroke="currentColor" stroke-width="2"/><path d="M16 1 27 7v13l-11 6L5 20V7Z" fill="currentColor" opacity=".2"/><path d="M16 1 27 7v13l-11 6L5 20V7Z" stroke="currentColor" stroke-width="1.5"/><path d="m16 6 2 5 5 .6-4 3.5 1 5-4-2.7-4 2.7 1-5-4-3.5 5-.6Z" fill="currentColor"/></svg>';
+  const empty=(title,copy)=>'<div class="life-empty">'+badge+'<strong>'+title+'</strong>'+tip(copy)+'</div>';
+  const choose=(key,label,items,selected)=>'<select data-filter="'+key+'" aria-label="'+label+'">'+
+    items.map((text,i)=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+text+'</option>').join('')+'</select>';
+  const schoolFilter=i=>choose('school','筛选学校',['全部学校',...bySchool],i);
+  const pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
+  function mount(root,body,data,tools,initial){
+    const {escape:esc,tile,points:num,medals,dateLabel:date,recent=[]}=tools;
+    const c=data.career,earned=medals.filter(m=>m.earned).length;
+    const groups=[...new Set(medals.map(m=>m.group))];
+    const roster=CHARS.map(p=>({p,stats:data.roles[p.id],t:Mastery.level(data.roles[p.id])}))
+      .sort((a,b)=>b.t.xp-a.t.xp);
+    const used=roster.filter(r=>r.t.level>0).length;
+    const totals=CupSave.archive(false).schools;
+    const played=totals.reduce((n,r)=>n+r.played,0);
+    const titles=CupSave.awards.reduce((n,r)=>n+r.wins,0);
+    let view=initial||'home',page=0,school=0,filter=0,sort=0,archive;
+    function paginate(items,n,render,none){
+      if(!items.length)return none;
+      const count=Math.ceil(items.length/n);
+      const controls=count>1?'<div class="life-pages"><button data-step="-1"'+(!page?' disabled':'')+'>上一页</button>'+
+        '<span aria-live="polite">'+(page+1)+' / '+count+'</span><button data-step="1"'+(page+1>=count?' disabled':'')+'>下一页</button></div>':'';
+      return render(items.slice(page*n,page*n+n))+controls;
+    }
+    function home(){
+      const {p,t}=used?roster[0]:roster.find(r=>r.p.id===app.preferences.lineup?.[0])||roster[0];
+      const banner='<div class="life-hero" style="'+style(p)+'"><div>'+
+        '<small>'+crest(p)+(used?'最高熟练度':'首局搭档')+' · '+p.school+'</small>'+
+        '<strong>'+p.name+' <em>Lv.'+t.level+'</em></strong>'+
+        '<div><b>'+t.title+'</b>　'+num(t.xp)+' 经验</div>'+xpBar(t)+
+        '<small>'+xpText(t)+'</small></div><button data-gallery="'+p.id+'" aria-label="查看'+p.name+'立绘">'+characterPortrait(p)+'</button></div>';
+      const box=(k,v,label)=>link(k,'<strong>'+v+'</strong><small>'+label+' ›</small>');
+      const quick='<div class="life-quick">'+box('players',used+'<i> / 50</i>','已出场')+box('medals',earned+'<i> / '+medals.length+'</i>','成就')+
+        box('hall',num(c.yakuman+c.counted),'役满和牌')+box('events',num(titles),'全国冠军')+'</div>';
+      const info=(k,name,value,sub)=>{
+        const at=['gain','quick','fastest','comeback'].includes(k)?c[k+'Info']:null;
+        return '<div><dt>'+name+'</dt><dd>'+value+'</dd><small>'+ (at?byName(at.role)+' · '+date(at.at):sub)+'</small></div>';
+      };
+      const record=head('个人最佳',num(data.hands)+' 小局 · '+num(data.matches)+' 场完赛')+
+        '<dl class="life-bests">'+info('best','最高和牌点',data.best?num(data.best):'—','不含本场和供托')+
+        info('gain','单局最高净得',c.gain?'+'+num(c.gain):'—','按本局前后点差计算')+
+        info('fastest','最快自摸',c.fastest?'第 '+c.fastest+' 摸':'—','按本人摸牌次数计算')+
+        info('quick','最快和牌',c.quick?'第 '+c.quick+' 巡':'—','自家舍牌数加一')+
+        info('bestRun','最长连和',c.bestRun?num(c.bestRun)+' 局':'—','连续和牌的小局数')+
+        info('comeback','末局逆转点差',c.comeback?num(c.comeback):'—','末局追上首位并夺冠')+'</dl>'+
+        '<div class="life-streak">自摸 '+num(c.tsumo)+' 次　荣和 '+num(c.ron)+' 次　最长连冠 '+num(data.longest)+' 场</div>';
+      const next=medals.filter(m=>!m.earned&&!m.hidden).sort((a,b)=>b.value/b.target-a.value/a.target).slice(0,2);
+      return banner+quick+record+(c.legacyHands?tip('已继承旧版 '+num(c.legacyHands)+' 小局战绩。净得、逆转、速度与连和等新纪录从更新后统计。'):'')+
+        (next.length?head('下一枚勋章',link('medals','全部成就 ›'))+medalList(next):head(earned===medals.length?'全部成就已达成':'还剩 '+(medals.length-earned)+' 枚隐藏勋章',link('medals','查看勋章 ›')));
+    }
+    function characters(){
+      const rows=roster.filter(({p})=>!school||p.school===bySchool[school-1]);
+      if(sort===1)rows.sort((a,b)=>(b.stats?.hands||0)-(a.stats?.hands||0));
+      if(sort===2)rows.sort((a,b)=>a.t.xp-b.t.xp);
+      const render=items=>'<div class="life-roster">'+items.map(({p,stats:r,t})=>
+        '<button data-gallery="'+p.id+'" data-level="'+t.level+'" style="'+style(p)+'">'+img(p)+'<span><b>'+p.name+' <em>Lv.'+t.level+' · '+t.title+'</em></b>'+
+        '<small>'+SchoolArt(p).shortName+' · '+num(t.xp)+' 经验 · '+xpText(t)+'</small>'+xpBar(t)+
+        '<small>'+(r?num(r.hands)+' 局 · 和牌 '+pct(r.wins,r.hands)+' · 技能生效 '+r.applied+'/'+r.activated:'尚未出场 · '+p.skill)+'</small></span></button>').join('')+'</div>';
+      return head('雀士熟练度','出场 '+used+' / 50')+
+        tip('每小局 +10 经验，和牌 +15，主动技能生效 +5。最高 10 级。点头像查看立绘和技能。')+
+        '<div class="life-filters">'+schoolFilter(school)+choose('sort','排序方式',['熟练度从高到低','出场次数最多','熟练度从低到高'],sort)+'</div>'+
+        paginate(rows,10,render,'');
+    }
+    function medalList(list){
+      return '<div class="life-medals">'+list.map(m=>{
+        const locked=m.hidden&&!m.earned;
+        return '<article class="'+(m.earned?'earned':locked?'secret':'')+'">'+badge+'<div><b>'+
+          (locked?'隐藏成就':m.title)+'<em>'+(m.earned?(m.hidden?'隐藏 · 已达成':'已达成'):locked?'？':num(m.value)+' / '+num(m.target))+'</em></b>'+
+          '<small>'+(locked?'达成后揭晓条件':m.desc)+'</small>'+(!locked&&!m.earned?bar(m.value,m.target):'')+'</div></article>';
+      }).join('')+'</div>';
+    }
+    function wall(){
+      const list=medals.filter(m=>(!filter||m.group===groups[filter-1])&&[true,m.earned,!m.earned,m.hidden][sort]);
+      const newly=medals.filter(m=>m.earned&&recent.includes(m.title));
+      return (newly.length&&!sort&&!filter&&!page?head('本次解锁',newly.length+' 项')+medalList(newly):'')+head('成就手册',earned+' / '+medals.length+' 已达成')+bar(earned,medals.length)+
+        '<div class="life-filters">'+choose('filter','成就分类',['全部分类',...groups],filter)+
+        choose('sort','完成状态',['全部状态','已达成','未达成','隐藏成就'],sort)+'</div>'+
+        paginate(list,10,medalList,tip('这组筛选下暂无成就。'));
+    }
+    function hall(){
+      const rows=c.hall.filter(w=>[true,Career.units(w)===1,Career.units(w)>=2,Career.units(w)===0][filter]);
+      const render=items=>items.map(w=>{
+        const p=players.get(w.role);
+        const hand=w.hand.map(tile).join('')+w.melds.map(g=>'<span class="rec-meld">'+g.map(tile).join('')+'</span>').join('');
+        return '<article class="life-hand" style="'+style(p)+'"><header>'+img(p)+'<div><b>'+esc(w.limit)+(w.han&&w.limit==='累计役满'?' · '+w.han+' 番':'')+'</b>'+
+          '<small>'+p.name+' · '+date(w.at)+'</small></div><strong>'+num(w.points)+' 点<small>'+(w.type==='tsumo'?'自摸':'荣和')+'</small></strong></header>'+
+          '<div class="rec-tiles">'+hand+'<span class="rec-winning">'+tile(w.tile)+'</span></div>'+
+          '<b>'+w.yaku.map(name=>'<span>'+esc(name)+'</span>').join(' · ')+'</b><small>'+esc(w.stage)+'</small></article>';
+      }).join('');
+      return head('役满纪念馆',data.topYakuman?'最高 '+data.topYakuman+' 倍役满':'和牌后自动收藏')+
+        '<div class="life-filters"><span>役满 '+num(c.yakuman)+' 次 · 累计役满 '+num(c.counted)+' 次</span>'+
+        choose('filter','役满类型',['全部牌型','单倍役满','双倍及以上','累计役满'],filter)+'</div>'+
+        (c.legacyHands?tip('旧版仅补录图鉴中可确认的首次牌型。累计役满次数沿用原图鉴。'):'')+
+        (c.hall.length?tip('粉框标出和牌张，复合役满只记一手。保留最近 '+Career.limit+' 手。'):'')+
+        paginate(rows,5,render,empty('等待第一手'+['役满','单倍役满','双倍或复合役满','累计役满'][filter],'达成后会在这里留下和牌张、整手牌型、得分和出场雀士。'));
+    }
+    function eventCard({cup,at,teams}){
+      const p=players.get(cup.team[0]),name=p.school,final=cup.history.at(-1).main;
+      const rank=final.findIndex(r=>r.school===name);
+      const title=places[cup.stage===2?rank+1:6-cup.stage];
+      const table=rows=>'<ol>'+rows.map(r=>'<li'+(r.school===name?' class="mine"':'')+'>'+r.school+'<b>'+num(r.score)+'</b></li>').join('')+'</ol>';
+      return '<details class="life-event" style="'+style(p)+'"><summary>'+crest(p)+'<span><b>'+name+'</b><small>'+(at?date(at):'旧存档 · 日期未知')+
+        ' · '+modes[cup.skillMode]+'</small></span><span><strong>'+title+'</strong><small>'+num(final[rank].score)+' 点</small></span></summary>'+
+        cup.history.map((r,i)=>'<section><b>'+Nationals.names[i]+' · 本桌第 '+(r.main.findIndex(t=>t.school===name)+1)+' 位</b>'+
+          '<p>'+(teams[i]?teams[i].map(byName).join(' → '):'旧版未记录本轮阵容')+'</p>'+table(r.main)+
+          (r.other.length?'<details><summary>另一桌 · 模拟赛果</summary>'+table(r.other)+'</details>':'')+'</section>').join('')+
+        '<small>赛事种子　'+esc(cup.seed)+'</small></details>';
+    }
+    function events(){
+      archive??=CupSave.archive();
+      const rows=archive.entries.filter(e=>!school||players.get(e.cup.team[0]).school===bySchool[school-1]);
+      const difference=totals.reduce((a,r)=>a+r.wins,0)!==titles;
+      const table='<table><thead><tr><th>校队</th><th>完赛</th><th>决赛</th><th>夺冠</th><th>夺冠率</th><th>最佳</th></tr></thead><tbody>'+
+        totals.map(r=>'<tr><th>'+SchoolArt(r).shortName+'</th><td>'+r.played+'</td><td>'+r.finals+'</td><td>'+r.wins+'</td><td>'+pct(r.wins,r.played)+'</td><td>'+
+          places[r.best].replace('止步','')+'</td></tr>').join('')+'</tbody></table>';
+      return head('全国大赛史',num(played)+' 届有记录 · '+num(titles)+' 次夺冠')+
+        (difference?tip('夺冠总数含旧版奖杯。下表仅按有完整赛果的赛事计算。'):'')+
+        '<details class="life-teams"><summary>各校战绩与夺冠率</summary>'+table+'</details>'+
+        '<div class="life-filters"><b>历届战报</b>'+schoolFilter(school)+'</div>'+
+        tip('每届结束后自动归档。保留最近 100 届详情，更早的成绩计入校队统计。')+
+        paginate(rows,6,items=>items.map(eventCard).join(''),empty('还没有完赛记录','带领校队打完一届全国大赛，就能回看每轮阵容和两桌排名。'));
+    }
+    const pages={home,players:characters,medals:wall,hall,events};
+    function render(focus){
+      root.innerHTML='<div class="life-tabs" role="group" aria-label="生涯栏目">'+Object.keys(destinations).map(k=>
+        '<button data-life="'+k+'" aria-pressed="'+(view===k)+'">'+destinations[k]+'</button>').join('')+'</div>'+pages[view]();
+      body.scrollTop=0;
+      if(focus)root.querySelector(focus)?.focus({preventScroll:true});
+    }
+    root.onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b||b.disabled)return;
+      if(b.dataset.life){
+        view=b.dataset.life;
+        page=school=sort=filter=0;
+        render('[data-life="'+view+'"]');
+      }else if(b.dataset.step){
+        page+=Number(b.dataset.step);
+        render('[data-life="'+view+'"]');
+      }
+    };
+    root.onchange=e=>{
+      const name=e.target.dataset.filter;
+      if(!name)return;
+      const value=Number(e.target.value);
+      if(name==='school')school=value;
+      if(name==='filter')filter=value;
+      if(name==='sort')sort=value;
+      page=0;
+      render('[data-filter="'+name+'"]');
+    };
+    render();
+  }
+  return {mount};
+})();
+
 // Each route follows a small keepsake through three rounds. Lines never
 // assume a particular seating order, hand result or active skill.
 const NationalStory=(()=>{
@@ -2008,7 +2335,7 @@ const Cup=(()=>{
     const action=ready?(s?'继续'+RoundInfo.stageName(s):'开始'+Nationals.names[c.stage]):'再战一届';
     const past=ready&&result&&!s?'<div class="cup-recap"><b>'+Nationals.names[result.stage]+' · '+ranks[rank-1]+'位晋级</b>'+story(school,result.stage,rank)+'</div>':'';
     screen(top+path(c)+past+round+history(c)+rules+
-      '<div class="cup-meta"><small>赛事种子　'+esc(c.seed)+'</small>'+(ready?'<button data-cup="new">重新报名</button>':'')+'</div>'+
+      '<div class="cup-meta"><small>赛事种子　'+esc(c.seed)+'</small><button data-cup="history">历届战报</button>'+(ready?'<button data-cup="new">重新报名</button>':'')+'</div>'+
       foot(btn('prizes','荣誉室 · '+awards.length+'/10')+cta(ready?'start':'new',action)));
   }
   function prizes(school,focus){
@@ -2064,6 +2391,7 @@ const Cup=(()=>{
     if(d.cupAward!==undefined){prizes(schools[Number(d.cupAward)],'[data-cup-award="'+d.cupAward+'"]');return;}
     switch(d.cup){
       case 'home': hub();break;
+      case 'history':Records.open('career',get('nationalCup'),null,'events');break;
       case 'new': edit();break;
       case 'arrange':edit(true);break;
       case 'reset':draft.team=teamFor(schoolOf(draft.team));editPage('[data-cup="reset"]');break;
@@ -3427,6 +3755,20 @@ const Table = (() => {
     const legacy=state.historyIncomplete?'<p>旧存档中更早的对局未记录。</p>':'';
     return '<section class="m-recap"><h3>逐局回顾</h3><p>展开查看四家得失。本局净变动包含本局投入的立直棒。</p>'+legacy+hands+'</section>';
   }
+  function careerResult(final=false){
+    const p=Records.growth(state);
+    if(!p)return '';
+    const earned=final?p.cupMedals:p.medals;
+    const titles=earned?.length?'解锁「'+earned.slice(0,2).map(esc).join('」「')+'」'+(earned.length>2?'等 '+earned.length+' 项成就':''):'';
+    const lines=final?[titles]:[p.records?.join(' · '),titles];
+    if(!final&&p.storageError)lines.push('战绩仅在本次会话保留，请从大厅导出备份');
+    const detail=lines.filter(Boolean).join(' · ');
+    const label=final?'全国大赛':char(state.players[0].character).name+'　+'+p.xp+' 经验';
+    if(final?!detail:!p.xp)return '';
+    return '<button class="career-result" data-ui="career"><span><b>'+label+'</b>'+
+      (final?'':(p.up?'升至 ':'')+'Lv.'+p.level+' · '+esc(p.title))+'</span>'+
+      (detail?'<small>'+detail+'</small>':'')+'</button>';
+  }
   function results(){
     const review='<button class="m-btn" data-ui="review">牌谱复盘</button>';
     if(state.phase==='over'){
@@ -3436,7 +3778,7 @@ const Table = (() => {
       const kicker=cup?'全国大赛 · '+Nationals.names[state.nationalStage]:'终场顺位';
       return dialog(resultHeading(icon('crown',16)+' '+kicker,cup?.title||'第'+['一','二','三','四'][rank-1]+'位',
         (school(0)||char(me.character).name)+' · '+points(me.score)+' 点',me.character)+
-        (cup?cup.message:situation.result(state))+scores(null,true)+matchRecap()+
+        (cup?cup.message+careerResult(true):situation.result(state))+scores(null,true)+matchRecap()+
         '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">回到大厅</button>'+review+
         (cup?cup.button:'<button class="m-btn m-play" data-ui="replay">再来一场</button>')+'</div>','m-result');
     }
@@ -3447,7 +3789,7 @@ const Table = (() => {
     const unlocked=Records.unlocked(state);
     const achievement=unlocked.length?'<p class="m-first-yaku"><b>图鉴首次达成</b>'+esc(unlocked.join(' · '))+'</p>':'';
     const next=r.final?'查看最终顺位':state.mode==='team'?'交棒给'+char(state.teams[0][state.roundIndex+1]).name:'进入下一局';
-    return dialog(resultHeading(icon('flag',15)+' '+stageLabel()+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+situation.result(state)+scores(r.delta,false)+Cup.relay(state)+
+    return dialog(resultHeading(icon('flag',15)+' '+stageLabel()+roundName()+' · '+state.honba+' 本场',r.title,r.detail,character)+scored+achievement+situation.result(state)+scores(r.delta,false)+Cup.relay(state)+careerResult()+
       '<div class="m-dialogbuttons"><button class="m-btn m-quiet" data-ui="lobby">'+(savedOK()===false?'返回大厅':'保存退出')+'</button>'+review+
       '<button class="m-btn m-play" data-ui="next">'+esc(next)+'</button></div>','m-result m-tier-'+tier);
   }
@@ -3755,9 +4097,21 @@ const Table = (() => {
         leave();Cup.open(b.dataset.ui==='prizes');return;
       case 'next':
         waitsOpen=false;TableFX.reset();Game.next(state);
-        if(inCup()&&state.phase==='over')CupSave.finish(state);
+        if(inCup()&&state.phase==='over'&&!Records.finishCup(state)){
+          state.phase='result';
+          save();
+          render();
+          root().querySelector('.m-dialogbuttons')?.insertAdjacentHTML('beforebegin','<p role="alert">赛程与结算数据不一致，请保存退出并从全国大赛继续。</p>');
+          return;
+        }
         situation.begin(state);resetChoice();save();
         if(state.skills&&state.mode==='team'&&state.phase!=='over')SkillAudio.prepare(state.players.map(p=>p.character));break;
+      case 'career':{
+        const p=Records.growth(state);
+        const section=p?.records?.includes('役满入馆')&&state.phase!=='over'?'hall':
+          p?.medals?.length||p?.cupMedals?.length?'medals':'home';
+        Records.open('career',b,state,section);return;
+      }
       case 'review':Records.open('review',b,state);return;
       case 'replay':{
         const settings=Game.optionsFor(state);

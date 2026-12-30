@@ -142,7 +142,7 @@ const Cup=(()=>{
     const action=ready?(s?'继续'+RoundInfo.stageName(s):'开始'+Nationals.names[c.stage]):'再战一届';
     const past=ready&&result&&!s?'<div class="cup-recap"><b>'+Nationals.names[result.stage]+' · '+ranks[rank-1]+'位晋级</b>'+story(school,result.stage,rank)+'</div>':'';
     screen(top+path(c)+past+round+history(c)+rules+
-      '<div class="cup-meta"><small>赛事种子　'+esc(c.seed)+'</small>'+(ready?'<button data-cup="new">重新报名</button>':'')+'</div>'+
+      '<div class="cup-meta"><small>赛事种子　'+esc(c.seed)+'</small><button data-cup="history">历届战报</button>'+(ready?'<button data-cup="new">重新报名</button>':'')+'</div>'+
       foot(btn('prizes','荣誉室 · '+awards.length+'/10')+cta(ready?'start':'new',action)));
   }
   function prizes(school,focus){
@@ -198,6 +198,7 @@ const Cup=(()=>{
     if(d.cupAward!==undefined){prizes(schools[Number(d.cupAward)],'[data-cup-award="'+d.cupAward+'"]');return;}
     switch(d.cup){
       case 'home': hub();break;
+      case 'history':Records.open('career',get('nationalCup'),null,'events');break;
       case 'new': edit();break;
       case 'arrange':edit(true);break;
       case 'reset':draft.team=teamFor(schoolOf(draft.team));editPage('[data-cup="reset"]');break;
