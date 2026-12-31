@@ -22,7 +22,9 @@
       if (cast.includes(id)) ids.add(id);
     }
   }
-  [room, ...ids].slice(0, 5).forEach((name, i) => {
+  const pin=read('club')?.pin;
+  const host=cast.includes(pin)?[pin]:[];
+  [...new Set([room,...host,...Array.from(ids).slice(0,4)])].forEach((name, i) => {
     const link = document.createElement('link');
     link.rel = 'preload';
     link.as = 'image';

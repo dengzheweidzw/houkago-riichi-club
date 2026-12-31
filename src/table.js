@@ -506,7 +506,9 @@ const Table = (() => {
     if(final?!detail:!p.xp)return '';
     return '<button class="career-result" data-ui="career"><span><b>'+label+'</b>'+
       (final?'':(p.up?'升至 ':'')+'Lv.'+p.level+' · '+esc(p.title))+'</span>'+
-      (detail?'<small>'+detail+'</small>':'')+'</button>';
+      (detail?'<small>'+detail+'</small>':'')+'</button>'+
+      (!final&&p.up?'<button class="bond-result" data-ui="bonds">角色羁绊　·　'+
+        esc(Bonds.reward(p.level,state.players[0].character))+'　›</button>':'');
   }
   function results(){
     const review='<button class="m-btn" data-ui="review">牌谱复盘</button>';
@@ -845,6 +847,10 @@ const Table = (() => {
         }
         situation.begin(state);resetChoice();save();
         if(state.skills&&state.mode==='team'&&state.phase!=='over')SkillAudio.prepare(state.players.map(p=>p.character));break;
+      case 'bonds':{
+        const lv=Records.growth(state)?.level;
+        Bonds.open(b,state.players[0].character,lv===1?0:lv===5?1:lv===7?2:3);return;
+      }
       case 'career':{
         const p=Records.growth(state);
         const section=p?.records?.includes('役满入馆')&&state.phase!=='over'?'hall':

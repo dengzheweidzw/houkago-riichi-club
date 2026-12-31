@@ -7,12 +7,12 @@ const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 const html = read('index.html'), lobby = read('web/game.js'), table = read('web/table.js');
 const inline = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g), match => match[1]);
 const hints = inline.find(code => code.includes('image/avif'));
-function preloads(prefs, saved, hour = 12) {
+function preloads(prefs, saved, hour = 12, club) {
   const links = [];
   vm.runInNewContext(hints, {
     localStorage: {getItem(key) {
       if (prefs === null) throw new Error('Private mode');
-      return JSON.stringify(key.includes('preferences') ? prefs : saved);
+      return JSON.stringify(key.includes('preferences') ? prefs : key.includes('club.') ? club : saved);
     }},
     document: {createElement: () => ({}), head: {append: node => links.push(node)}},
     Date: class { getHours() { return hour; } }
@@ -29,6 +29,9 @@ function preloads(prefs, saved, hour = 12) {
 const defaults = ['sakura','saki','nodoka','yuuki','koromo'];
 assert.deepEqual(preloads({}), defaults);
 assert.deepEqual(preloads(null), defaults);
+assert.deepEqual(preloads({}, null,12,{pin:'kuro'}), ['sakura','kuro',...defaults.slice(1)]);
+assert.deepEqual(preloads({}, null,12,{pin:'koromo'}), ['sakura','koromo',...defaults.slice(1,4)]);
+assert.deepEqual(preloads({}, null,12,{pin:'../outside'}), defaults);
 assert.deepEqual(preloads({room:'constructor',lineup:['../outside','javascript:alert(1)']}), defaults);
 assert.deepEqual(preloads({room:'lodge',lineup:['kuro','kuro','saki']}), ['lodge','kuro','saki','nodoka','yuuki']);
 assert.deepEqual(preloads({room:'arena',roomMode:'random'}, {players:[{character:'hisa'}]}),

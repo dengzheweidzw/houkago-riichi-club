@@ -31,7 +31,7 @@ const TablePack = (() => {
   }
   let ready = false;
   function load() {
-    return Promise.all([request('web/table.css?v=5419fc28431619b2', false), request('web/table.js?v=c2e9a81f7daac1e0', true)]).then(() => {
+    return Promise.all([request('web/table.css?v=ba85a4c90f5fc707', false), request('web/table.js?v=249d7b6fbd876036', true)]).then(() => {
       if (typeof Table === 'undefined' || typeof SkillScene === 'undefined') throw new Error('Incomplete bundle');
       ready = true;
     });
@@ -914,7 +914,8 @@ const Records = (() => {
     game: 'saki.after.school.match.v1',
     preferences: 'saki.after.school.preferences.v1',
     table: 'saki.after.school.table.v2',
-    nationals: 'saki.after.school.nationals.v1'
+    nationals: 'saki.after.school.nationals.v1',
+    get club(){return Club.key}
   };
   const tabs = {career:'雀士生涯',stats:'个人战绩', yaku:'役种图鉴', review:'牌谱复盘', backup:'存档管理'};
   const modes = {single:'一局战', east:'东风战', team:'团体战'};
@@ -1297,7 +1298,7 @@ const Records = (() => {
   function backup() {
     return {
       format:'que-yixia',version:1,at:Date.now(),game:app.savedGame || null,
-      preferences:app.preferences, table:read('table'), records:load(), nationals:CupSave.data
+      preferences:app.preferences, table:read('table'), records:load(), nationals:CupSave.data, club:Club.read()
     };
   }
   function parseBackup(raw) {
@@ -1316,6 +1317,10 @@ const Records = (() => {
     if(Object.hasOwn(data,'nationals')){
       if(!CupSave.valid(data.nationals))throw Error('Invalid tournament');
       restored.nationals=data.nationals;
+    }
+    if(Object.hasOwn(data,'club')){
+      if(!Club.valid(data.club))throw Error('Invalid club data');
+      restored.club=data.club;
     }
     return restored;
   }
@@ -1338,6 +1343,7 @@ const Records = (() => {
       throw error;
     }
     if(data.nationals)CupSave.reload();
+    if(data.club)Club.reload();
     temporary=null;
     lastId=null;progress=null;cupMedals=[];
   }
@@ -1355,8 +1361,9 @@ const Records = (() => {
       '牌谱保留最近 '+recentLimit+' 小局。清除浏览器数据前，请先导出备份。')+
       note('已收藏 '+data.career.hall.length+' 手役满牌型，保留 '+(CupSave.data.archive?.entries.length||0)+' 届全国大赛详细战报。')+
       note(cupSummary(CupSave.data))+
+      (Club.unsaved?note('当前浏览器未能保存练习或装扮等改动，请在离开前导出备份。'):'')+
       (CupSave.ok?'':note('全国大赛未能正常读写本机存档。离开前请先导出本次会话中的数据。'))+
-      '<div class="rec-box"><h4>导出备份</h4>'+note('备份包含战绩、生涯纪录、役满纪念馆、图鉴、近期牌谱、设置、普通牌局、全国大赛进度、历届战报和冠军奖励。网页版与离线版都能恢复。')+
+      '<div class="rec-box"><h4>导出备份</h4>'+note('备份包含战绩、生涯纪录、役满纪念馆、图鉴、近期牌谱、设置、普通牌局、全国大赛进度、历届战报、冠军奖励、每日何切和错题、看板娘与装扮选择。羁绊由角色战绩决定，网页版与离线版都能恢复。')+
       '<button type="button" data-export>保存备份文件</button></div>'+
       '<div class="rec-box"><h4>从文件恢复</h4>'+note('先选择备份查看内容，确认后才会覆盖本机数据并重新载入。')+
       '<button type="button" data-select-file>选择备份文件</button><input hidden id="rec-file" type="file" accept=".json,application/json">'+
@@ -1387,14 +1394,15 @@ const Records = (() => {
         if(file.size>8*1024*1024)throw Error('Too large');
         const data=parseBackup(await file.text());
         if(current!==revision || !status.isConnected)return;
-        const scope=data.nationals?'战绩与生涯、图鉴、设置、普通牌局、全国大赛进度、历届战报和冠军奖励':
-          data.records?'战绩与生涯、图鉴、设置与普通牌局':'当前牌局进度';
+        const scope=(data.nationals?'战绩与生涯、图鉴、设置、普通牌局、全国大赛进度、历届战报和冠军奖励':
+          data.records?'战绩与生涯、图鉴、设置与普通牌局':'当前牌局进度')+(data.club?'、每日何切、看板娘与装扮':'');
         const history=data.records?.career?.hall.length;
         const savedEvents=data.nationals?.archive?.entries.length;
         const info=data.records?data.records.matches+' 场完赛 · '+data.records.hands+' 小局 · '+Object.keys(data.records.collection).length+' 种役　':'';
         status.innerHTML=note(info+(data.game?'包含'+modes[data.game.mode]+'进度':'备份中没有普通牌局进度'))+
           (history!==undefined?note('备份中有 '+history+' 手役满牌型'+(data.nationals?'、'+(savedEvents||0)+' 届已归档的详细战报':'')+'。'):'')+
           (data.records&&!data.records.career?note('这份旧备份没有生涯明细。恢复后会按旧战绩重算熟练度与成就，并从图鉴找回可确认的役满。'):'' )+
+          (data.club?note('看板娘 · '+(data.club.pin?roleName(data.club.pin):'跟随阵容')+'　错题 '+(data.club.daily?.mistakes.length||0)+' 道。'):note('旧版备份不含每日何切、看板娘和装扮选择，将保留本机设置，解锁进度按恢复后的战绩计算。'))+
           note(data.nationals?cupSummary(data.nationals):'旧备份不包含全国大赛。本机的赛事进度和冠军奖励将保留。')+
           '<strong>确认覆盖本机的'+scope+'？</strong><div class="rec-frames"><button type="button" data-cancel>取消</button>'+
           '<button type="button" data-apply>确认恢复并重载</button></div>';
@@ -1447,7 +1455,7 @@ const Records = (() => {
           for(const item of root.querySelectorAll('[data-record-tab]'))item.setAttribute('aria-pressed',String(item.dataset.recordTab===key));
           show(key,button.dataset.careerLink);
         };
-        if(key==='career'&&typeof CareerUI==='undefined')app.enterTable(switchPage);
+        if((key==='career'||key==='backup')&&typeof CareerUI==='undefined')app.enterTable(switchPage);
         else switchPage();
       }else if(button.dataset.yaku){
         const name=button.dataset.yaku;
@@ -1469,7 +1477,7 @@ const Records = (() => {
     };
     show(section,part);
   }
-  return {capture,open,unlocked,validGame,growth,finishCup};
+  return {capture,open,unlocked,validGame,growth,finishCup,snapshot:load,validFrame,tile,tileName};
 })();
 
 // Original, one-colour club emblems. They follow the same 40-unit medallion grid.
@@ -2106,6 +2114,92 @@ const CupSave=(()=>{
   };
 })();
 
+// A separate local slot keeps practice answers and cosmetics out of the match RNG.
+// Only the pinned id is needed before the second script bundle has loaded.
+const Club=(()=>{
+  const key='saki.after.school.club.v1';
+  const ids=new Set(ROSTER.map(r=>r.id));
+  const empty=()=>({pin:null,quiet:false,gear:null,daily:null});
+  const el=id=>document.getElementById(id);
+  let pending=null,ready=false,host,refreshTimer;
+  function raw(){
+    if(pending)return JSON.parse(pending);
+    try{return JSON.parse(localStorage.getItem(key))}catch{return null}
+  }
+  function pin(){
+    const id=raw()?.pin;
+    return ids.has(id)?id:null;
+  }
+  function valid(s){
+    return !!s&&typeof s==='object'&&Object.keys(s).length===4&&
+      (s.pin===null||ids.has(s.pin))&&typeof s.quiet==='boolean'&&
+      Wardrobe.valid(s.gear)&&Daily.valid(s.daily);
+  }
+  function read(){
+    const s=raw();
+    if(!s||typeof s!=='object')return empty();
+    // An unreadable exercise should never reset an otherwise valid outfit.
+    return {pin:ids.has(s.pin)?s.pin:null,quiet:s.quiet===true,
+      gear:Wardrobe.valid(s.gear)?s.gear:null,daily:Daily.valid(s.daily)?s.daily:null};
+  }
+  function set(changes){
+    const next={...read(),...changes};
+    if(!valid(next))throw Error('Invalid club selection');
+    const encoded=JSON.stringify(next);
+    try{localStorage.setItem(key,encoded);pending=null}
+    catch{pending=encoded}
+    if(ready&&changes.daily)dailyStatus(next.daily);
+    return pending===null;
+  }
+  function dailyStatus(data){
+    const {done,wrong}=Daily.summary(data);
+    el('clubDaily').textContent=done===3?(wrong?'错题 '+wrong+' 道':'今日完成'):'今日 '+done+' / 3';
+  }
+  function update(person){
+    host=person;
+    if(ready)Bonds.greet(person);
+  }
+  function refresh(){
+    if(!ready)return;
+    const rows=Wardrobe.collection();
+    const {owned,total}=Wardrobe.count(rows);
+    el('clubWardrobe').textContent='已收集 '+owned+' / '+total;
+    dailyStatus(read().daily);
+    Wardrobe.apply(rows);
+    app.paintHost();
+    clearTimeout(refreshTimer);
+    schedule();
+  }
+  function schedule(){
+    const next=new Date();
+    next.setHours(24,0,0,80);
+    refreshTimer=setTimeout(()=>{dailyStatus(read().daily);schedule()},Math.max(1000,next-Date.now()));
+  }
+  function start(){
+    ready=true;
+    refresh();
+    window.addEventListener('storage',e=>{
+      if(e.key===key||e.key===null)refresh();
+    });
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden)dailyStatus(read().daily);
+    });
+  }
+  function wire(){
+    const entries={
+      openDaily:b=>Daily.open(b),
+      openWardrobe:b=>Wardrobe.open(b),
+      openBonds:b=>Bonds.open(b,host.id),
+      greetHost:()=>Bonds.next(),hostLine:()=>Bonds.next(),
+      hostQuiet:()=>Bonds.quiet()
+    };
+    for(const [id,action] of Object.entries(entries)){
+      el(id).onclick=()=>{app.sound();app.enterTable(()=>action(el(id)))};
+    }
+  }
+  return {key,read,set,valid,pin,wire,update,start,refresh,get unsaved(){return !!pending},reload(){pending=null}};
+})();
+
 const CHARS=ROSTER.map(c=>({...c}));
 const embeddedArt=window.gameArt;
 function portraitURL(encoded){
@@ -2312,6 +2406,11 @@ const app=(()=>{
   b.setAttribute('aria-label','查看'+c.name+'立绘与技能');
   b.innerHTML='<span class="hero-name"><b>'+c.name+'</b><small>'+c.rom+'</small></span>'+icon('arrow');
  }
+ function paintHost(){
+  const c=lookup(Club.pin()||activeLineup()[0]);
+  paintLead(c);
+  Club.update(c);
+ }
  function paintCards(){
   const team=cfg.mode==='team',ids=activeLineup();
   $('rosterTitle').textContent=saved?'新局阵容':team?'先锋阵容':'本桌阵容';
@@ -2325,7 +2424,7 @@ const app=(()=>{
    return '<button class="pick seat-preview" data-edit-seat="'+i+'" style="--accent:'+c.color+';--school:'+school.color+';--school-base:'+school.dark+'" aria-label="配置'+seatNames[i]+'，目前是'+name+(team?'，先锋'+c.name:'')+'">'+characterPortrait(c)+'<span class="pick-seat '+(!i?'is-me':'')+'">'+seatLabel+'</span><span class="pick-crest" title="'+c.school+'">'+school.crest+'</span><span class="pick-copy"><span class="pick-name">'+name+'</span><span class="pick-skill">'+subtitle+'</span></span></button>';
   }).join('');
   const c=lookup(ids[0]),brief=$('skillBrief');
-  paintLead(c);
+  paintHost();
   brief.style.setProperty('--accent',c.color);
   const title=team?c.school+' · 出场顺序':c.name+' · '+(cfg.skills?c.skill:'标准规则');
   const info=team?cfg.teams[0].map(id=>lookup(id).name).join(' → '):
@@ -2348,7 +2447,7 @@ const app=(()=>{
   paintSeed();paintSound();paintCards();
  }
  function goLobby(){
-  $('lobby').hidden=false;$('lobby').classList.remove('hidden');$('game').hidden=true;$('game').classList.add('hidden');summary();CupEntry.update();window.scrollTo(0,0);
+  $('lobby').hidden=false;$('lobby').classList.remove('hidden');$('game').hidden=true;$('game').classList.add('hidden');summary();CupEntry.update();Club.refresh();window.scrollTo(0,0);
  }
  function fitSheetViewport(){
   const view=window.visualViewport, overlay=$('overlay');
@@ -2372,7 +2471,7 @@ const app=(()=>{
   if($('overlay').hidden)focusReturn=opener||document.activeElement;
   const sheet=document.querySelector('.app-sheet');
   sheetType=type;
-  for(const kind of ['draft','team','records','settings','install','rules','feedback','cup'])sheet.classList.toggle('is-'+kind,type===kind);
+  for(const kind of ['draft','team','records','settings','install','rules','feedback','cup','daily','bonds','wardrobe'])sheet.classList.toggle('is-'+kind,type===kind);
   $('sheet-title').textContent=title;$('sheet-body').innerHTML=body;
   $('lobby').inert=true;
   if(!$('game').hidden&&!$('game').classList.contains('hidden'))$('game').inert=true;
@@ -2793,6 +2892,8 @@ const app=(()=>{
    +entry('自摸与荣和','自己摸到和牌张选「自摸」。他人打出和牌张可选「荣和」，由放铳者付款。')
    +entry('操作设置','在牌桌或暂停菜单里可开启「自动和牌」或「不鸣牌」。不鸣牌时仍可荣和。关闭「自动理牌」后，出牌时可手动交换手牌位置。')
    +entry('键盘操作','用 ← → 选牌，Enter 确认，Esc 取消选择或暂停。R 立直，S 技能，W 和牌。P 跳过鸣牌，有荣和机会时此快捷键无效。')
+   +entry('每日何切','每天三题。先选舍牌，提交后再看理由。第三题优先使用最近牌谱中的真实选择。错题可以重练，保留当天首次作答成绩。')
+   +entry('羁绊与装扮','在「角色羁绊」选一位雀士，设为看板娘。点击大厅人物可以换一句问候。出战才会获得熟练度，解锁故事、装扮和专属称号。')
    +entry('复盘与重赛','打开「雀士生涯」查看熟练度、成就、役满纪念馆和历届赛果。大厅另有「个人战绩」和「役种图鉴」。用「牌谱复盘」回看牌局，或按原规则和种子重新挑战同一副起始牌山。不同选择会改变后续进程。');
   }else if(index===1){
    body=entry('吃、碰、杠','吃只可用上家的舍牌凑顺子。碰可用任一家舍牌凑刻子。四张同牌可杠，开杠后翻新宝牌指示牌，并摸一张岭上牌。')
@@ -2947,13 +3048,14 @@ const app=(()=>{
   button.onclick=()=>{
    sound();
    const open=()=>Records.open(button.dataset.records,button);
-   if(button.dataset.records==='career')enterTable(open);else open();
+   if(['career','backup'].includes(button.dataset.records))enterTable(open);else open();
   };
  }
  $('toggleSound').onclick=()=>toggleSound();
+ Club.wire();
  Rooms.start(cfg,remember);
  summary();
- return {goLobby,enterTable,saveGame,clearSave,refreshMixer,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
+ return {goLobby,enterTable,paintHost,saveGame,clearSave,refreshMixer,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
   startSeeded:options=>requestStart(options,true),validSave:valid,
   get savedGame(){return saved},get preferences(){return cfg},
   get motionEnabled(){return motionEnabled()},get storageOK(){return storageOK}};
@@ -3004,6 +3106,7 @@ const CupEntry=(()=>{
       : Array.from(list, button => roster.get(button.dataset.gallery || button.dataset.pick));
     if (!roles.includes(selected)) roles.unshift(selected);
     let index = roles.indexOf(selected);
+    const showBonds=opener.id==='heroProfile'||!!opener.closest('#career-view');
     const dialog = document.createElement('dialog');
     dialog.id = 'portraitGallery';
     dialog.setAttribute('aria-labelledby', 'galleryName');
@@ -3014,6 +3117,7 @@ const CupEntry=(()=>{
         '<div class="gallery-side">'+
           '<div class="gallery-copy" tabindex="0" role="region" aria-label="雀士介绍">'+
             '<div class="gallery-school"></div><h2 id="galleryName" aria-live="polite"></h2>'+
+            (showBonds?'<button type="button" data-gallery-bonds>角色羁绊 · 看板娘　›</button>':'')+
             '<h3 class="gallery-skill"></h3><p class="gallery-detail"></p>'+
             '<h3>被动特性</h3><p class="gallery-passive"></p>'+
             '<h3 class="gallery-style"></h3><p class="gallery-approach"></p>'+
@@ -3096,6 +3200,11 @@ const CupEntry=(()=>{
     dialog.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (event.target===dialog || button===one('.gallery-close')) dialog.close();
+      else if (button?.hasAttribute('data-gallery-bonds')) {
+        const id=roles[index].id;
+        dialog.close();
+        app.enterTable(()=>Bonds.open(opener,id));
+      }
       else if (button?.dataset.page) show(Number(button.dataset.page));
       else if (button?.dataset.voiceLang) {
         cancelPreview();
@@ -3341,10 +3450,12 @@ const CupEntry=(()=>{
     const head=canvas(face,'head-layer',w*scale,headHeight*scale);
     head.drawImage(body.canvas,0,0);
     eyelids(rec,face,rig,w,headHeight,Math.max(scale,1));
-    if(holder.matches('.gallery-art')){
-      holder.setAttribute('role','button');
-      holder.setAttribute('aria-label','轻触立绘互动');
-      holder.tabIndex=0;
+    if(holder.matches('.gallery-art')||holder.matches('.hero-art')){
+      if(holder.matches('.gallery-art')){
+        holder.setAttribute('role','button');
+        holder.setAttribute('aria-label','轻触立绘互动');
+        holder.tabIndex=0;
+      }
       rec.respond=()=>{
         if(rec.lastTap&&performance.now()-rec.lastTap<690)return;
         rec.lastTap=performance.now();
@@ -4088,7 +4199,7 @@ const RoomMusic=(()=>{
     app.showSheet('安装与缓存', '<div id="offlinePanel">' +
       '<div class="guide-entry"><strong>添加到桌面</strong><p id="installHint"></p></div>' +
       '<button class="btn-glass sheet-cta" id="installApp" hidden>安装雀一下</button>' +
-      '<div class="guide-entry"><strong>离线游玩</strong><p>保存全部角色立绘、中日双语配音、六套场景和手部素材，约 3.8 MB。</p>' +
+      '<div class="guide-entry"><strong>离线游玩</strong><p>保存全部角色立绘、中日双语配音、六套场景和手部素材，约 3.9 MB。</p>' +
       '<p id="cacheStatus" role="status"></p></div>' +
       '<button class="btn-gold sheet-cta" id="cacheArt">缓存全部素材</button>' +
       '<a class="offline-download" href="./offline.html" download>下载独立离线版 HTML</a></div>',

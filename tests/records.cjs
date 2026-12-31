@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {Game, Rules, ROSTER, position} = require('./positions.cjs');
 
-const source=['cast','rooms','career','mastery','records','nationals','cup-save'].map(file=>
+const source=['cast','rooms','career','mastery','records','nationals','cup-save','club','daily','wardrobe','letters'].map(file=>
   fs.readFileSync(path.join(__dirname,'..','src',file+'.js'),'utf8')).join('\n');
 const slots = new Map();
 const key = name => 'saki.after.school.'+name;
@@ -105,9 +105,14 @@ async function run(){
 
   app.savedGame=round;
   slots.set(key('table.v2'),JSON.stringify({autoSort:false,noCalls:true,autoWin:false}));
+  const clubKey=key('club.v1');
+  const gear={frame:'celadon',back:'default',stick:'default',title:'celadon'};
+  const club={pin:'kuro',quiet:true,daily:null,gear};
+  slots.set(clubKey,JSON.stringify(club));
   Records.open('backup');
   node('[data-export]').onclick();
   const backup=JSON.parse(await exported.text());
+  assert.deepEqual(backup.club,club);
   assert.ok(backup.game && backup.preferences && backup.table && backup.records);
   slots.clear();
   await select(backup);
@@ -118,6 +123,7 @@ async function run(){
   await select(backup);
   node('[data-apply]').onclick();
   assert.equal(reloads,1);
+  assert.deepEqual(JSON.parse(slots.get(clubKey)),club);
   assert.equal(game().matchId,round.matchId);
   assert.deepEqual(records(),backup.records);
   assert.deepEqual(JSON.parse(slots.get(key('table.v2'))),backup.table);
@@ -128,6 +134,9 @@ async function run(){
   for(const mutate of [
     b=>b.game.players[1].score++,
     b=>b.game.nationalStage=0,
+    b=>b.club.pin='not-in-cast',
+    b=>b.club.daily={},
+    b=>b.club.gear={back:'outside'},
     b=>b.nationals.felt='清澄高校',
     b=>b.nationals=null,
     b=>b.game.wall.push(0),
@@ -222,10 +231,14 @@ async function run(){
   assert.equal(modernBackup.game.matchId,round.matchId);
   const older=structuredClone(backup);
   delete older.nationals;
+  delete older.club;
+  const localClub={...club,pin:'nodoka'};
+  slots.set(clubKey,JSON.stringify(localClub));
   await select(older);
   assert.match(confirmation(),/冠军奖励将保留/);
   node('[data-apply]').onclick();
   assert.deepEqual(JSON.parse(slots.get(nationalKey)),current);
+  assert.deepEqual(JSON.parse(slots.get(clubKey)),localClub);
   await select(legacy);
   node('[data-apply]').onclick();
   assert.deepEqual(JSON.parse(slots.get(nationalKey)),current);

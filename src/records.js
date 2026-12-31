@@ -5,7 +5,8 @@ const Records = (() => {
     game: 'saki.after.school.match.v1',
     preferences: 'saki.after.school.preferences.v1',
     table: 'saki.after.school.table.v2',
-    nationals: 'saki.after.school.nationals.v1'
+    nationals: 'saki.after.school.nationals.v1',
+    get club(){return Club.key}
   };
   const tabs = {career:'雀士生涯',stats:'个人战绩', yaku:'役种图鉴', review:'牌谱复盘', backup:'存档管理'};
   const modes = {single:'一局战', east:'东风战', team:'团体战'};
@@ -388,7 +389,7 @@ const Records = (() => {
   function backup() {
     return {
       format:'que-yixia',version:1,at:Date.now(),game:app.savedGame || null,
-      preferences:app.preferences, table:read('table'), records:load(), nationals:CupSave.data
+      preferences:app.preferences, table:read('table'), records:load(), nationals:CupSave.data, club:Club.read()
     };
   }
   function parseBackup(raw) {
@@ -407,6 +408,10 @@ const Records = (() => {
     if(Object.hasOwn(data,'nationals')){
       if(!CupSave.valid(data.nationals))throw Error('Invalid tournament');
       restored.nationals=data.nationals;
+    }
+    if(Object.hasOwn(data,'club')){
+      if(!Club.valid(data.club))throw Error('Invalid club data');
+      restored.club=data.club;
     }
     return restored;
   }
@@ -429,6 +434,7 @@ const Records = (() => {
       throw error;
     }
     if(data.nationals)CupSave.reload();
+    if(data.club)Club.reload();
     temporary=null;
     lastId=null;progress=null;cupMedals=[];
   }
@@ -446,8 +452,9 @@ const Records = (() => {
       '牌谱保留最近 '+recentLimit+' 小局。清除浏览器数据前，请先导出备份。')+
       note('已收藏 '+data.career.hall.length+' 手役满牌型，保留 '+(CupSave.data.archive?.entries.length||0)+' 届全国大赛详细战报。')+
       note(cupSummary(CupSave.data))+
+      (Club.unsaved?note('当前浏览器未能保存练习或装扮等改动，请在离开前导出备份。'):'')+
       (CupSave.ok?'':note('全国大赛未能正常读写本机存档。离开前请先导出本次会话中的数据。'))+
-      '<div class="rec-box"><h4>导出备份</h4>'+note('备份包含战绩、生涯纪录、役满纪念馆、图鉴、近期牌谱、设置、普通牌局、全国大赛进度、历届战报和冠军奖励。网页版与离线版都能恢复。')+
+      '<div class="rec-box"><h4>导出备份</h4>'+note('备份包含战绩、生涯纪录、役满纪念馆、图鉴、近期牌谱、设置、普通牌局、全国大赛进度、历届战报、冠军奖励、每日何切和错题、看板娘与装扮选择。羁绊由角色战绩决定，网页版与离线版都能恢复。')+
       '<button type="button" data-export>保存备份文件</button></div>'+
       '<div class="rec-box"><h4>从文件恢复</h4>'+note('先选择备份查看内容，确认后才会覆盖本机数据并重新载入。')+
       '<button type="button" data-select-file>选择备份文件</button><input hidden id="rec-file" type="file" accept=".json,application/json">'+
@@ -478,14 +485,15 @@ const Records = (() => {
         if(file.size>8*1024*1024)throw Error('Too large');
         const data=parseBackup(await file.text());
         if(current!==revision || !status.isConnected)return;
-        const scope=data.nationals?'战绩与生涯、图鉴、设置、普通牌局、全国大赛进度、历届战报和冠军奖励':
-          data.records?'战绩与生涯、图鉴、设置与普通牌局':'当前牌局进度';
+        const scope=(data.nationals?'战绩与生涯、图鉴、设置、普通牌局、全国大赛进度、历届战报和冠军奖励':
+          data.records?'战绩与生涯、图鉴、设置与普通牌局':'当前牌局进度')+(data.club?'、每日何切、看板娘与装扮':'');
         const history=data.records?.career?.hall.length;
         const savedEvents=data.nationals?.archive?.entries.length;
         const info=data.records?data.records.matches+' 场完赛 · '+data.records.hands+' 小局 · '+Object.keys(data.records.collection).length+' 种役　':'';
         status.innerHTML=note(info+(data.game?'包含'+modes[data.game.mode]+'进度':'备份中没有普通牌局进度'))+
           (history!==undefined?note('备份中有 '+history+' 手役满牌型'+(data.nationals?'、'+(savedEvents||0)+' 届已归档的详细战报':'')+'。'):'')+
           (data.records&&!data.records.career?note('这份旧备份没有生涯明细。恢复后会按旧战绩重算熟练度与成就，并从图鉴找回可确认的役满。'):'' )+
+          (data.club?note('看板娘 · '+(data.club.pin?roleName(data.club.pin):'跟随阵容')+'　错题 '+(data.club.daily?.mistakes.length||0)+' 道。'):note('旧版备份不含每日何切、看板娘和装扮选择，将保留本机设置，解锁进度按恢复后的战绩计算。'))+
           note(data.nationals?cupSummary(data.nationals):'旧备份不包含全国大赛。本机的赛事进度和冠军奖励将保留。')+
           '<strong>确认覆盖本机的'+scope+'？</strong><div class="rec-frames"><button type="button" data-cancel>取消</button>'+
           '<button type="button" data-apply>确认恢复并重载</button></div>';
@@ -538,7 +546,7 @@ const Records = (() => {
           for(const item of root.querySelectorAll('[data-record-tab]'))item.setAttribute('aria-pressed',String(item.dataset.recordTab===key));
           show(key,button.dataset.careerLink);
         };
-        if(key==='career'&&typeof CareerUI==='undefined')app.enterTable(switchPage);
+        if((key==='career'||key==='backup')&&typeof CareerUI==='undefined')app.enterTable(switchPage);
         else switchPage();
       }else if(button.dataset.yaku){
         const name=button.dataset.yaku;
@@ -560,5 +568,5 @@ const Records = (() => {
     };
     show(section,part);
   }
-  return {capture,open,unlocked,validGame,growth,finishCup};
+  return {capture,open,unlocked,validGame,growth,finishCup,snapshot:load,validFrame,tile,tileName};
 })();

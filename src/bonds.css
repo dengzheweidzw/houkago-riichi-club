@@ -1,0 +1,89 @@
+.app-overlay:has(.is-bonds) {grid-template-columns:minmax(0,1fr)}
+.app-sheet.is-bonds {width:min(658px,100%);min-width:0;padding:19px;max-height:min(92dvh,835px);
+  background:linear-gradient(150deg,#38293b,#24202f 65%);display:flex;flex-direction:column;overflow:hidden}
+.is-bonds .sheet-heading {margin-bottom:12px;flex:none}
+.is-bonds #sheet-body {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#bonds {font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;--border:1px solid #695267}
+#bonds nav,#bondTabs,.bond-buttons {display:grid;gap:7px}
+#bonds nav {grid-template-columns:minmax(0,1.1fr) 35px minmax(0,1.45fr) 35px;margin-bottom:11px}
+#bonds nav button,#bonds select,#bondTabs button,.bond-prize {
+  background:#2b2435;border:var(--border);border-radius:7px;min-width:0;min-height:37px;
+  color:#fff2f2;padding:4px 8px;line-height:1.35;font:inherit}
+#bonds nav button {font:23px/1 Arial}
+#bonds button:hover {border-color:var(--bond-ink)}
+#bonds button:focus-visible,#bonds select:focus-visible {outline-offset:-2px}
+.bond-hero {border:1px solid var(--bond-ink);position:relative;isolation:isolate;overflow:hidden;
+  background:linear-gradient(106deg,var(--bond-night),#332c44 60%);border-radius:5px 18px}
+.bond-hero:before {content:'';position:absolute;inset:0;z-index:-2;background:
+  radial-gradient(ellipse at 0% 120%,#f8ced51c,transparent 75%),
+  repeating-linear-gradient(115deg,transparent 0 11px,#fff8dd0a 11px 12px)}
+.bond-photo {position:absolute;right:0;top:0;height:100%;width:52%;padding:0;border:none;background:none;
+  mask-image:linear-gradient(90deg,transparent,#000 36%);z-index:-1}
+.bond-photo img {display:block;object-fit:cover;width:100%;height:100%;object-position:50% 35%}
+.bond-photo picture {display:contents}
+.bond-person {width:59%;padding:21px 0 22px 19px;pointer-events:none;text-shadow:0 1px 5px #201626}
+.bond-person h3,.bond-souvenir h3 {font:750 25px/1.4 'Noto Serif CJK SC',serif;margin:6px 0 4px}
+.bond-person em {font:700 16px/1 Arial,sans-serif;color:#ffde95;white-space:nowrap}
+.bond-person p {margin:3px 0 9px;color:#fff1cf;font-size:13px}
+.bond-person small {display:flex;align-items:center;gap:6px;font-size:13px}
+.bond-person svg {color:var(--bond-ink);width:19px;height:19px}
+.bond-progress {height:5px;width:91%;background:#16101d;border-radius:4px;overflow:hidden;margin-bottom:8px}
+.bond-progress i {height:100%;display:block;background:linear-gradient(90deg,var(--bond-ink),#ffe4a2)}
+.bond-buttons {grid-template-columns:1fr 1fr;margin:12px 1px 0}
+.bond-buttons button {min-height:38px;font-size:14px;padding:5px}
+#bondNotice {font-size:13px;min-height:22px;text-align:center;margin:10px 1px 6px;color:#e2c6d4}
+#bondTabs {grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:9px}
+#bondTabs button {font-weight:650;padding-inline:1px}
+#bondTabs button[aria-pressed=true] {color:#301e30;background:linear-gradient(128deg,#ffe9bb,#f7bf93);border-color:#ffedb6}
+.bond-letter,.bond-souvenir,.bond-paper {border-radius:6px 14px;overflow:hidden;position:relative}
+.bond-letter {padding:28px 19px;display:flex;align-items:flex-start;flex-direction:column;gap:6px;
+  background:linear-gradient(90deg,#30192bd9,#2d182378 38%,transparent 72%),url(../assets/letters.webp) center 60% / cover;
+  text-shadow:0 1px 4px #221127;color:#fff2e6;justify-content:center;min-height:176px}
+.bond-letter b {font:700 21px/1.65 'Noto Serif CJK SC',serif;color:#ffe6b6}
+.bond-letter span,.bond-letter small {font-size:13px}
+.bond-paper {background:linear-gradient(138deg,#fff4e5,#f7dfce);color:#512e37;padding:18px 22px;box-shadow:inset 0 0 0 3px #bc896146}
+.bond-paper header {display:flex;align-items:center;gap:8px;font-size:15px;color:#8d344b;font-weight:750}
+.bond-paper p {margin:10px 0 0;font:550 16px/2 'Noto Serif CJK SC',serif;
+  background:repeating-linear-gradient(transparent 0 calc(2em - 1px),#aa6a5830 calc(2em - 1px) 2em)}
+.bond-souvenir {display:flex;align-items:center;padding:20px;isolation:isolate;min-height:185px;border:1px solid #ffdb89;
+  box-shadow:inset 0 0 0 4px #282031,inset 0 0 0 5px #ffdf9361;background:linear-gradient(110deg,#322337,var(--bond-night))}
+.bond-souvenir div:first-child {display:grid;gap:5px;text-shadow:0 2px 5px #181222}
+.bond-souvenir small,.bond-souvenir h3 {color:#ffdf9f}
+.bond-souvenir div+div {position:absolute;inset:4px 4px 4px 42%;z-index:-1;mask-image:linear-gradient(90deg,transparent 0%,black 52%)}
+.bond-souvenir img {width:100%;height:100%;object-fit:cover;object-position:50% 36%}
+.bond-souvenir span {font-size:13px}
+.bond-prize {margin:8px 0 0;width:100%;color:#ffdf97}
+.bond-note {font-size:12px;color:#cdbfd2;line-height:1.7;margin:10px 0 0}
+.bond-milestones {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.bond-milestones>* {border:1px solid #ffffff1c;display:flex;align-items:center;text-align:left;background:#1f1c2e;
+ color:#cac3d6;gap:8px;padding:10px;font-size:13px;border-radius:7px}
+.bond-milestones .active {background:#442f43;color:#ffebd9}
+.bond-milestones span {margin-left:auto;font-size:12px}
+.bond-milestones button span {color:#ffcf89}
+.bond-milestones small {font-size:12px;font-weight:700;color:var(--bond-ink);min-width:32px}
+@media(max-width:660px){
+ .app-overlay:has(.is-bonds){padding:7px}
+ .app-sheet.is-bonds {padding:12px;max-height:calc(100dvh - 16px)}
+ .is-bonds .sheet-heading {margin-bottom:9px}
+ .is-bonds .sheet-heading h2 {font-size:19px}
+ #bonds nav {gap:4px;grid-template-columns:minmax(0,1fr) 31px minmax(0,1.5fr) 31px}
+ #bonds select {font-size:12px;padding-inline:3px}
+ .bond-person {width:64%;padding:14px 0 14px 12px}
+ .bond-person h3 {font-size:19px;line-height:1.25}
+ .bond-person em,.bond-person p,.bond-person small {font-size:12px}
+ .bond-person small:last-child {font-size:11px}
+ .bond-buttons button {font-size:13px}
+ #bondTabs {font-size:12px}
+ #bondNotice {font-size:12px}
+ .bond-letter {padding:15px 11px;min-height:143px}
+ .bond-letter b {font-size:16px}
+ .bond-letter small,.bond-letter span {font-size:12px}
+ .bond-paper {padding:13px 14px}
+ .bond-paper p {font-size:14px}
+ .bond-paper header {font-size:13px}
+ .bond-milestones {grid-template-columns:1fr}
+ .bond-souvenir {padding:13px}
+ .bond-souvenir h3 {font-size:18px}
+}
+#game .bond-result {display:block;width:100%;border:1px solid #d9a67570;border-radius:6px;padding:9px;margin-top:5px;color:#ffdfa8;background:linear-gradient(120deg,#493240,#362a3d);font-size:13px;font-weight:650}
+#game .bond-result:hover {border-color:#ffdfa8}

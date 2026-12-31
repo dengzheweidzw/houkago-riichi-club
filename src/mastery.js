@@ -148,5 +148,5 @@ const Mastery = (() => {
     add('all-cups','十校制霸','带领全部 10 所学校夺得全国冠军',awards.length,10,true);
     return medals;
   }
-  return {level,achievements};
+  return {level,achievements,xpFor:n=>thresholds[n]};
 })();

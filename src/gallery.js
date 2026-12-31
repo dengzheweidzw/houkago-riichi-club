@@ -15,6 +15,7 @@
       : Array.from(list, button => roster.get(button.dataset.gallery || button.dataset.pick));
     if (!roles.includes(selected)) roles.unshift(selected);
     let index = roles.indexOf(selected);
+    const showBonds=opener.id==='heroProfile'||!!opener.closest('#career-view');
     const dialog = document.createElement('dialog');
     dialog.id = 'portraitGallery';
     dialog.setAttribute('aria-labelledby', 'galleryName');
@@ -25,6 +26,7 @@
         '<div class="gallery-side">'+
           '<div class="gallery-copy" tabindex="0" role="region" aria-label="雀士介绍">'+
             '<div class="gallery-school"></div><h2 id="galleryName" aria-live="polite"></h2>'+
+            (showBonds?'<button type="button" data-gallery-bonds>角色羁绊 · 看板娘　›</button>':'')+
             '<h3 class="gallery-skill"></h3><p class="gallery-detail"></p>'+
             '<h3>被动特性</h3><p class="gallery-passive"></p>'+
             '<h3 class="gallery-style"></h3><p class="gallery-approach"></p>'+
@@ -107,6 +109,11 @@
     dialog.addEventListener('click', event => {
       const button = event.target.closest('button');
       if (event.target===dialog || button===one('.gallery-close')) dialog.close();
+      else if (button?.hasAttribute('data-gallery-bonds')) {
+        const id=roles[index].id;
+        dialog.close();
+        app.enterTable(()=>Bonds.open(opener,id));
+      }
       else if (button?.dataset.page) show(Number(button.dataset.page));
       else if (button?.dataset.voiceLang) {
         cancelPreview();

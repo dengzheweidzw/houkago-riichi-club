@@ -204,6 +204,11 @@ const app=(()=>{
   b.setAttribute('aria-label','查看'+c.name+'立绘与技能');
   b.innerHTML='<span class="hero-name"><b>'+c.name+'</b><small>'+c.rom+'</small></span>'+icon('arrow');
  }
+ function paintHost(){
+  const c=lookup(Club.pin()||activeLineup()[0]);
+  paintLead(c);
+  Club.update(c);
+ }
  function paintCards(){
   const team=cfg.mode==='team',ids=activeLineup();
   $('rosterTitle').textContent=saved?'新局阵容':team?'先锋阵容':'本桌阵容';
@@ -217,7 +222,7 @@ const app=(()=>{
    return '<button class="pick seat-preview" data-edit-seat="'+i+'" style="--accent:'+c.color+';--school:'+school.color+';--school-base:'+school.dark+'" aria-label="配置'+seatNames[i]+'，目前是'+name+(team?'，先锋'+c.name:'')+'">'+characterPortrait(c)+'<span class="pick-seat '+(!i?'is-me':'')+'">'+seatLabel+'</span><span class="pick-crest" title="'+c.school+'">'+school.crest+'</span><span class="pick-copy"><span class="pick-name">'+name+'</span><span class="pick-skill">'+subtitle+'</span></span></button>';
   }).join('');
   const c=lookup(ids[0]),brief=$('skillBrief');
-  paintLead(c);
+  paintHost();
   brief.style.setProperty('--accent',c.color);
   const title=team?c.school+' · 出场顺序':c.name+' · '+(cfg.skills?c.skill:'标准规则');
   const info=team?cfg.teams[0].map(id=>lookup(id).name).join(' → '):
@@ -240,7 +245,7 @@ const app=(()=>{
   paintSeed();paintSound();paintCards();
  }
  function goLobby(){
-  $('lobby').hidden=false;$('lobby').classList.remove('hidden');$('game').hidden=true;$('game').classList.add('hidden');summary();CupEntry.update();window.scrollTo(0,0);
+  $('lobby').hidden=false;$('lobby').classList.remove('hidden');$('game').hidden=true;$('game').classList.add('hidden');summary();CupEntry.update();Club.refresh();window.scrollTo(0,0);
  }
  function fitSheetViewport(){
   const view=window.visualViewport, overlay=$('overlay');
@@ -264,7 +269,7 @@ const app=(()=>{
   if($('overlay').hidden)focusReturn=opener||document.activeElement;
   const sheet=document.querySelector('.app-sheet');
   sheetType=type;
-  for(const kind of ['draft','team','records','settings','install','rules','feedback','cup'])sheet.classList.toggle('is-'+kind,type===kind);
+  for(const kind of ['draft','team','records','settings','install','rules','feedback','cup','daily','bonds','wardrobe'])sheet.classList.toggle('is-'+kind,type===kind);
   $('sheet-title').textContent=title;$('sheet-body').innerHTML=body;
   $('lobby').inert=true;
   if(!$('game').hidden&&!$('game').classList.contains('hidden'))$('game').inert=true;
@@ -685,6 +690,8 @@ const app=(()=>{
    +entry('自摸与荣和','自己摸到和牌张选「自摸」。他人打出和牌张可选「荣和」，由放铳者付款。')
    +entry('操作设置','在牌桌或暂停菜单里可开启「自动和牌」或「不鸣牌」。不鸣牌时仍可荣和。关闭「自动理牌」后，出牌时可手动交换手牌位置。')
    +entry('键盘操作','用 ← → 选牌，Enter 确认，Esc 取消选择或暂停。R 立直，S 技能，W 和牌。P 跳过鸣牌，有荣和机会时此快捷键无效。')
+   +entry('每日何切','每天三题。先选舍牌，提交后再看理由。第三题优先使用最近牌谱中的真实选择。错题可以重练，保留当天首次作答成绩。')
+   +entry('羁绊与装扮','在「角色羁绊」选一位雀士，设为看板娘。点击大厅人物可以换一句问候。出战才会获得熟练度，解锁故事、装扮和专属称号。')
    +entry('复盘与重赛','打开「雀士生涯」查看熟练度、成就、役满纪念馆和历届赛果。大厅另有「个人战绩」和「役种图鉴」。用「牌谱复盘」回看牌局，或按原规则和种子重新挑战同一副起始牌山。不同选择会改变后续进程。');
   }else if(index===1){
    body=entry('吃、碰、杠','吃只可用上家的舍牌凑顺子。碰可用任一家舍牌凑刻子。四张同牌可杠，开杠后翻新宝牌指示牌，并摸一张岭上牌。')
@@ -839,13 +846,14 @@ const app=(()=>{
   button.onclick=()=>{
    sound();
    const open=()=>Records.open(button.dataset.records,button);
-   if(button.dataset.records==='career')enterTable(open);else open();
+   if(['career','backup'].includes(button.dataset.records))enterTable(open);else open();
   };
  }
  $('toggleSound').onclick=()=>toggleSound();
+ Club.wire();
  Rooms.start(cfg,remember);
  summary();
- return {goLobby,enterTable,saveGame,clearSave,refreshMixer,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
+ return {goLobby,enterTable,paintHost,saveGame,clearSave,refreshMixer,sound,audioContext,toggleSound,voiceButtons,selectVoice,feedback,showFeedback,showRules,showSheet,closeSheet,
   startSeeded:options=>requestStart(options,true),validSave:valid,
   get savedGame(){return saved},get preferences(){return cfg},
   get motionEnabled(){return motionEnabled()},get storageOK(){return storageOK}};

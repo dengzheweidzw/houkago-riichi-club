@@ -14,23 +14,24 @@ ASSETS = ROOT / 'assets'
 TABLE_STYLES = (
     'table.css', 'anime-room.css', 'anime-board.css', 'fx.css', 'meld.css',
     'skills-state.css', 'waits.css', 'table-v2.css', 'skill-scene.css',
-    'board-finish.css', 'tile-finish.css', 'win-show.css', 'situation.css', 'national-felt.css', 'cup.css', 'career.css',
+    'board-finish.css', 'tile-finish.css', 'win-show.css', 'situation.css', 'national-felt.css', 'cup.css', 'career.css', 'daily.css', 'bonds.css',
 )
 LOBBY_STYLES = (
     'lobby.css', 'records.css', 'lobby-v2.css', 'gallery.css', 'portraits.css',
-    'draft-studio.css', 'scenery.css', 'feedback.css', 'cup-entry.css',
+    'draft-studio.css', 'scenery.css', 'feedback.css', 'cup-entry.css', 'club.css', 'wardrobe.css',
 )
 LOBBY_SCRIPTS = (
     'cast.js', 'nationals.js', 'styles-ai.js', 'rules.js', 'tiles.js', 'career.js', 'records.js', 'schools.js', 'rooms.js',
-    'portrait-rigs.js', 'cup-save.js', 'lobby.js', 'cup-entry.js', 'gallery.js', 'portraits.js', 'skill-audio.js', 'music.js',
+    'portrait-rigs.js', 'cup-save.js', 'club.js', 'lobby.js', 'cup-entry.js', 'gallery.js', 'portraits.js', 'skill-audio.js', 'music.js',
 )
 TABLE_SCRIPTS = (
     'tactical.js', 'game.js', 'mastery.js', 'career-ui.js', 'national-story.js', 'national-felt.js', 'cup.js', 'targets.js', 'banter.js', 'situation.js', 'fx.js', 'table.js', 'skill-lines.js',
     'skill-nature.js', 'skill-magic.js', 'skill-sound.js', 'skill-scene.js', 'win-show.js',
+    'letters.js', 'daily.js', 'wardrobe.js', 'bonds.js',
 )
 VOICE_DIRS = ('voice', 'voice-ja')
 SCENERY = ['hero', 'clubroom', 'sakura', 'rain', 'lodge', 'snow', 'arena']
-HAND_IMAGES = ('discard-hand.webp', 'discard-release.webp')
+EXTRA_IMAGES = ('discard-hand.webp', 'discard-release.webp', 'letters.webp')
 IMAGE_SUFFIXES = ('.avif', '-mini.webp')
 
 
@@ -78,7 +79,7 @@ def write_bundle(filename, content):
 
 def artwork_paths(names):
     art = ['assets/' + name + suffix for name in names for suffix in IMAGE_SUFFIXES]
-    art.extend('assets/' + filename for filename in HAND_IMAGES)
+    art.extend('assets/' + filename for filename in EXTRA_IMAGES)
     art.extend(f'assets/{folder}/{name}.mp3' for folder in VOICE_DIRS for name in names[:-len(SCENERY)])
     return art
 
@@ -139,9 +140,9 @@ def build_offline(shell, css, js, names):
     clips = {f'{folder}/{name}': base64.b64encode((ASSETS / folder / (name + '.mp3')).read_bytes()).decode('ascii')
              for folder in VOICE_DIRS for name in names[:-len(SCENERY)]}
     js = js.replace('/*__CLIPS__*/null', json.dumps(clips, separators=(',', ':')))
-    for filename in HAND_IMAGES:
-        hand_image = base64.b64encode((ASSETS / filename).read_bytes()).decode('ascii')
-        css = css.replace('../assets/' + filename, 'data:image/webp;base64,' + hand_image)
+    for filename in EXTRA_IMAGES:
+        encoded_image = base64.b64encode((ASSETS / filename).read_bytes()).decode('ascii')
+        css = css.replace('../assets/' + filename, 'data:image/webp;base64,' + encoded_image)
     js = js.replace("type:'image/webp'", 'type:window.gameImageType')
     js = js.replace("'data:image/webp;base64,'", "'data:'+window.gameImageType+';base64,'")
     raw = json.dumps([css, js], ensure_ascii=False, separators=(',', ':')).encode('utf-8')
@@ -167,7 +168,7 @@ def build():
     names = image_names()
     css = join(LOBBY_STYLES)
     js = join(LOBBY_SCRIPTS).replace('/*__ART__*/null', 'window.gameArt')
-    table_styles, table_code = join(TABLE_STYLES), join(TABLE_SCRIPTS)
+    table_styles, table_code = join(TABLE_STYLES), join(TABLE_SCRIPTS) + '\nClub.start();'
     build_online(shell, css, js, table_styles, table_code, names)
     build_offline(shell, table_styles + '\n' + css, js + '\n' + table_code, names)
 

@@ -182,10 +182,12 @@
     const head=canvas(face,'head-layer',w*scale,headHeight*scale);
     head.drawImage(body.canvas,0,0);
     eyelids(rec,face,rig,w,headHeight,Math.max(scale,1));
-    if(holder.matches('.gallery-art')){
-      holder.setAttribute('role','button');
-      holder.setAttribute('aria-label','轻触立绘互动');
-      holder.tabIndex=0;
+    if(holder.matches('.gallery-art')||holder.matches('.hero-art')){
+      if(holder.matches('.gallery-art')){
+        holder.setAttribute('role','button');
+        holder.setAttribute('aria-label','轻触立绘互动');
+        holder.tabIndex=0;
+      }
       rec.respond=()=>{
         if(rec.lastTap&&performance.now()-rec.lastTap<690)return;
         rec.lastTap=performance.now();

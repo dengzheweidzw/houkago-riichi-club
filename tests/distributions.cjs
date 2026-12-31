@@ -57,7 +57,7 @@ for (const [event, mime, suffix] of [
     const image = fs.readFileSync(path.join(root, 'assets', name + suffix));
     assert.deepEqual(Buffer.from(window.gameArt[name], 'base64'), image, name);
   }
-  for (const hand of ['discard-hand.webp', 'discard-release.webp']) {
+  for (const hand of ['discard-hand.webp', 'discard-release.webp', 'letters.webp']) {
     const base64 = fs.readFileSync(path.join(root, 'assets', hand)).toString('base64');
     assert.ok(style.textContent.includes('data:image/webp;base64,' + base64), hand);
   }

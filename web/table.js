@@ -1733,7 +1733,7 @@ const Mastery = (() => {
     add('all-cups','十校制霸','带领全部 10 所学校夺得全国冠军',awards.length,10,true);
     return medals;
   }
-  return {level,achievements};
+  return {level,achievements,xpFor:n=>thresholds[n]};
 })();
 
 // Loaded with the table pack so the lobby can still start without any
@@ -3767,7 +3767,9 @@ const Table = (() => {
     if(final?!detail:!p.xp)return '';
     return '<button class="career-result" data-ui="career"><span><b>'+label+'</b>'+
       (final?'':(p.up?'升至 ':'')+'Lv.'+p.level+' · '+esc(p.title))+'</span>'+
-      (detail?'<small>'+detail+'</small>':'')+'</button>';
+      (detail?'<small>'+detail+'</small>':'')+'</button>'+
+      (!final&&p.up?'<button class="bond-result" data-ui="bonds">角色羁绊　·　'+
+        esc(Bonds.reward(p.level,state.players[0].character))+'　›</button>':'');
   }
   function results(){
     const review='<button class="m-btn" data-ui="review">牌谱复盘</button>';
@@ -4106,6 +4108,10 @@ const Table = (() => {
         }
         situation.begin(state);resetChoice();save();
         if(state.skills&&state.mode==='team'&&state.phase!=='over')SkillAudio.prepare(state.players.map(p=>p.character));break;
+      case 'bonds':{
+        const lv=Records.growth(state)?.level;
+        Bonds.open(b,state.players[0].character,lv===1?0:lv===5?1:lv===7?2:3);return;
+      }
       case 'career':{
         const p=Records.growth(state);
         const section=p?.records?.includes('役满入馆')&&state.phase!=='over'?'hall':
@@ -5315,3 +5321,859 @@ const WinShow=(()=>{
     .observe(document.documentElement,{attributes:true,attributeFilter:['data-motion']});
   return {play,cancel,get active(){return !!current}};
 })();
+
+// Each entry contains a first greeting, a familiar greeting, two scenes and a keepsake title.
+const Letters = (() => {
+  const pages = new Map();
+  function write(id, greet, close, chapter1, chapter2, keepsake) {
+    pages.set(id, Object.freeze({greet, close, chapter1, chapter2, keepsake}));
+  }
+
+  // 清澄高校
+  write('saki', '这里能看见山，要坐窗边吗？', '你来啦。那本书，我读到你夹花的那页了。',
+    '咲还书时，书页间掉出一朵干花。她蹲在地上辨认了好一会儿，请你陪她去趟图书馆。借书卡上，上一位读者的名字已经褪色了。',
+    '图书老师认出了花，说是以前山坡上常开的那种。春游回来，你和咲把新采的花压进书签。她在背面写道「送给下一位读到这里的人」。',
+    '山花书签');
+  write('nodoka', '带了牌谱吗？我想听听你的算法。', '今天听你的。我先把屏幕扣上。',
+    '原村和把同一手牌摆了两遍，你两次打出的牌却不一样。她仔细核对了十四张牌的位置，连宝牌指示都没放过。你提醒她看看窗外。',
+    '第一遍，校车还没来。第二遍，车已进站，你只想赶快和牌。和在表格最右边添了一栏「离发车还有几分钟」，合上电脑，拉着你跑向车站。',
+    '末班车演算');
+  write('yuuki', '快快快，东一局还热乎着呢！', '卷饼分你一半！大的那半，够意思吧？',
+    '优希向你下了挑战书，赌一份玉米卷，看谁能在东场先和牌。她抢先和了牌，你认输去窗口买单，才发现她一直盯着墙上的钟。',
+    '最后一份卷饼刚好出炉，厨师隔着窗口喊她的名字。优希把卷饼掰开，往你手里一塞。「说好赌一份，没说不许分你呀！」',
+    '东场加餐');
+  write('hisa', '好巧呀，正缺一位敢冒险的。', '老规矩，你挑座位，我来猜你的听口。',
+    '社团招新，最偏的拐角只剩一张空桌。你担心没人经过，久却把海报裁成一手听牌，偏偏空出唯一能和的那张牌，让你把它贴在楼梯口。',
+    '第一个捏着纸牌找来的人问「只能等这一张吗？」久让出椅子请她试试。等你回来，桌边已经围了三层人，争得最响的正是那位新生。',
+    '拐角的单骑');
+  write('mako', '老地方，眼镜也擦亮了。来吧！', '你这坐姿我记得，上次是要做大牌吧？',
+    '停电那晚，真子借着应急灯给你讲一桌老牌局。谁先打了南，谁碰完白又打了什么，她倒背如流。只有最后一张牌，怎么都想不起来。',
+    '你翻出旧账本，末页夹着一张照片。四人全挤到窗前看烟花，桌上还剩半座牌山。真子一拍额头笑了，那一局压根儿就没打完。',
+    '灯下旧牌谱');
+
+  // 龙门渕高校
+  write('touka', '观众就位了吗？好戏要开场了！', '前排给你留好了，谢幕时可要一起上来哦。',
+    '透华借来一盏追光灯，要你帮忙彩排翻里宝牌的瞬间。你试了五遍，每回灯一亮，她倒是光彩夺目，桌上的牌却白得什么也看不清。',
+    '正式表演时，你悄悄把光投向背后的白墙。巨大的手影缓缓翻开一枚纸牌。掌声响起来，透华忽然回头，把躲在幕后的你也请上了台。',
+    '双人谢幕');
+  write('jun', '走哪边？偶尔绕远点也挺好。', '嘿，猜到你会来，给车胎打好气了。',
+    '骑到河堤，纯伸手接住一片打着旋的叶子，让你选顺风还是逆风。你挑了顺风，轻轻松松到了桥头。她却停了车，指着桥下让你看。',
+    '回程遇上顶风，你记起叶子打旋的方向，拐下堤岸。桥洞里凉风反倒推着车往前跑。纯跟你并排冲出阴影，笑着问那片叶子这会儿该往哪儿飘。',
+    '桥下回旋风');
+  write('hajime', '盯紧我的手哦，眨眼就错过啦。', '今天你当魔术师。我保证不拆穿！',
+    '国广一把两张车票叠在掌心，请你记住最上面那张的号码。等她摊开手，上下两张果然换了位置。唯一的麻烦是，检票员也看到了。',
+    '检票员想学这招逗孙女，你们索性在站台开起小课堂。车开时，他在窗外一翻掌，变出了两颗糖。国广一趴在窗边，第一个鼓掌。',
+    '掌心双程票');
+  write('tomoki', '检索完成。你要的那一局，找到了。', '新建了一个文件夹。名字你来取。',
+    '智纪问你要找哪局牌。你只记得那天雨很大，窗台上窝着一只橘猫。键盘声停了片刻，她调出当月的天气记录，逐日对照比赛录像。',
+    '耳机里传来一声猫叫，你们同时按下暂停。画面里你第一次算对了所有进张，正转头找人击掌。智纪摘下耳机，补上了那一掌。',
+    '雨声索引');
+  write('koromo', '来得正好，衣要请你看两个月亮。', '末尾那一口留给你。衣说话算话！',
+    '衣端着两只空碗在院子里跑，嘱咐你守住井边。你提上来一桶水，她小心地舀了两碗，左看右看，怎么也不肯让你端走。',
+    '云缝一开，两只碗里各浮起一轮月亮。你俩蹲着看了许久，衣忽然把两碗水都倒进花盆。她说花也等到这么晚，理应分它一轮。',
+    '一碗月光');
+
+  // 风越女子高校
+  write('mihoko', '这边光线柔和些，牌看得清吗？', '今天也请帮我看看，我有没有漏掉什么。',
+    '美穗子请你看一场练习赛，猜猜谁最紧张。你盯了半天牌河，选了反复拆搭子的那位。她摇摇头，让你听一听桌子底下的声音。',
+    '有人正用鞋尖一下一下地敲着椅脚。休息时，你把备用脚凳推给那位新生。下半场敲击声停了。散场后，美穗子拜托你和她一起带下一批新人。',
+    '桌下的节拍');
+  write('kana', '让华菜先坐末位？你可真敢呀喵！', '你替我看好分数，华菜要追回来啦！',
+    '活动室的挂历背面，华菜画了只掉进深井的猫。每追回一千点，她就让你给猫添一级梯子。第一天收工，猫还差半截尾巴才够得着井沿。',
+    '隔天她赶在末局翻到首位，抢过笔给猫添了一对翅膀。你问辛苦画的梯子怎么办。华菜把笔塞回你手里，「留着呀，下一只猫还要爬呢！」',
+    '逆风猫梯');
+  write('miharu', '借我支铅笔吧，今天想多记两笔。', '你留的那一页，我舍不得擦掉呢。',
+    '未春的笔记有两栏，一栏记打出去的牌，一栏记特地留下的安全牌。你看见边上还有一道窄窄的空白，刚好能写下几个小字。',
+    '你在险些放铳的那一行写了「幸好留着」。下次翻开，旁边多了一句「幸好你也看见了」。从此你们轮流记牌，那道窄栏倒是越画越宽。',
+    '留白手记');
+  write('sumiyo', '慢慢坐下吧。牌山还没码好。', '今儿的第一壶茶，咱俩一起等它开。',
+    '回家路上，你捡到一只绣着「东」字的手套。纯代把它挂在校门边，第二天又去看。放学的人来来往往，谁也没摘走它。',
+    '下雪那天，门卫拿来另一只绣着「西」的手套。失主从值班室跑出来，惊喜地戴好一双。纯代笑了，说幸好这回没硬等第二个东。',
+    '东西一双');
+  write('seika', '又上了一层！你也来歇歇脚吧。', '走吧，今天这一级，我想和你一起迈过去。',
+    '星夏每天爬楼时都背一道牌效题。走错一步，就退回上一级重算。你第一次陪她去活动室，短短三层楼，竟走了足足一刻钟。',
+    '后来你故意带了一手有两个好答案的牌。星夏抬起脚想了半天，忽然跨了两级。她回过头来，笑得比第一次拿到头名时还要神气。',
+    '两级台阶');
+
+  // 阿知贺女子学院
+  write('shizuno', '跑上来的？来，先喝口水！', '近路被草盖住啦，咱们再踩一条！',
+    '合宿前夕，稳乃领你去找山里的安静角落。头顶蝉声一阵比一阵响，你扯着嗓子问还要走多远。她蹲下来，拨开一丛蕨草。',
+    '石缝后藏着一道浅浅的溪流。走到水边，连脚步声都被盖住了。隔天练习赛，对家一立直，你就想起那道水声，握牌的手也松了下来。',
+    '深山听水');
+  write('ako', '三缺一，正好赶上！坐我上家吧。', '今天你一开口，我就知道该接哪句了。',
+    '憧拉你去帮忙摆旧书摊，规定一人只能喊半句。她喊「这套推理小说」，你接「一共七本」。路过的同学听完，连脚步都没停。',
+    '你们交换了顺序。你喊「凶手到底是谁」，憧接「买全七本就知道啦」。书刚卖光，她立刻接住你那句「下午有空吗」，答了声「碰！」',
+    '半句搭档');
+  write('kuro', '今天也许会遇到宝贝呢，一起找吧？', '你的宝物盒，我又替你腾出了一个格子。',
+    '玄给每位客人都备了个失物小盒。你的盒子里躺着一粒掉漆的铜扣，你说外套已经换了新的。她拿在手里翻来覆去，有点舍不得扔。',
+    '下次拉开牌袋，细细的绳头上多了粒亮闪闪的铜扣。玄等着你发现背面刻的小字。那里藏着你们第一次一起打牌的日期。',
+    '铜扣宝库');
+  write('yuu', '手冷吗？杯子里还有热麦茶。', '今天的太阳正好，够我们一人分一半。',
+    '太阳从方格窗里照进来，宥把椅子挪到最暖的那一格。你在地板上贴了张小小的红纸条，想替她记住明天该把椅子放在哪儿。',
+    '第二天下午，阳光偏出纸条一小截。你们每天追着光补一张，等到春分，地上已经弯出一条红线。宥说今年的围巾就织这个花样。',
+    '日照围巾');
+  write('arata', '鞋带系紧。今天来试试补中吧。', '还记得那个角度吗？这回我给你记分。',
+    '灼把十枚筒子立在桌上，拿一颗玻璃珠给你演示保龄球的路线。第一下只剩角落那枚九筒。你伸手去扶，她却拦住你，弯腰看了看桌沿。',
+    '你照她指的斜线轻轻一推，九筒应声倒下。晚上到了真正的球道，灼偏偏也剩了角落那一瓶。你在她身后举起九筒，她一球补中。',
+    '九筒补中');
+
+  // 白糸台高校
+  write('teru', '吃点什么？想牌的时候，容易饿。', '今天我带了两包。另一包也是给你的。',
+    '照把三盒饼干推到你面前，问你哪盒快吃完了。你挨个掂过，挑了最轻的一盒。打开一看，里面装着厚厚一叠折成方块的纸。',
+    '纸上画着三家的牌河，前后两张只差一巡。你翻到最后，终于指出最接近听牌的那家。照推来另外两盒饼干，自己从口袋里摸出一块巧克力。',
+    '镜中茶点');
+  write('sumire', '站稳一点。先说说你想追上谁。', '目标交给你选。我的眼力，你尽管考。',
+    '堇在黑板上画了一排靶子，让你瞄准最该追的人。你把磁钉按在第一名身上。她把第二名的分数擦掉，重新写了个只比你高一百的数。',
+    '练习赛末局，你用一手小牌越过了那一百分，替校队拿到最后一个晋级名额。回到活动室，磁钉已经挪了地方，靶心旁边是你的名字。',
+    '靶心一寸');
+  write('takami', '茶叶刚舒展开，陪我再等一巡吧。', '你上次收的种子，今天冒芽了。',
+    '尧深用三个茶罐当花盆，请你按她东一局最先打出的三张牌给罐子起名。你写下「南」「白」「一索」，一时想不起一索该配什么种子。',
+    '收获那天，南罐结了小南瓜，白罐长出白萝卜。一索罐里只有一汪清水。你刚想问，窗外就飞来一只小鸟，低头喝了个痛快。',
+    '三罐春秋');
+  write('seiko', '有动静了！嘘，先别急着提竿。', '带上小桶，今天换我给你抄鱼。',
+    '你跟诚子学钓鱼，第一回浮漂一动就猛地扬竿，只带起一片落叶。她换上新饵，让你盯着漂尖，把接下来每一次颤动都念给她听。',
+    '「碰了，松了，又碰了……」话还没说完，漂尖整个没入水下。你稳稳收线，诚子把网抄了个满。晚些时候，最先咬钩的那片叶子成了书签。',
+    '浮漂三动');
+  write('awai', '来猜猜，今晚第一颗星会落在哪儿？', '我的星图少了条线，就等你来画啦！',
+    '淡在天文社借的星图上画满箭头，说每颗星都该有自己的下家。你顺着箭头绕了三圈，总会在同一个位置拐出去，落在窗台上。',
+    '到了傍晚，窗台的玻璃映出第一盏路灯，恰好落在缺口。你把那一点连回北斗，淡郑重宣布发现了新星座，名字就用你们的活动室门牌号。',
+    '窗台星座');
+
+  // 千里山女子高校
+  write('toki', '先坐会儿吧。下一巡又不会长腿跑掉。', '今天的下一巡嘛……想留着陪你慢慢看。',
+    '怜说她能猜到下一站谁会上车。你刚掏出硬币准备打赌，司机就踩下刹车。一群背着乐器的学生涌上来，把你们隔在了车厢两头。',
+    '下车时，你隔着一排长号问她猜得对不对。怜慢悠悠摊开手，掌心写着「吹小号的」。你数了数，偏偏只有小号手骑着车从窗外过去。',
+    '下一站合奏');
+  write('ryuuka', '前面有两个空位，咱们坐一块儿吧。', '接下来两步，你肯定已经看出来了吧？',
+    '龙华端来一盘热腾腾的章鱼烧。她看看刚进门的两个人，把木签递给你，问下一分钟会发生什么。你猜她们会争最后一颗。',
+    '第一个人急着吹凉，第二个人伸手要水。你跟龙华一人递扇子，一人倒凉茶，谁都没顾上盘子。再回头，最后两颗已被好好分在你们的碟子里。',
+    '两签留香');
+  write('sera', '来来，今天试一把大的！', '难得碰到你，这点火力哪够看啊！',
+    '夕拿块粉笔在院里画了三道线，写上满贯、跳满、倍满。说好纸飞机飞到哪儿，晚上就挑战哪个分数。你刚折好机翼，她已经退到墙边准备助跑了。',
+    '她的飞机乘风越过倍满线，又打了个圈落回你脚下。你捡起来一看，机腹密密麻麻全是算过的听口。夕挠着头说，飞之前总得心里有个底。',
+    '满贯飞行');
+  write('hiroko', '今天方便借我观察两局吗？', '你的新习惯，我可还没记进档案呢。',
+    '浩子坐在角落，专门记你手切和摸切的次数。练习结束，她推过来一张曲线图，问你为什么每逢周五最后一局，出牌都快得出奇。',
+    '你请她周五跟着走一趟。校门外的面包车准点打开后门，刚出炉的咖喱面包只卖十个。浩子咬了一口，把下周五的训练提早了十分钟。',
+    '周五的曲线');
+  write('izumi', '早啊！这次总算抢在你前面了。', '你先挑，我给自己留了个先手。',
+    '泉坚持明天第一个来开门，和你打赌谁先摸到活动室的钥匙。第二天你赶到时，走廊里静悄悄的，门把上已经挂了两瓶还温着的牛奶。',
+    '你绕到操场才找到她。钥匙还在值日老师手里，泉索性先跑两圈热身。等你们气喘吁吁地回来，门开了，牛奶也刚好凉到能一口喝完。',
+    '晨跑先手');
+
+  // 鹤贺学园
+  write('yumi', '先别翻答案。说说你排除了哪几张？', '这次轮到我猜了。出道难点的吧。',
+    '由美在一只木箱上挂了把三位数的小锁，盖子上贴着一张牌谱。你依次试过点数、番数和巡目，锁纹丝不动。耳边传来一声轻轻的「立直」。',
+    '你顺着宣言牌往回推，找出三种可能的待牌，按从小到大的顺序拨动数字。锁开了。箱子里躺着一副新牌，由美把拆封用的小剪刀递给了你。',
+    '三面暗号');
+  write('momoko', '这边，这边。还以为你要走过去了呢。', '隔着这么多人，你还是一下就找到我了。',
+    '拍集体照时，桃子帮大家调好定时器，自己却总赶不上最后一排的空位。你拿粉笔在前排画了个圈。快门响过三次，圈里仍然空空的。',
+    '你把圈擦掉，换成两双并排的脚印，拉她一人站一双。新照片洗出来，桃子笑得有点歪。她偷偷告诉你，快门响时你正踩着她的鞋带。',
+    '白线里的合影');
+  write('satomi', '哇哈哈，靠窗的座位归你了！', '老搭档，下一站咱们随手抽一张？',
+    '智美把周末要去的三处地方写在纸片上，把第一张塞到第三张后面，请你按新顺序规划路线。你展开车站地图，发现三处恰好都在环线上。',
+    '车窗外闪过刚刚错过的花店，你们在面包房下了车。兜回花店时，老板正把傍晚卖剩的花分给行人。智美用一只面包换了一大把雏菊。',
+    '环线花束');
+  write('kaori', '今天能再教我认一个役吗？', '那道题我会啦！换我给你当一次老师吧。',
+    '佳织怕记混役名，请你把它们写成小卡片。你刚写完「三暗刻」，她就摸进一张，推倒手牌，指着刚凑齐的第四组暗刻，小声问这该怎么办。',
+    '你补了一张「四暗刻」，让她画个记号。她认真画了四扇关着的小门，又在门外添了一双鞋。她说下次看见鞋，就能想起是谁教她的。',
+    '门外那双鞋');
+  write('mutsuki', '两头都留着吧，兴许会有好消息。', '今天没迟到。两条路我都走熟了。',
+    '睦月约你在车站碰面，自己站在两条小路交会的地方。你从左边来，她递给你一张右边那条路的手绘地图，上面只标了两处屋檐。',
+    '傍晚忽然落雨。你们沿右边回去，在第一处屋檐下听完一首街头小曲，又在第二处等到雨停。你把地图翻过来，补上左边那条路的树荫。',
+    '两面的归途');
+
+  // 永水女子高校
+  write('komaki', '刚才梦见一张白板。你来画点什么吧？', '这回我醒着呢，梦的后半段听你讲。',
+    '小莳醒来时，面前摊着一排石子和贝壳。她说梦里走过十三道门，每过一道，就捡起一样。你数了数，十三件里有两枚一模一样的贝壳。',
+    '你们在海边的鸟居下找了一圈，终于补上缺的那枚黑石头。小莳把多出的贝壳放回原处。她说今晚要是又梦见那道门，就知道路该怎么走了。',
+    '第十三道门');
+  write('tomoe', '请走这边，河滩的石头还有点滑。', '今天轮到我跟着你的脚印走啦。',
+    '巴带你到河边捡祭典用的圆石。你想抄近道，她却让你看看水面。几片落叶在同一个地方打转，底下的石头被水冲得只剩一点尖。',
+    '回去时涨了水，你顺着漂得最平稳的那串叶子，找到了来时的浅滩。巴在你的篮子里添上一枚圆石，那是她特意留作明年路标的。',
+    '浮叶过浅滩');
+  write('haru', '黑糖。吃一块？', '你来得正好。还剩一对。',
+    '春把一袋黑糖按大小排成两列。你坐下来帮她配对，配到最后，只剩一块小小的三角形。你问她准备怎么办。她把那一块推到桌子中央。',
+    '茶泡好了。春用勺背敲开最后一块，往你和她的杯里各放了一半。你问大小不一样也算一对吗。她把两只茶杯并拢，点了点头。',
+    '黑糖成对');
+  write('hatsumi', '北边有风来啦，快帮我按住这头！', '风向一变我就猜到，今天会见到你呢。',
+    '初美要在屋檐下挂四只风铃，却坚持让你先挑一只带到北窗。午后海风从南边吹来，另外三只叮当响，偏偏你的那只连动都没动。',
+    '入夜后陆风吹起，北窗的风铃第一个报信。初美从走廊另一头跑来，把手里写着「北」的纸签换成你的名字。她说今晚轮到你领奏了。',
+    '北窗领奏');
+  write('kasumi', '这篮线里，你最喜欢哪一种颜色？', '你选的颜色，我隔老远就能认出来。',
+    '霞把染布剩下的线分给大家，只让每人挑一种颜色。你嫌单调，偷偷把三种蓝绞在一起。她俯身看了看，又从篮底找出一束更浅的蓝。',
+    '祭典当晚，四种深浅的蓝织成一片海，远看浑然一色。霞让你把布幡举高些。灯光从背后透过，细细的浪纹一路漫到了屋檐。',
+    '一色潮纹');
+
+  // 姬松高校
+  write('suzu', '先让我热热手，等会儿可别眨眼！', '数到四就该我啦。你来喊拍子！',
+    '漫借了只小鼓，打算给校队编段助威曲。每回敲到第四拍，她就急着往后赶。你干脆把鼓槌藏到背后，让她先听四声洗牌的节奏。',
+    '比赛当天，观众席传来四下整齐的拍手声。漫深吸一口气，鼓点轰地铺开。曲子结束，你才发现自己一直紧攥着那根备用鼓槌。',
+    '第四拍起鼓');
+  write('yuuko', '还差一位搭档吗？我来凑个对呀。', '看，我把最合拍的那一对留给你啦。',
+    '义卖会上，由子把两只印着红中的杯子摆在最前面。有人想单买一只，你正要答应，她却请对方稍等，钻进装杂物的纸箱堆里。',
+    '第三只红中被翻了出来，杯把上还挂着半张价签。客人乐得给一家三口全买了。由子合上账本，提醒你回去别忘了给那对发财也找找亲戚。',
+    '三杯团圆');
+  write('hiroe', '来得好！这桌就缺个会接话的。', '咱俩的默契，拿去卖票都够啦！',
+    '校庆要演双人漫才，洋榎让你帮忙想个谁都接得住的包袱。你俩在活动室排练到天黑，她铺垫了整整五分钟，你愣是没找到插嘴的空当。',
+    '上台前你把讲稿剪到只剩三个字。洋榎刚对着话筒喊完「谁放铳」，台下三排人齐刷刷指向她。她扭头看你，笑得连下一句都忘了。',
+    '全场接梗');
+  write('kinue', '中间空了一格，我去补上吧！', '放心传过来，这个角度我接得住。',
+    '绢惠请你帮忙画球场的战术图。左路一枚蓝磁钉，右路一枚，中间少了接应的人。你把口袋翻了个遍，只找到一枚从旧牌里挑出的五筒。',
+    '晚上复盘，四筒和六筒中间空着。你抬头往黑板上一瞧，绢惠正把那枚五筒往中路推。她回头对你眨眨眼，两场练习一下子都通了。',
+    '中路接应');
+  write('kyouko', '想攻还是想守？咱们先把账算清。', '那本账我又算了一遍，有一笔得问你。',
+    '恭子教你把一张纸左右对折，左边列进攻的收益，右边写防守能保住的分数。你在折痕上画了颗小星星，正好压住两边相同的数字。',
+    '轮到她拿不定主意时，你翻出那颗星星。恭子看了眼身后的队友，留下了安全牌。赛后她在折痕边上补了一行小字「还有大将可以接棒」。',
+    '折痕上的星');
+
+  // 宫守女子高校
+  write('shiromi', '选哪边都好……让我再想一会儿。', '今天你挑路吧。我负责找到长椅。',
+    '白望站在岔路口，左边是回学校的近道，右边通往小卖部。你等她做决定，等到路边的猫都睡着了。她忽然指着两条路中间的草坡。',
+    '你们爬上草坡，发现坡顶有张旧长椅。从这里恰好能看见小卖部门口的冰柜。白望眯着眼看了一会儿，说冰棍卖完了，走左边吧。',
+    '岔路长椅');
+  write('aislinn', '你好！画到这里，接下来请你画。', '猜中了！这次只画两笔你就懂了！',
+    '爱丝琳在白板上画了一段断掉的铁轨，递给你一支蓝笔。你补上枕木，她添了一节车厢。直到她画出三个圆点，你才看出那是三筒。',
+    '第二天你画了一二索，等她补三索。她却在两头添上车站，画了五个探出车窗的小人。最后一扇窗空着，笔尖轻轻点了点你的鼻子。',
+    '白板列车');
+  write('kurumi', '停！先把椅子拉好再坐。', '这次我忍住了。轮到你提醒我啦。',
+    '胡桃坐你上家，刚摸完牌便问你想吃哪张。你当然不肯说。她指了指你搁在桌边的两根手指，每逢她摸到万子，那两根手指就会抬起来。',
+    '一周后，你总算能把手放稳。胡桃盯了你半天，放心打出五万。「吃！」你摊开四六万。她愣了两秒，笑着把那张牌往你面前推了推。',
+    '指尖停顿');
+  write('sae', '先替我拿一下镜盒，别让它滑下去了。', '今天你盯左边，我盯右边，怎么样？',
+    '塞皱着眉摘下单片眼镜。每到傍晚，窗上的反光就落在她最想盯紧的那个座位上。你搬来一架屏风，挡住了光，也挡住了半张牌桌。',
+    '你剪了张圆纸片，沿着窗玻璃慢慢挪，直到亮斑刚好消失。塞给纸片添了两只耳朵。此后每到傍晚，窗上便有一只小猫替她守着那扇窗。',
+    '守窗小猫');
+  write('toyone', '今天也能一起打牌吗？太好啦！', '上次你的签名，大家都说超好看！',
+    '丰音请你在纪念册上签名，翻开一看，前面每一页都挤满了名字，唯独这一页只有一道铅笔画的横线。她特意叮嘱你，要把名字写在线上。',
+    '下回再见，横线已经画成一根横放的立直棒，旁边紧挨着另一根，上面是丰音的签名。她捧着本子给你看，说这是她最舍不得翻过去的一页。',
+    '并肩追立');
+  return Object.freeze({get: id => pages.get(id)});
+})();
+
+// A daily paper is frozen on first open. Only the player's own hand and
+// public information are copied, so replay pruning cannot change a question.
+const Daily=(()=>{
+  const seats=['自己','下家','对家','上家'];
+  const limit=30;
+  const schoolHands=[
+    '234456m34567p346s','2468m223456p4578s','12234m4567p45678s','123357m34567p445s',
+    '25567m4678p22267s','23456m34556p2378s','34456m456p456678s','11134m46678p3355s',
+    '12345m33379p2346s','122456m23445p668s','1234556m56789p34s','123355m233457p79s',
+    '2357m113456p2346s','222345m23456p788s','1223345m34456p22s','1368m56789p23345s',
+    '12567m44556p2345s','33456m55667p2388s','13579m123455p124s','111235m344p22446s',
+    '22346m45667p3444s','123445m45667p356s','122234m22344p567s','77m345667p235789s',
+    '11234m11234p1236s','334456m12345p678s','2346678m34456p66s'
+  ];
+  function today(){
+    const t=new Date();
+    return [t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-');
+  }
+  function counts(f){
+    const seen=Array(34).fill(0);
+    f.hand.concat(f.dora).forEach(t=>seen[t]++);
+    for(const calls of f.melds)for(const call of calls)for(const t of call.tiles)seen[t]++;
+    for(const river of f.rivers)for(const d of river)if(!d.called)seen[d.tile]++;
+    return seen;
+  }
+  const legal=f=>[...new Set(f.hand)].filter(t=>!f.forbid.includes(t));
+  const safe=(f,t,seat)=>f.rivers[seat].some(d=>d.tile===t);
+  function usable(f){
+    return Records.validFrame(f)&&!f.locked&&!f.riichi[0]&&!f.forbid.includes(f.tile)&&
+      f.turn===f.rivers[0].length+1&&legal(f).length>1&&counts(f).every(n=>n<=4)&&!Rules.complete(f.hand,f.melds[0]);
+  }
+  // Explicit lexicographic objective, not a prediction of expected points.
+  // All tile types tied on every criterion receive full credit.
+  function grade({frame:f,target}){
+    const seen=counts(f),calls=f.melds[0];
+    const rows=legal(f).map(tile=>{
+      const rest=f.hand.slice();
+      rest.splice(rest.indexOf(tile),1);
+      const sh=Rules.shanten(rest,calls),useful=[];
+      let outs=0;
+      for(let t=0;t<34;t++){
+        if(seen[t]===4||Rules.shanten(rest.concat(t),calls)>=sh)continue;
+        useful.push([t,4-seen[t]]);
+        outs+=4-seen[t];
+      }
+      const furiten=sh===0&&Rules.waits(rest,calls).some(t=>t===tile||safe(f,t,0));
+      return {tile,sh,outs,useful,furiten,guard:!!target&&safe(f,tile,target)};
+    });
+    const compare=(a,b)=>b.guard-a.guard||a.sh-b.sh||b.outs-a.outs;
+    rows.sort(compare);
+    const best=rows.filter(r=>compare(r,rows[0])===0).map(r=>r.tile);
+    return {rows,best};
+  }
+  const question=(frame,target,personal)=>({frame,target,personal,answer:null,right:false});
+  function personalQuestion(recent,day){
+    const frames=recent.flatMap(r=>r.frames).filter(usable);
+    for(let i=0;i<frames.length;i++){
+      const f=frames[(i+day)%frames.length];
+      const target=f.riichi.findIndex((ready,s)=>ready&&legal(f).filter(t=>safe(f,t,s)).length>=2);
+      const q=question(f,Math.max(0,target),true);
+      if(grade(q).best.length<legal(f).length)return q;
+    }
+  }
+  function lesson(day,slot){
+    // Rotate suits and mirror numbers independently of the match RNG.
+    const n=day+slot*8;
+    const pattern=schoolHands[n%schoolHands.length];
+    const hand=[...pattern.matchAll(/(\d+)([mps])/g)].flatMap(([,digits,s])=>{
+      const suit=('mps'.indexOf(s)+Math.floor(n/schoolHands.length))%3;
+      return [...digits].map(d=>suit*9+(Math.floor(n/(schoolHands.length*3))%2?9-d:d-1));
+    }).sort((a,b)=>a-b);
+    const target=slot===1?1+(day%3):0;
+    const f={kind:'discard',turn:1,hand,tile:hand[0],index:0,forbid:[],riichi:Array(4).fill(false),
+      melds:[[],[],[],[]],dora:[],rivers:[[],[],[],[]]};
+    const pool=Array.from({length:136},(_,i)=>Math.floor(i/4));
+    const take=t=>pool.splice(pool.indexOf(t),1)[0];
+    hand.forEach(take);
+    let seed=n+1;
+    function randomIndex(length){
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+      return seed%length;
+    }
+    const draw=()=>pool.splice(randomIndex(pool.length),1)[0];
+    f.dora.push(draw());
+    if(target){
+      // Include a tempting second genbutsu so defense still tests tile efficiency.
+      const choices=grade(question(f,0,false)).rows.filter(r=>pool.includes(r.tile));
+      const river=f.rivers[target];
+      river.push({tile:take(choices[1].tile)},{tile:take(choices.at(-1).tile)});
+      f.riichi[target]=true;
+    }
+    const turns=target?7:slot===2?5:0;
+    for(const river of f.rivers)while(river.length<turns)river.push({tile:draw()});
+    if(target){
+      const river=f.rivers[target];
+      for(let i=river.length-1;i>0;i--){
+        const j=randomIndex(i+1);
+        [river[i],river[j]]=[river[j],river[i]];
+      }
+      river.at(-1).riichi=true;
+    }
+    f.turn=turns+1;
+    return question(f,target,false);
+  }
+  function paper(date,recent,mistakes=[]){
+    const day=Math.abs(Math.floor(Date.parse(date)/86400000));
+    return {date,questions:[lesson(day,0),lesson(day,1),personalQuestion(recent,day)||lesson(day,2)],mistakes};
+  }
+  function validQuestion(q){
+    if(!q||typeof q.personal!=='boolean'||typeof q.right!=='boolean'||!usable(q.frame)||
+       !Number.isInteger(q.target)||q.target<0||q.target>3)return false;
+    if(q.target&&(!q.frame.riichi[q.target]||!legal(q.frame).some(t=>safe(q.frame,t,q.target))))return false;
+    return q.answer===null?!q.right:legal(q.frame).includes(q.answer);
+  }
+  function valid(data){
+    if(data===null)return true;
+    return !!data&&typeof data.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(data.date)&&
+      Number.isFinite(Date.parse(data.date))&&new Date(data.date).toISOString().slice(0,10)===data.date&&
+      Array.isArray(data.questions)&&data.questions.length===3&&data.questions.every(validQuestion)&&
+      Array.isArray(data.mistakes)&&data.mistakes.length<=limit&&data.mistakes.every(q=>validQuestion(q)&&q.answer!==null&&!q.right);
+  }
+  function summary(data,date=today()){
+    const questions=data?.date===date?data.questions:[];
+    return {done:questions.filter(q=>q.answer!==null).length,correct:questions.filter(q=>q.right).length,
+      wrong:data?.mistakes?.length||0};
+  }
+  const same=(a,b)=>a.target===b.target&&JSON.stringify(a.frame)===JSON.stringify(b.frame);
+  function submit(data,q,answer,retry){
+    if(!retry&&q.answer!==null||!legal(q.frame).includes(answer))return;
+    const right=grade(q).best.includes(answer);
+    const result={...q,answer,right};
+    if(!retry)Object.assign(q,result);
+    data.mistakes=data.mistakes.filter(m=>!same(m,q));
+    if(!right)data.mistakes.unshift({...result});
+    if(data.mistakes.length>limit)data.mistakes.length=limit;
+    return result;
+  }
+
+  const name=t=>Records.tileName(t);
+  const face=t=>Records.tile(t);
+  const label=q=>q.target?'现物防守':'进张比较';
+  const correct=q=>q.answer===null?'未答':q.right?'答对':'答错';
+  function riverHTML(f,seat){
+    const tiles=f.rivers[seat].map(d=>'<span class="'+(d.called?'is-called ':'')+(d.riichi?'is-riichi':'')+'">'+face(d.tile)+'</span>').join('');
+    const calls=f.melds[seat].map(m=>'<span class="dq-call">'+m.tiles.map(face).join('')+'</span>').join('');
+    return '<div class="dq-river"><b>'+seats[seat]+(f.riichi[seat]?' · 立直':'')+'</b><div>'+(tiles||'暂无舍牌')+'</div>'+
+      (calls?'<div>副露与杠'+calls+'</div>':'')+'</div>';
+  }
+  function puzzle(q,selected){
+    const {frame:f,target}=q;
+    const targetName=seats[target];
+    const title=target?targetName+'立直，打哪张现物？':'打哪张牌，进张最多？';
+    const hint=target?'只选'+targetName+'打过的牌。向听数越低越好，同向听再比未见进张。':
+      '先让向听数尽可能低，同向听时选未见进张最多的打法。';
+    const ready=q.answer!==null;
+    const tiles=f.hand.slice().sort((a,b)=>a-b).map(t=>{
+      const blocked=f.forbid.includes(t),on=t===selected;
+      return '<button type="button" data-dq-tile="'+t+'" aria-label="'+(blocked?'禁打':'打')+name(t)+'" aria-pressed="'+on+'" '+
+        (blocked||ready?'disabled':'')+(blocked?' class="dq-block"':'')+'>'+face(t)+'</button>';
+    }).join('');
+    const own=f.melds[0].map(m=>'<span class="dq-call">'+m.tiles.map(face).join('')+'</span>').join('');
+    return '<section class="dq-problem"><div class="dq-tags"><span>'+(q.personal?'我的牌谱':'社团练习')+' · 第 '+f.turn+' 巡</span>'+
+      '<span>宝牌指示 '+f.dora.map(face).join('')+'</span></div><h3>'+title+'</h3><p>'+hint+'</p>'+
+      (target?riverHTML(f,target):'')+(own?'<div class="dq-own">副露与杠 '+own+'</div>':'')+
+      '<div class="dq-hand">'+tiles+'</div>'+
+      (f.forbid.length?'<p>暗色牌受食替限制，本巡不能打出。</p>':'')+
+      (!ready?'<div class="dq-actions"><span aria-live="polite" data-dq-selection>点手牌选择</span><button type="button" data-dq-submit disabled>确认舍牌</button></div>':'')+
+      '</section>';
+  }
+  function publicInfo(q){
+    const f=q.frame;
+    if(!f.rivers.some(r=>r.length)&&!f.melds.some(r=>r.length))return '';
+    return '<details class="dq-public"><summary>查看四家牌河与副露</summary>'+
+      seats.map((_,s)=>riverHTML(f,s)).join('')+
+      '<p>粉框表示立直宣言牌，淡色表示已被鸣走。</p></details>';
+  }
+  function explanation(q){
+    const {rows,best}=grade(q);
+    const chosen=rows.find(r=>r.tile===q.answer),lead=rows[0];
+    const gen=q.target?seats[q.target]+'的现物':'';
+    const reason=q.right?'符合本题目标':gen&&!chosen.guard?'所选牌不在'+seats[q.target]+'的牌河中':
+      chosen.sh>lead.sh?'可少 '+(chosen.sh-lead.sh)+' 向听':'同向听可多 '+(lead.outs-chosen.outs)+' 枚进张';
+    function line(r){
+      return '<div class="dq-comparison">'+face(r.tile)+'<span>打'+name(r.tile)+'</span><span>'+(r.sh?r.sh+' 向听':'听牌')+
+        ' · '+r.outs+' 枚'+(r.furiten?' · 振听':'')+(gen&&r.guard?' · 现物':'')+'</span></div>';
+    }
+    const top=rows.filter(r=>r.tile===q.answer||best.includes(r.tile)||q.personal&&r.tile===q.frame.tile);
+    const useful=r=>'<p>'+ (r.useful.map(([t,n])=>name(t)+'×'+n).join('　')||'未见进张为 0')+'</p>';
+    return '<section class="dq-solution" aria-live="polite"><strong class="'+(q.right?'dq-ok':'dq-miss')+'">'+
+      (q.right?'答对了':'再想一想')+' · '+reason+'</strong><p>参考舍牌　<b>'+best.map(name).join('、')+'</b>'+
+      (best.length>1?'（任选其一）':'')+'</p><p>本次选择　'+name(q.answer)+(q.personal?'　实战打出　'+name(q.frame.tile):'')+'</p>'+
+      top.map(r=>line(r)+useful(r)).join('')+
+      '<details><summary>比较全部 '+rows.length+' 种舍牌</summary>'+rows.map(line).join('')+'</details>'+
+      '<p>进张按手牌与公开牌计算，未见牌可能在对手手里。只比较牌形'+(gen?'与'+gen:'')+'，不计役种、打点或振听。</p></section>';
+  }
+  function open(opener){
+    const saved=Club.read().daily;
+    const date=today(),previous=valid(saved)?saved:null,resume=previous?.date===date;
+    const data=resume?previous:paper(date,Records.snapshot().recent,previous?.mistakes);
+    let persisted=!Club.unsaved,index=0,retry=null,selected=null,book=false;
+    function store(){persisted=Club.set({daily:data})}
+    if(!resume)store();
+    const pending=()=>data.questions.findIndex(q=>q.answer===null);
+    index=Math.max(0,pending());
+    app.showSheet('每日何切','<div id="daily"></div>','daily',opener);
+    const root=document.getElementById('daily');
+    const sheet=root.closest('.app-sheet');
+    function render(){
+      const {done,correct:score,wrong}=summary(data,date);
+      const banner='<header><span>'+date.slice(5).replace('-',' / ')+'　'+(done?'首答正确 '+score+' / '+done:'今日三题')+'</span>'+
+        '<button type="button" data-dq-wrong>'+(book||retry?'返回今日':'错题本 · '+wrong)+'</button></header>';
+      const nav='<nav aria-label="今日三题">'+data.questions.map((q,i)=>
+        '<button type="button" data-dq-question="'+i+'" aria-pressed="'+(i===index)+'"><b>0'+(i+1)+'　'+correct(q)+'</b>'+
+        '<span>'+(q.personal?'我的牌谱':i===2?'综合练习':label(q))+'</span></button>').join('')+'</nav>';
+      const tips='<footer>每天三题，按本地日期更新，当天首次打开后固定。第三题优先取自最近 30 小局。答错可到错题本重练。</footer>';
+      const warning=persisted?'':'<p role="alert">浏览器无法保存，离开前请导出备份。</p>';
+      if(book){
+        root.innerHTML=banner+warning+'<p>保留最近 '+limit+' 道错题，答对自动移出。重练不改变当日首答成绩。</p>'+
+          (wrong?data.mistakes.map((q,i)=>
+            '<button type="button" class="dq-retry" data-dq-retry="'+i+'"><span>'+label(q)+' · '+(q.personal?'我的牌谱':'社团练习')+
+            '</span><span>重练 ›</span><span>'+q.frame.hand.slice().sort((a,b)=>a-b).map(face).join('')+'</span></button>').join(''):
+            '<p class="dq-blank">错题本是空的</p>');
+      }else{
+        const q=retry||data.questions[index];
+        selected=q.answer;
+        const solved=q.answer!==null;
+        const result=solved?explanation(q):'';
+        const next=retry?'返回错题本':pending()>=0?'下一题':wrong?'去重练错题':'完成练习';
+        const bottom=solved?'<div class="dq-actions"><span>'+(retry?(q.right?'已移出错题本':'已保留此题'):
+          done===3?'今日完成 · 答对 '+score+' 题':'已完成 '+done+' / 3 题')+'</span><button type="button" data-dq-next>'+next+'</button></div>':'';
+        root.innerHTML=banner+warning+(retry?'':nav)+puzzle(q,selected)+publicInfo(q)+result+bottom+(retry?'':tips);
+      }
+      sheet.scrollTop=0;
+    }
+    function select(tile){
+      selected=tile;
+      for(const b of root.querySelectorAll('[data-dq-tile]'))b.setAttribute('aria-pressed',String(Number(b.dataset.dqTile)===tile));
+      root.querySelector('[data-dq-selection]').textContent='打 '+name(tile);
+      root.querySelector('[data-dq-submit]').disabled=false;
+    }
+    root.onclick=event=>{
+      const b=event.target.closest('button');
+      if(!b||b.disabled)return;
+      const a=b.dataset;
+      if('dqTile' in a){select(Number(a.dqTile));return}
+      if('dqWrong' in a){book=!(book||retry);retry=null}
+      if('dqQuestion' in a)index=Number(a.dqQuestion);
+      if('dqRetry' in a){retry={...data.mistakes[Number(a.dqRetry)],answer:null,right:false};book=false}
+      if('dqNext' in a){
+        if(retry||pending()<0&&data.mistakes.length){book=true;retry=null}
+        else if(pending()>=0)index=pending();
+        else {app.closeSheet();return}
+      }
+      if('dqSubmit' in a){
+        // Don't overwrite the next day's paper, or another tab's answers.
+        if(today()!==date||JSON.stringify(data)!==JSON.stringify(Club.read().daily)){
+          open(opener);
+          document.getElementById('daily').insertAdjacentHTML('afterbegin','<p role="status">题目或进度已更新，请重新选择。</p>');
+          return;
+        }
+        const result=submit(data,retry||data.questions[index],selected,!!retry);
+        if(!result)return;
+        if(retry)retry=result;
+        store();
+      }
+      render();
+      if('dqSubmit' in a){
+        const solution=root.querySelector('.dq-solution'),next=root.querySelector('[data-dq-next]');
+        const short=next.getBoundingClientRect().bottom-solution.getBoundingClientRect().top>sheet.clientHeight-76;
+        (short?solution:next).scrollIntoView({block:short?'start':'nearest'});
+        next.focus({preventScroll:true});
+      }else if('dqQuestion' in a){
+        root.querySelector('[data-dq-question][aria-pressed="true"]').focus({preventScroll:true});
+      }
+    };
+    render();
+  }
+  return {open,valid,summary};
+})();
+
+// Only selections persist. The player's results and individual mastery decide ownership.
+const Wardrobe=(()=>{
+  const labels={back:'牌背',frame:'头像框',stick:'立直棒',title:'称号'};
+  const categories=Object.keys(labels);
+  const placement={back:'暗手、暗杠和宝牌指示区',frame:'大厅首席卡片和牌桌上的自己',stick:'供托区和立直演出',title:'大厅称号栏'};
+  // A common palette and emblem are used both at table scale and on the sample tray.
+  const themes={
+    default:['原装','不佩戴','#ffdf9b','#efaf57','#985628'],
+    celadon:['青瓷','青瓷听雨','#e9fff0','#65dfcb','#106578'],
+    ice:['初雪','初雪初和','#f7fcff','#8ec9ff','#4053ad'],
+    sakura:['花信','花开有信','#ffefd6','#ff91ae','#a72c63'],
+    star:['星河','星河同行','#ffebaf','#ab99ff','#39318c'],
+    laurel:['月桂','全国之巅','#fff4b6','#ffc253','#855528'],
+    yakuman:['绯羽','云上役满','#fff1a4','#fc624f','#740e32']
+  };
+  const rewardLevel={frame:2,stick:4,back:6,title:6};
+  const roleIds=new Set(ROSTER.map(p=>'bond:'+p.id));
+
+  function valid(gear){
+    return gear===null||!!gear&&typeof gear==='object'&&!Array.isArray(gear)&&
+      Object.keys(gear).length===categories.length&&categories.every(k=>
+        Object.hasOwn(gear,k)&&typeof gear[k]==='string'&&
+        (Object.hasOwn(themes,gear[k])||k==='title'&&roleIds.has(gear[k])));
+  }
+  function collection(){
+    const data=Records.snapshot(), levels=new Map(ROSTER.map(c=>[c.id,Mastery.level(data.roles[c.id]).level]));
+    const max=Math.max(...levels.values()), cups=CupSave.awards.length;
+    const rows=[];
+    for(const k of categories){
+      const need=rewardLevel[k];
+      const requirements={
+        default:[true,'初始装扮'],celadon:[true,'入部礼物'],
+        ice:[data.wins>0,'首次和牌'],
+        sakura:[max>=need,'任一雀士达到 Lv.'+need+' · 当前 Lv.'+max],
+        star:[max>=8,'任一雀士达到 Lv.8 · 当前 Lv.'+max],
+        laurel:[cups>0,'全国大赛夺冠'],
+        yakuman:[data.topYakuman>0||data.career?.counted>0||data.career?.yakuman>0,'达成役满或累计役满']
+      };
+      for(const [id,[name,title]] of Object.entries(themes)){
+        const [owned,hint]=requirements[id];
+        rows.push({k,id,name:k==='title'?title:name,theme:id,owned,hint});
+      }
+    }
+    for(const c of ROSTER){
+      const lv=levels.get(c.id);
+      rows.push({k:'title',id:'bond:'+c.id,name:Letters.get(c.id).keepsake,theme:'star',role:c,
+        owned:lv>=10,hint:c.name+'达到 Lv.10 · 当前 Lv.'+lv});
+    }
+    return rows;
+  }
+  function count(rows=collection()){
+    return {owned:rows.filter(r=>r.owned).length,total:rows.length};
+  }
+  function equipped(rows){
+    const gear=Club.read().gear;
+    return Object.fromEntries(categories.map(k=>[k,rows.find(r=>r.k===k&&r.id===gear?.[k]&&r.owned)?.id||'default']));
+  }
+
+  // Motifs stay legible on the 12px indicator tiles. Scale the same lines up in the gallery.
+  const radial=(n,d)=>Array.from({length:n},(_,i)=>'<path transform="rotate('+i*360/n+' 20 20)" d="'+d+'"/>').join('');
+  const motifs={
+    default:'<path d="M20 3 34 20 20 37 6 20Z" fill="none" stroke="currentColor" stroke-width="3"/>',
+    celadon:'<path d="M3 24q9-22 20-8Q34 26 38 13q0 18-16 10Q11 15 3 24ZM3 30q8-11 18-4 9 6 15 0-6 11-16 5-8-5-17-1ZM11 11q7-10 16-1-8-4-16 1Z"/>',
+    ice:radial(6,'M19 20V14L13 8L15 6L19 10V2H21V10L25 6L27 8L21 14V20Z'),
+    sakura:radial(5,'M20 17Q11 12 15 4L20 6L25 4Q29 12 20 17Z')+'<circle cx="20" cy="20" r="2"/>',
+    star:'<path d="M4 23Q16 21 18 5 20 21 32 23 20 25 18 39 16 25 4 23ZM25 10Q31 9 32 2 33 9 39 10 33 11 32 18 31 11 25 10ZM3 8 6 4 9 8 6 12Z"/>',
+    laurel:'<path d="M4 11 14 19 20 5 26 19 36 11 32 27 8 27ZM9 30H31V34H9Z"/><circle cx="4" cy="8" r="2"/><circle cx="36" cy="8" r="2"/>',
+    yakuman:'<path d="M3 36 21 14 6 27Q6 7 35 3L31 14 23 18 29 18Q23 29 13 29L10 28 6 37Z"/>'
+  };
+  function emblem(id,ink){
+    const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="'+ink+'" color="'+ink+'">'+motifs[id]+'</svg>';
+    return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+  }
+  function paint(theme){
+    const [,,light,mid,dark]=themes[theme];
+    const icon=emblem(theme,light);
+    return {
+      tile:icon+' center / 75% auto no-repeat,linear-gradient(146deg,'+mid+','+dark+' 78%)',
+      bar:'radial-gradient(circle closest-side,#db1340 50%,#fff8d4 63% 76%,transparent 82%),'+
+        'linear-gradient(90deg,'+dark+' 4%,transparent 4% 8%,'+dark+' 8% 10%,transparent 10% 90%,'+dark+' 90% 92%,transparent 92% 96%,'+dark+' 96%),'+
+        'linear-gradient('+light+','+mid+' 45%,'+mid+' 66%,'+dark+')',
+      icon,light,mid,dark
+    };
+  }
+  function apply(rows=collection()){
+    const gear=equipped(rows), root=document.documentElement;
+    for(const k of ['back','stick','frame']){
+      const id=gear[k], brush=paint(id);
+      if(id==='default')delete root.dataset['gear'+k];
+      else root.dataset['gear'+k]=id;
+      for(const part of {back:['tile','light','mid','dark'],stick:['bar','mid'],frame:['light','mid','dark','icon']}[k]){
+        const prop='--gear-'+k+'-'+part;
+        if(id==='default')root.style.removeProperty(prop);
+        else root.style.setProperty(prop,brush[part]);
+      }
+    }
+    const title=document.getElementById('clubTitle');
+    if(title)title.textContent=gear.title==='default'?'':rows.find(r=>r.k==='title'&&r.id===gear.title).name;
+    return gear;
+  }
+  function sample(item,big=false){
+    const {theme,k,role,name}=item;
+    const [,,light,mid,dark]=themes[theme];
+    const mark=role?SchoolArt(role).crest:'<svg aria-hidden="true" viewBox="0 0 40 40" fill="currentColor">'+motifs[theme]+'</svg>';
+    const style='--wd-light:'+light+';--wd-mid:'+(role?SchoolArt(role).color:mid)+';--wd-dark:'+(role?SchoolArt(role).dark:dark);
+    let html;
+    if(k==='back'){
+      html='<i>'+mark+'</i>';
+      if(big)html=html.repeat(3);
+    }else if(k==='stick'){
+      html='<i style="background:'+paint(theme).bar+'"></i>';
+    }else if(k==='frame'){
+      const lead=document.querySelector('#cards .seat-preview:first-child [data-portrait]')?.dataset.portrait;
+      const face=CHARS.find(c=>c.id===(lead||app.preferences.lineup[0]))||CHARS[0];
+      html='<i>'+characterPortrait(face)+mark+'</i>';
+    }else{
+      html='<i>'+mark+(big?name:'')+'</i>';
+    }
+    return '<div aria-hidden="true" class="wd-sample wd-'+k+'" data-theme="'+theme+'" style="'+style+'">'+html+'</div>';
+  }
+  function open(opener,category='back',key){
+    const rows=collection(), total=count(rows);
+    let gear=equipped(rows), k=Object.hasOwn(labels,category)?category:'back', available=false, unsaved=false;
+    const byCategory=()=>rows.filter(r=>r.k===k);
+    const select=id=>byCategory().find(r=>r.id===id)||byCategory().find(r=>r.id===gear[k]);
+    let item=select(key);
+    const tabs=categories.map(cat=>'<button data-gear-tab="'+cat+'">'+labels[cat]+'</button>').join('');
+    app.showSheet('装扮收藏',
+      '<div id="wardrobe"><nav aria-label="装扮分类">'+tabs+'</nav>'+
+      '<div class="wd-layout"><div id="wd-preview"></div>'+
+      '<div class="wd-rack"><div class="wd-counter"><span></span><button data-gear-owned>仅看已获得</button></div>'+
+      '<div id="wd-list" role="group" aria-label="选择装扮预览"></div></div></div>'+
+      '<div class="wd-footer"><span>已收藏 <strong>'+total.owned+'</strong> / '+total.total+'</span>'+
+      '<button data-gear-reset>恢复本类默认</button></div></div>','wardrobe',opener);
+    const root=document.getElementById('wardrobe'), list=root.querySelector('#wd-list');
+    function preview(){
+      const active=item.id===gear[k];
+      const msg=!item.owned?'尚未解锁':active?'已装备':'装备'+labels[k];
+      root.querySelector('#wd-preview').innerHTML=
+        '<div class="wd-stage">'+sample(item,true)+'</div><div class="wd-caption" aria-live="polite">'+
+        '<b>'+item.name+(k==='title'?'':' · '+labels[k])+'</b>'+
+        '<span>'+item.hint+'</span><small>'+(unsaved?'当前仅在本次会话生效':placement[k])+'</small></div>'+
+        '<button class="btn-gold" data-gear-equip'+(active||!item.owned?' disabled':'')+'>'+msg+'</button>';
+      root.querySelector('[data-gear-reset]').disabled=gear[k]==='default';
+      for(const b of list.children)b.setAttribute('aria-pressed',String(b.dataset.gearPick===item.id));
+    }
+    function render(focusSelection=false){
+      for(const tab of root.querySelectorAll('[data-gear-tab]'))tab.setAttribute('aria-pressed',String(tab.dataset.gearTab===k));
+      root.querySelector('[data-gear-owned]').setAttribute('aria-pressed',String(available));
+      const all=byCategory(), sub=count(all);
+      root.querySelector('.wd-counter span').textContent=labels[k]+'　'+sub.owned+' / '+sub.total;
+      const shown=all.filter(r=>!available||r.owned);
+      list.scrollTop=0;
+      list.innerHTML=shown.map(r=>{
+        const note=gear[k]===r.id?'使用中':!r.owned?'未获得':'已获得';
+        return '<button type="button" data-gear-pick="'+r.id+'" data-use="'+(gear[k]===r.id)+'" data-owned="'+r.owned+'">'+
+          sample(r)+'<b>'+r.name+'</b><small>'+(r.role?r.role.name+'<br>':'')+note+'</small></button>';
+      }).join('');
+      preview();
+      const selected=list.querySelector('[aria-pressed=true]');
+      if(focusSelection)selected.focus({preventScroll:true});
+      selected.scrollIntoView({block:'nearest'});
+    }
+    function equip(id){
+      const candidate=select(id);
+      if(!candidate.owned)return;
+      item=candidate;
+      unsaved=!Club.set({gear:{...gear,[k]:candidate.id}});
+      gear=apply(rows);
+      render(true);
+    }
+    root.onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b||b.disabled)return;
+      if(b.dataset.gearTab){
+        k=b.dataset.gearTab;item=select(gear[k]);render();
+      }else if(b.hasAttribute('data-gear-owned')){
+        available=!available;
+        if(available&&!item.owned)item=select(gear[k]);
+        render();
+      }else if(b.dataset.gearPick){
+        item=select(b.dataset.gearPick);preview();
+      }else if(b.hasAttribute('data-gear-equip'))equip(item.id);
+      else if(b.hasAttribute('data-gear-reset'))equip('default');
+    };
+    render();
+  }
+  return {open,apply,count,valid,collection};
+})();
+
+// Bond rewards use existing lifetime stats, including records from earlier releases.
+// They never consume game randomness or modify the four seats.
+const Bonds=(()=>{
+  const el=id=>document.getElementById(id);
+  const actors=new Map(CHARS.map(p=>[p.id,p]));
+  const schools=[...new Set(CHARS.map(p=>p.school))];
+  const host=()=>actors.get(el('heroProfile').dataset.gallery);
+  const timeLine=h=>h<5?'还没睡呀？陪你打完这局就休息吧。':h<11?'早上好，第一局想坐哪边？':
+    h<14?'午休时间，来道何切热热手？':h<18?'放学了！社团室的门还开着。':'晚上好，今天想挑战哪支队伍？';
+  const scenery={
+    sakura:'窗边那张桌子又落了一片花瓣。',clubroom:'夕阳照到西家了，我去拉一下窗帘。',
+    rain:'你听，雨声跟洗牌声有点像。',lodge:'刚才那一点绿光，是萤火虫吗？',
+    snow:'外面下雪了，先来暖暖手。',arena:'看台上好热闹。一起去抽签吧！'
+  };
+  function lines(p,level,data,time,room){
+    const letter=Letters.get(p.id);
+    const result=data.recent.find(row=>row.characters[0]===p.id);
+    const hint=result?.net>0?'上一局净赚了 '+result.net.toLocaleString('en-US')+' 点呢。':
+      result?.net<0?'刚才那一局，想一起看看牌谱吗？':'有空的话，来做一道何切吧。';
+    return [level>=3?letter.close:letter.greet,scenery[room],timeLine(time),hint,
+      ...(level>=3?[letter.greet]:[]),...(level>=9?['我们已经一起打过 '+data.roles[p.id].hands+' 局啦。']:[])].filter(Boolean);
+  }
+  let index=0;
+  function greet(person,advance=false){
+    const prefs=Club.read(),data=Records.snapshot(),t=Mastery.level(data.roles[person.id]);
+    const messages=lines(person,t.level,data,new Date().getHours(),document.documentElement.dataset.room);
+    const box=el('hostNote'),button=el('greetHost');
+    index=advance&&!box.hidden?(index+1)%messages.length:0;
+    box.hidden=prefs.quiet;
+    el('hostLine').textContent=messages[index];
+    button.setAttribute('aria-label','与'+person.name+'互动'+(box.hidden?'，恢复问候':''));
+    el('clubBonds').textContent=prefs.pin?'看板娘 · Lv.'+t.level:'更换看板娘';
+  }
+  function next(){
+    if(el('hostNote').hidden)Club.set({quiet:false});
+    greet(host(),true);
+    document.querySelector('.hero-art').dispatchEvent(new Event('portrait-tap'));
+  }
+  function quiet(){
+    Club.set({quiet:true});
+    greet(host());
+    el('greetHost').focus({preventScroll:true});
+  }
+  const gear={
+    2:['花信头像框','frame','sakura'],4:['花信立直棒','stick','sakura'],
+    6:['花信牌背与称号','back','sakura'],8:['星河套装','back','star']
+  };
+  function reward(level,id){
+    if(level===10)return '称号 · '+Letters.get(id).keepsake;
+    if(gear[level])return gear[level][0];
+    return {1:'羁绊故事 · 上篇',3:'专属问候',5:'羁绊故事 · 下篇',7:'同行纪念卡',9:'对局纪念问候'}[level];
+  }
+  function open(opener,initial,initialPart=0){
+    const data=Records.snapshot(),level=p=>Mastery.level(data.roles[p.id]);
+    const hi=Math.max(...CHARS.map(p=>level(p).level));
+    let person=actors.get(initial)||host(),pool=CHARS,part=initialPart,turn=0;
+    app.showSheet('角色羁绊',
+      '<div id="bonds"><nav aria-label="选择雀士"><select id="bondSchool" aria-label="筛选学校"><option value="">全部学校</option>'+
+      schools.map(s=>'<option>'+s+'</option>').join('')+'</select>'+
+      '<button data-bond-step="-1" aria-label="上一位">‹</button><select id="bondRole" aria-label="选择雀士"></select>'+
+      '<button data-bond-step="1" aria-label="下一位">›</button></nav>'+
+      '<div id="bondCover"></div><div id="bondTabs"></div><div id="bondContent"></div>'+
+      '<p class="bond-note">每出场一小局获得 10 经验，和牌再加 15，主动技能生效再加 5。设为看板娘只改变大厅展示。</p></div>',
+      'bonds',opener);
+    const root=el('bonds'),selector=el('bondRole');
+    function list(){
+      selector.innerHTML=pool.map(p=>'<option value="'+p.id+'">'+p.name+' · Lv.'+level(p).level+'</option>').join('');
+    }
+    function page(){
+      const p=person,t=level(p),letter=Letters.get(p.id),r=data.roles[p.id];
+      const tabs=['上篇','下篇','纪念卡','解锁一览'];
+      const need=[1,5,7,0][part];
+      el('bondTabs').innerHTML=tabs.map((label,i)=>'<button data-bond-tab="'+i+'" aria-pressed="'+(i===part)+'">'+label+'</button>').join('');
+      const content=el('bondContent');
+      if(part===3){
+        content.innerHTML='<div class="bond-milestones">'+Array.from({length:10},(_,i)=>{
+          const n=i+1,shared=gear[n],outfit=shared||n===10,has=(shared?hi:t.level)>=n;
+          const tag=outfit?'button':'div';
+          return '<'+tag+(outfit?' data-bond-gear="'+n+'"':'')+' class="'+(has?'active':'')+'"><small>Lv.'+n+'</small><b>'+
+            reward(n,p.id)+'</b><span>'+(has?'已获得':shared?'任一雀士':'未解锁')+(outfit?' ›':'')+'</span></'+tag+'>';
+        }).join('')+'</div><p class="bond-note">花信、星河装扮全员共用。故事、纪念卡和 10 级称号由每位雀士单独解锁。</p>';
+      }else if(t.level<need){
+        content.innerHTML='<div class="bond-letter sealed"><small>来自'+p.name+'的'+(part===2?'纪念卡':'信笺')+'</small>'+
+          '<b>Lv.'+need+' 开启'+(part===2?'纪念卡':'故事'+tabs[part])+'</b><span>还需 '+(Mastery.xpFor(need)-t.xp)+' 经验</span></div>';
+      }else if(part===2){
+        content.innerHTML='<div class="bond-souvenir"><div><small>同行纪念卡 · '+p.school+'</small><h3>'+letter.keepsake+'</h3>'+
+          '<b>'+p.name+'　Lv.'+t.level+'</b><span>出场 '+r.hands+' 局　和牌 '+r.wins+' 次</span>'+
+          '<span>「'+p.skill+'」生效 '+r.applied+' 次</span></div><div>'+characterPortrait(p)+'</div></div>'+
+          '<button data-bond-gear="10" class="bond-prize">'+(t.level===10?'前往佩戴专属称号':'预览 10 级称号')+'　›</button>';
+      }else{
+        content.innerHTML='<article class="bond-paper"><header>'+SchoolArt(p).crest+letter.keepsake+'　·　'+tabs[part]+'</header><p>'+
+          letter[part===0?'chapter1':'chapter2']+'</p></article>';
+      }
+    }
+    function render(){
+      const p=person,s=SchoolArt(p),t=level(p),isPin=Club.pin()===p.id;
+      selector.value=p.id;
+      root.style.setProperty('--bond-ink',s.color);
+      root.style.setProperty('--bond-night',s.dark);
+      const pct=t.next?100*(t.xp-t.floor)/(t.next-t.floor):100;
+      const goal=t.next?'再得 '+(t.next-t.xp)+' 经验 · '+(gear[t.level+1]&&hi>t.level?'升至 Lv.'+(t.level+1):reward(t.level+1,p.id)):'已满级 · '+Letters.get(p.id).keepsake;
+      el('bondCover').innerHTML='<div class="bond-hero"><div class="bond-person"><small>'+s.crest+p.school+'</small>'+
+        '<h3>'+p.name+' <em>Lv.'+t.level+'</em></h3><p>'+t.title+'　'+t.xp+' 经验</p>'+
+        '<div class="bond-progress"><i style="width:'+pct+'%"></i></div><small>'+goal+'</small></div>'+
+        '<button type="button" class="bond-photo" data-gallery="'+p.id+'" aria-label="查看'+p.name+'立绘与技能">'+characterPortrait(p)+'</button></div>'+
+        '<div class="bond-buttons"><button data-bond-pin class="'+(isPin?'btn-glass':'btn-gold')+'">'+(isPin?'恢复跟随阵容':'设为看板娘')+'</button>'+
+        '<button data-bond-talk class="btn-glass">互动问候</button></div><div id="bondNotice" role="status"></div>';
+      notice();
+      page();
+    }
+    function notice(text){
+      const id=Club.pin();
+      el('bondNotice').textContent=text||(id?'当前看板娘 · '+actors.get(id).name:'当前看板娘跟随出战阵容');
+    }
+    function select(p){
+      turn=0;
+      person=p;part=0;render();
+      el('sheet-body').scrollTop=0;
+    }
+    el('bondSchool').onchange=e=>{
+      pool=CHARS.filter(p=>!e.target.value||p.school===e.target.value);
+      list();select(pool.includes(person)?person:pool[0]);
+    };
+    selector.onchange=()=>select(actors.get(selector.value));
+    root.onclick=e=>{
+      const b=e.target.closest('button');
+      if(!b||b.dataset.gallery)return;
+      app.sound();
+      const d=b.dataset;
+      if(d.bondStep){
+        select(pool[(pool.indexOf(person)+Number(d.bondStep)+pool.length)%pool.length]);
+      }else if(d.bondTab){
+        part=Number(d.bondTab);page();
+        el('bondTabs').children[part].focus({preventScroll:true});
+      }else if(d.bondGear){
+        const [_,category,key]=gear[d.bondGear]||['','title','bond:'+person.id];
+        Wardrobe.open(opener,category,key);
+      }else if(b.hasAttribute('data-bond-pin')){
+        const pin=Club.pin()===person.id?null:person.id;
+        const saved=Club.set({pin,quiet:false});
+        app.paintHost();
+        render();
+        notice((pin?'已设为看板娘 · '+person.name:'已恢复跟随阵容')+(saved?'':' · 仅本次有效'));
+        root.querySelector('[data-bond-pin]').focus({preventScroll:true});
+      }else if(b.hasAttribute('data-bond-talk')){
+        const msgs=lines(person,level(person).level,data,new Date().getHours(),document.documentElement.dataset.room);
+        notice('「'+msgs[turn++%msgs.length]+'」');
+      }
+    };
+    list();render();
+    if(initialPart)el('bondTabs').scrollIntoView({block:'nearest'});
+  }
+  return {greet,next,quiet,open,reward};
+})();
+
+Club.start();

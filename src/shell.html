@@ -5,7 +5,7 @@
 <div id="lobby">
 <header class="l-head"><div class="l-shell head-row">
  <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 44 44"><path fill="#fff" d="M22 3c4 4 6 8 3 13 5-4 10-3 15-1-1 6-5 10-11 10 5 3 6 8 5 13-6 1-11-1-13-7-2 5-7 8-13 7-1-6 1-11 6-14-6 0-10-4-11-9 5-3 11-4 16 1-3-5-1-10 3-13Z"/><path d="m22 15 1 5 5-1-4 4 2 5-5-3-5 2 3-5-3-3 5 1Z" fill="#ca4663"/></svg></span>
- <div class="brand-name">天才麻将少女<span>SAKI / RIICHI CLUB</span></div></div>
+ <div class="brand-name">天才麻将少女<span>SAKI / RIICHI CLUB</span><span id="clubTitle"></span></div></div>
  <nav class="head-tools" aria-label="游戏工具"><button type="button" class="tool" data-open-room aria-haspopup="dialog" id="openRooms"></button><button type="button" id="openGuide" class="tool"><i data-i="book"></i><span>规则手册</span></button><button type="button" id="toggleSound" class="tool sound" aria-label="开启音效" aria-pressed="false"></button></nav>
 </div></header>
 <main class="l-shell main-shell">
@@ -16,14 +16,27 @@
  <div class="game-spec"><span id="modeText">东风战</span><b>✦</b><span id="skillText">经典技能</span><b>✦</b><span id="levelText">进阶对手</span></div>
  <div id="saveSummary" class="save-summary" hidden></div>
  <div class="hero-actions"><button type="button" class="btn-gold" id="play" aria-describedby="saveSummary"><i data-i="play"></i><span>快速开局</span></button><button type="button" class="btn-glass" id="setup"><i data-i="sliders"></i><span>对局设置</span></button></div></div>
+ <button type="button" id="greetHost" aria-label="与看板娘互动"></button>
+ <div id="hostNote" hidden><button type="button" id="hostLine" aria-live="polite"></button><button type="button" id="hostQuiet" aria-label="隐藏问候，点击人物可再次显示">×</button></div>
  <button type="button" class="hero-sign" id="heroProfile" aria-haspopup="dialog"></button>
  <div class="hero-trim" aria-hidden="true"><i></i></div></section>
+ <div class="club-features">
  <button type="button" id="nationalCup" aria-haspopup="dialog">
   <svg aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M10 5h20v9a10 11 0 0 1-20 0Z M10 9H4c0 7 3 11 9 11m17-11h6c0 7-3 11-9 11M20 25v6m-6 1h12m-15 4h18"/><path fill="currentColor" stroke="none" d="m20 9 2 4 4 1-3 3 .7 4-3.7-2-3.7 2 .7-4-3-3 4-1Z"/></svg>
   <span class="cup-entry-text"><strong>全国大赛</strong><small id="cupDescription">十校角逐 · 五人接力</small></span>
   <span class="cup-entry-steps" aria-hidden="true"><i>预选赛</i><i>半决赛</i><i>决赛</i></span>
   <span class="cup-entry-go"><b id="cupAction">选择校队</b><i data-i="arrow"></i></span>
  </button>
+ <button type="button" id="openDaily" class="club-feature" aria-haspopup="dialog">
+  <svg viewBox="0 0 36 36" aria-hidden="true"><rect x="3" y="6" width="21" height="27" rx="3"/><path d="M9 6V3m9 3V3M3 13h21M8 18h4m-4 5h2m5-5h2"/><g transform="rotate(17 25 22)"><rect fill="#28354a" x="17" y="14" width="15" height="20" rx="2"/><circle cx="24.5" cy="24" r="4"/><circle cx="24.5" cy="24" r="1"/></g></svg>
+  <span><strong>每日何切</strong><small id="clubDaily">今日 0 / 3</small></span></button>
+ <button type="button" id="openBonds" class="club-feature" aria-haspopup="dialog">
+  <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M2 8h32v22H2zM2 8l16 13L34 8M2 30l11-12m21 12L23 18"/><path fill="#643749" d="M18 27C5 18 14 12 18 17c4-5 13 1 0 10Z"/></svg>
+  <span><strong>角色羁绊</strong><small id="clubBonds">更换看板娘</small></span></button>
+ <button type="button" id="openWardrobe" class="club-feature" aria-haspopup="dialog">
+  <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M3 14h30v7H3zM5 21v12h26V21M15 14v19m6-19v19M18 14C1 15 5-5 18 14Zm0 0C35 15 31-5 18 14Z"/></svg>
+  <span><strong>装扮收藏</strong><small id="clubWardrobe">查看藏品</small></span></button>
+ </div>
  <nav class="club-nav" aria-label="对局记录与工具">
   <button type="button" data-records="career" id="openCareer"><i data-i="flower"></i>雀士生涯</button>
   <button type="button" data-records="stats" id="openStats"><i data-i="stats"></i>个人战绩</button>
