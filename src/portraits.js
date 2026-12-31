@@ -343,6 +343,8 @@
     for(const item of list){
       if(item.type==='attributes'||item.target===document.getElementById('game')||
           item.target.id==='draftFooter'||item.target===document.getElementById('cards')||item.target.matches?.('.gallery-art')||
+          // Pinning a lobby host can replace the image without redrawing the seats.
+          (item.target.matches?.('.hero-art')&&[...item.addedNodes].some(n=>n.matches?.('picture,img[data-portrait]')))||
           [...item.addedNodes,...item.removedNodes].some(n=>n.id==='portraitGallery'||n.id==='skillScene'||n.id==='winShow'||n.dataset?.kind==='riichi')){
         refresh();break;
       }

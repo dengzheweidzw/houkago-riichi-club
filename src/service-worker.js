@@ -125,11 +125,11 @@ async function cacheStatus(port, download) {
 }
 
 self.addEventListener('message', event => {
-  // On the first visit the five visible images loaded before clients.claim().
+  // A room, four seats and an independently pinned host can load before clients.claim().
   // Copy only successfully displayed images, never arbitrary or voice URLs.
   const visible = event.data?.visible;
   if (Array.isArray(visible)) {
-    const urls = [...new Set(visible.slice(0, 5))].filter(item =>
+    const urls = [...new Set(visible.slice(0, 6))].filter(item =>
       artUrls.has(item) && /(?:\.avif|-mini\.webp)$/.test(item));
     event.waitUntil(caches.open(artName).then(cache =>
       Promise.allSettled(urls.map(item => loadArt(cache, item)))));

@@ -9,7 +9,9 @@ assert.deepEqual(Object.keys(rigs).sort(),[...names,'hero'].sort());
 for(const [id,rig] of Object.entries(rigs)){
   const {width=400,height=400,eyes}=rig;
   assert.match(rig.body,/^M.*Z\s*$/i,id);
-  assert.equal(eyes.length,['kasumi','seika'].includes(id)?0:2,id);
+  // Mihoko's right eye rests closed. Only the open eye on the viewer's right blinks.
+  assert.equal(eyes.length,({kasumi:0,seika:0,mihoko:1})[id] ?? 2,id);
+  if(id==='mihoko') assert.ok(eyes[0][0]>width/2,'Do not draw a second lid on her closed eye');
   for(const eye of eyes){
     assert.equal(eye.length,8);
     const [x,y,x2,y2,up,down,skin,ink]=eye;

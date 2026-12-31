@@ -39,7 +39,7 @@
     const bg = document.documentElement.style.getPropertyValue('--clubroom');
     const room = bg.match(/^url\("([^"]+)"\)$/);
     if (room) visible.add(room[1]);
-    for (const img of document.querySelectorAll('#cards img[data-portrait]')) {
+    for (const img of document.querySelectorAll('#cards img[data-portrait], .hero-art img[data-portrait]')) {
       if (img.complete && img.naturalWidth) visible.add(img.currentSrc || img.src);
     }
     controller.postMessage({visible:[...visible]});

@@ -90,6 +90,13 @@ async function run() {
   await read(new Request(art));
   assert.deepEqual(requested, [art], 'Cache only requested local images once');
   requested.length = 0;
+  const visible = ['clubroom', 'saki', 'yuuki', 'koromo', 'teru', 'mihoko'].map(id=>url('assets/'+id+'.avif'));
+  events.message({data:{visible},waitUntil: promise=>{warmed=promise;}});
+  await warmed;
+  assert.ok(requested.includes(visible[5]), 'Warm the pinned host even when absent from the four seats');
+  requested.length = 0;
+  await read(new Request(visible[5]));
+  assert.deepEqual(requested, []);
   const duplicate = url('assets/nodoka.avif');
   const views = await Promise.all([read(new Request(duplicate)), read(new Request(duplicate))]);
   assert.deepEqual(views[0], views[1]);

@@ -38,6 +38,12 @@
   -webkit-mask-size:100% 100%;mask-size:100% 100%;object-position:50% 50%;
 }
 #lobby .hero-art:has(.portrait-stage) img {opacity:0}
+/* Keep the high ribbons and side ponytail in frame on wide lobby banners. */
+#lobby .hero-actor:has(.hero-art:is([data-lead="koromo"],[data-lead="hajime"],[data-lead="kaori"])) {
+  width:min(calc(var(--hero-h)*1.16),max(var(--hero-h),51vw));
+}
+#lobby .hero-art:is([data-lead="koromo"],[data-lead="hajime"],[data-lead="kaori"]) {transform:none}
+#lobby .seat-preview img[data-portrait="koromo"] {object-position:50% 8%}
 #lobby .hero-shade {
   z-index:-1;
   background:linear-gradient(92deg,#100d24da 0%,#1e112998 22%,#271d3426 49%,transparent 64%),
